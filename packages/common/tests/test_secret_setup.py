@@ -84,6 +84,7 @@ def test_backend_failure_never_echoes_secret(monkeypatch, capsys):
 
 def test_plaintext_or_missing_backend_is_rejected(monkeypatch):
     setup_module_under_test()
+    monkeypatch.setattr(secrets.sys, "platform", "linux")  # exercise the keyring path
     monkeypatch.setattr(keyring, "get_keyring", lambda: keyring.backends.fail.Keyring())
     with pytest.raises(secrets.SecretStoreError):
         secrets.get_secret("demo", "api-key")
