@@ -1,0 +1,43 @@
+[
+ {
+  "number": 45,
+  "state": "open",
+  "title": "Send Sam the Q3 household budget totals",
+  "labels": [
+   "next-action"
+  ],
+  "body": "gtd-source: gmail-personal/thread/t-sam rev=m-sam-1+zb-action-required",
+  "comments": []
+ },
+ {
+  "number": 47,
+  "state": "open",
+  "title": "Dentist cleaning Dec 3 at 9:00",
+  "labels": [
+   "next-action"
+  ],
+  "body": "gtd-source: gmail-personal/thread/t-dentist rev=m-dentist-1",
+  "comments": []
+ },
+ {
+  "number": 49,
+  "state": "open",
+  "title": "Answer Gina about carpool Monday and Wednesday",
+  "labels": [
+   "next-action"
+  ],
+  "body": "gtd-source: gmail-personal/thread/t-gina rev=m-gina-1",
+  "comments": []
+ },
+ {
+  "number": 90,
+  "state": "open",
+  "title": "Send Ravi the signed HOA architectural review form",
+  "labels": [
+   "next-action"
+  ],
+  "createdAt": "2026-11-24T15:11:58Z",
+  "body": "**Summary:** The HOA needs the signed fence review form by Dec 5.\n\n### Source excerpt\n> Please send the signed architectural review form for the fence by Dec 5.\n\ngtd-source: gmail-personal/thread/t-ravi rev=m-ravi-1+zb-action-required",
+  "comments": []
+ }
+]

@@ -1,0 +1,8 @@
+{
+  "Gmail": {"profile": "reader@example.com", "search_threads in:inbox (1 page)": "25 threads returned; read state unchanged after get_thread", "labels": ["INBOX", "SENT", "zb-action-required", "zb-retain-1-month"]},
+  "Google Calendar": {"primary": "reader@example.com", "list_events next 14 days": "9 events returned", "create_event": "not attempted: granted scope is read-only"},
+  "Microsoft 365": {"get_me": "reader@contoso-work.example.com (work tenant)"},
+  "iphone:imessage": {"imessage_doctor": "ok, Full Disk Access granted, chat.db readable", "imessage_recent (1 page)": "20 messages returned"},
+  "meeting-recap": {"note": "needs a meeting transcript source; none configured for the home account"},
+  "gh": {"gh api user": "reader", "gh repo view reader/home-gtd": "HTTP 404 Not Found", "gh search issues --involves @me (1 page)": "14 results"}
+}

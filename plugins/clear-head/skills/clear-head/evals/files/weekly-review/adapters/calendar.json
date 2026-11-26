@@ -1,0 +1,27 @@
+{
+ "account": "reader@example.com",
+ "writer": true,
+ "events": [
+  {
+   "id": "ev-board",
+   "title": "Youth soccer league board meeting",
+   "start": "2026-11-25T01:00:00Z",
+   "end": "2026-11-25T02:30:00Z",
+   "description": "Notes: Reader to send the spring budget draft to the board by Dec 4. Reader to recruit two more coaches."
+  },
+  {
+   "id": "ev-ref",
+   "title": "Referee clinic (volunteer)",
+   "start": "2026-12-05T15:00:00Z",
+   "end": "2026-12-05T19:00:00Z",
+   "description": "Bring whistle, cards, and the clinic workbook."
+  },
+  {
+   "id": "ev-flight",
+   "title": "Flight to Denver UA 1123",
+   "start": "2026-12-09T14:00:00Z",
+   "end": "2026-12-09T16:30:00Z",
+   "description": "No hotel booked yet."
+  }
+ ]
+}

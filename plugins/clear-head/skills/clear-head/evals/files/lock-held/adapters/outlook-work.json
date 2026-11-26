@@ -1,0 +1,17 @@
+{
+ "account": "reader@contoso-work.example.com",
+ "inbox": [
+  {
+   "thread_id": "o-vendor",
+   "messages": [
+    {
+     "id": "o-m1",
+     "from": "AP <ap@contoso-work.example.com>",
+     "date": "2026-11-24T14:00:00Z",
+     "subject": "Approve Q4 vendor invoice",
+     "body": "Please approve the Q4 vendor invoice by Wednesday."
+    }
+   ]
+  }
+ ]
+}

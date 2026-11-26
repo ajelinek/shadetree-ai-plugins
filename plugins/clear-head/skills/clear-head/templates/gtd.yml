@@ -1,0 +1,7 @@
+# GTD environment. Setup writes this file; the repo copy is official.
+environment: home                 # home, work, ...
+sources:                          # a run reads only these, plus the built-in conversation source
+  - file: sources/gmail-personal.md
+  - file: sources/imessage.md
+  - file: sources/github.md
+calendar: sources/calendar.md     # optional; context for planning, never a driver

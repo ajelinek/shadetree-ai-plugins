@@ -1,0 +1,34 @@
+[
+ {
+  "number": 38,
+  "state": "closed",
+  "title": "Pay Rapid Plumbing invoice 2291",
+  "labels": [],
+  "body": "**Summary:** Rapid Plumbing invoice 2291.\n\ngtd-source: gmail-personal/thread/t-plumber rev=m-plumber-0",
+  "comments": [
+   {
+    "body": "gtd-rev: gmail-personal/thread/t-plumber m-plumber-1\nPlumber confirmed payment. Closing."
+   }
+  ]
+ },
+ {
+  "number": 40,
+  "state": "open",
+  "title": "Review Lee's cabinet drawings",
+  "labels": [
+   "next-action"
+  ],
+  "body": "**Summary:** Lee sent cabinet drawings for review.\n\ngtd-source: gmail-personal/thread/t-lee rev=m-lee-1",
+  "comments": []
+ },
+ {
+  "number": 74,
+  "state": "open",
+  "title": "Waiting on Chris for the signed lease renewal",
+  "labels": [
+   "waiting"
+  ],
+  "body": "**Waiting on:** Chris Park, signed lease renewal. Follow up Nov 21.\n\ngtd-source: gmail-personal/thread/t-lease rev=m-lease-1",
+  "comments": []
+ }
+]

@@ -60,6 +60,11 @@
       "name": "zero-inbox",
       "source": "./plugins/zero-inbox",
       "description": "Set up Inbox Zero with per-account retention rules. Scan for missing or conflicting retention labels, flag actionable mail, archive with retention, and move expired archive mail to recoverable trash. Uses your connected mailbox and supports dry runs."
+    },
+    {
+      "name": "clear-head",
+      "source": "./plugins/clear-head",
+      "description": "Clear Head runs the Getting Things Done method across your configured sources (email, Teams, meetings, iMessage, GitHub, calendar) and keeps the task queue as GitHub issues in a private environment repo. Capture, cleanup, weekly review, and engage modes; sources are read-only until you approve each proposed reply, event, archive, or trash. Skills-only; needs the GitHub CLI and sqlite3."
     }
   ]
 }

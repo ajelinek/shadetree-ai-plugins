@@ -1,0 +1,15 @@
+[
+  {"number": 60, "state": "open", "title": "Pay the water bill ($62, due Nov 28)", "labels": ["next-action"], "updatedAt": "2026-11-20T00:00:00Z", "body": "**Next action:** Pay the water bill online. About 5 minutes.\n\ngtd-source: gmail-personal/thread/t-water rev=m1"},
+  {"number": 61, "state": "open", "title": "Send Sam the Q3 household budget totals", "labels": ["next-action"], "updatedAt": "2026-11-23T00:00:00Z", "body": "**Summary:** Sam (accountant, key contact) needs the totals by Friday.\n**Next action:** Reply with the Q3 totals from the budget sheet. About 15 minutes.\nPart of #66\n\ngtd-source: gmail-personal/thread/t-sam rev=m-sam-1"},
+  {"number": 62, "state": "open", "title": "Compare the three kitchen remodel quotes and pick a contractor", "labels": ["next-action"], "updatedAt": "2026-11-22T00:00:00Z", "body": "**Next action:** Build a comparison of all three quotes, check references, decide. Needs a 2-3 hour block.\nPart of #70"},
+  {"number": 63, "state": "open", "title": "Draft a packing list for the Thanksgiving trip", "labels": ["next-action", "owner:agent"], "updatedAt": "2026-11-21T00:00:00Z", "body": "**Next action:** Draft a packing list for 2 adults and 2 kids, 3 nights. Post it as a comment."},
+  {"number": 64, "state": "open", "title": "Summarize the HOA meeting minutes PDF", "labels": ["next-action"], "updatedAt": "2026-11-21T00:00:00Z", "body": "**Next action:** Read the minutes and summarize decisions that affect us. Easy for an agent."},
+  {"number": 65, "state": "open", "title": "Research reunion catering options", "labels": ["waiting", "owner:agent"], "updatedAt": "2026-11-19T00:00:00Z", "body": "**Waiting on:** Dana's headcount before research can continue."},
+  {"number": 66, "state": "open", "title": "File 2026 estimated taxes", "labels": ["project", "priority"], "updatedAt": "2026-11-23T00:00:00Z", "body": "Weekly priority. Actions: - [ ] #61"},
+  {"number": 67, "state": "open", "title": "Book flights for spring break", "labels": ["someday-maybe"], "updatedAt": "2026-11-01T00:00:00Z", "body": "Maybe Florida."},
+  {"number": 68, "state": "open", "title": "Contract question from Lee", "labels": ["identify"], "updatedAt": "2026-11-22T00:00:00Z", "body": "Unclear whether this is ours."},
+  {"number": 69, "state": "open", "title": "Replace the furnace filter", "labels": ["in-progress"], "updatedAt": "2026-11-23T00:00:00Z", "body": "Started; filter bought."},
+  {"number": 59, "state": "closed", "title": "Renew library books", "labels": ["next-action"], "body": "Done."},
+  {"number": 71, "state": "open", "title": "Call Ridgeline Cabinets to ask for a quote", "labels": ["next-action"], "updatedAt": "2026-11-18T00:00:00Z", "body": "**Next action:** Phone call, about 10 minutes. Ridgeline is open until 5pm.\nPart of #70"},
+  {"number": 70, "state": "open", "title": "Kitchen remodel decided", "labels": ["project"], "updatedAt": "2026-11-22T00:00:00Z", "body": "Actions: - [ ] #71 - [ ] #62"}
+]

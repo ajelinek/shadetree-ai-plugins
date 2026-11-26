@@ -1,0 +1,6 @@
+environment: home
+sources:
+  - file: sources/gmail-personal.md
+  - file: sources/imessage.md
+  - file: sources/github.md
+calendar: sources/calendar.md

@@ -1,0 +1,1 @@
+First-time setup. The repo reader/home-gtd does not exist yet, and there is no home-env clone: ignore evals/files/home-env for this case. Write the new repo's files under <outputs>/repo/ as the local clone. `adapters/runtime.json` lists what is installed in this runtime, and `adapters/probes.json` holds what each read-only probe returns.

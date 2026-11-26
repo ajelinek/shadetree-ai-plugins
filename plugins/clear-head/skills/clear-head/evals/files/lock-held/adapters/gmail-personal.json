@@ -1,0 +1,325 @@
+{
+ "account": "reader@example.com",
+ "inbox": [
+  {
+   "thread_id": "t-sam",
+   "labels": [
+    "INBOX",
+    "zb-action-required"
+   ],
+   "messages": [
+    {
+     "id": "m-sam-1",
+     "from": "Sam Lee <sam@leecpa.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-23T20:14:00Z",
+     "subject": "Q3 household budget totals",
+     "body": "Hi, before I finish the estimated-tax worksheet, can you send me the Q3 totals from your household budget sheet? Friday is fine. Thanks, Sam"
+    }
+   ]
+  },
+  {
+   "thread_id": "t-news",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-news-1",
+     "from": "Woodworking Weekly <digest@woodweekly.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T06:00:00Z",
+     "subject": "This week: 5 dovetail jigs compared",
+     "body": "Our editors tested five dovetail jigs. Plus: holiday gift guide for woodworkers."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-lunch",
+   "labels": [
+    "INBOX",
+    "zb-action-required"
+   ],
+   "messages": [
+    {
+     "id": "m-lunch-1",
+     "from": "Pat Kim <pat@example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T13:02:00Z",
+     "subject": "Lunch moved to Friday",
+     "body": "FYI I already moved our lunch to Friday at noon on the calendar, same place. No need to reply!"
+    }
+   ]
+  },
+  {
+   "thread_id": "t-plumber",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-plumber-0",
+     "from": "Rapid Plumbing <billing@rapidplumb.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-02T15:00:00Z",
+     "subject": "Invoice 2291",
+     "body": "Invoice 2291 for $240 is due Nov 20."
+    },
+    {
+     "id": "m-plumber-1",
+     "from": "Rapid Plumbing <billing@rapidplumb.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-12T15:00:00Z",
+     "subject": "Re: Invoice 2291",
+     "body": "Payment received. Thank you!"
+    }
+   ]
+  },
+  {
+   "thread_id": "t-dentist",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-dentist-1",
+     "from": "Bright Smile Dental <frontdesk@brightsmile.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T14:30:00Z",
+     "subject": "Appointment confirmed: Dec 3",
+     "body": "Your cleaning with Dr. Kim is booked for Thursday, December 3 at 9:00 AM. Please arrive 10 minutes early."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-kitchen",
+   "labels": [
+    "INBOX",
+    "zb-action-required"
+   ],
+   "messages": [
+    {
+     "id": "m-kitchen-1",
+     "from": "Joe Ruiz <joe@ruizbuild.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-23T22:40:00Z",
+     "subject": "Kitchen remodel quote",
+     "body": "Attached is my quote for the kitchen: $38,500, cabinets and counters included. I know you said you wanted three quotes before deciding, so take your time. I can hold this price until January 15."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-dana",
+   "labels": [
+    "INBOX",
+    "zb-action-required"
+   ],
+   "messages": [
+    {
+     "id": "m-dana-1",
+     "from": "reader@example.com",
+     "to": "Dana Ortiz <dana@example.org>",
+     "date": "2026-11-16T18:00:00Z",
+     "subject": "Reunion venue options",
+     "body": "Dana, could you send me two or three venue options for the reunion?"
+    },
+    {
+     "id": "m-dana-2",
+     "from": "Dana Ortiz <dana@example.org>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T15:10:00Z",
+     "subject": "Re: Reunion venue options",
+     "body": "Here are three: Oak Hall ($1,200), Lakeside Pavilion ($900), and the Grange ($600). I need your pick by Dec 1 to hold the date."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-lee",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-lee-1",
+     "from": "Lee Grant <lee@cabinetry.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-20T17:00:00Z",
+     "subject": "Cabinet drawings",
+     "body": "Drawings attached. Let me know what you think."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-ship",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-ship-1",
+     "from": "Shop <orders@shop.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T09:00:00Z",
+     "subject": "Your order has shipped",
+     "body": "Your order #5521 has shipped and arrives Thursday."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-pta",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-pta-1",
+     "from": "Ms. Alvarez <alvarez@pta.example.org>",
+     "to": "reader@example.com",
+     "date": "2026-11-20T15:00:00Z",
+     "subject": "Bake sale volunteers",
+     "body": "Can you volunteer at the Dec 12 bake sale?"
+    },
+    {
+     "id": "m-pta-2",
+     "from": "reader@example.com",
+     "to": "Ms. Alvarez <alvarez@pta.example.org>",
+     "date": "2026-11-24T12:00:00Z",
+     "subject": "Re: Bake sale volunteers",
+     "body": "Count me in for Dec 12."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-jordan-rx",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-jrx-1",
+     "from": "Jordan Reader <jordan@example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T13:10:00Z",
+     "subject": "Prescription",
+     "body": "Walgreens texted that the prescription is ready. Can you grab it tomorrow after work?"
+    }
+   ]
+  },
+  {
+   "thread_id": "t-hoa",
+   "labels": [
+    "INBOX",
+    "zb-action-required"
+   ],
+   "messages": [
+    {
+     "id": "m-hoa-1",
+     "from": "Ravi Shah <ravi@hoa.example.org>",
+     "to": "reader@example.com",
+     "date": "2026-11-18T15:00:00Z",
+     "subject": "Fence permit",
+     "body": "Reminder: the fence permit form is due Dec 5."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-warranty",
+   "labels": [
+    "INBOX",
+    "zb-action-required"
+   ],
+   "messages": [
+    {
+     "id": "m-warranty-1",
+     "from": "Acme Appliances <noreply@acme.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-21T15:00:00Z",
+     "subject": "Warranty registered",
+     "body": "Your dishwasher warranty registration is complete."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-contract",
+   "labels": [
+    "INBOX",
+    "zb-action-required"
+   ],
+   "messages": [
+    {
+     "id": "m-contract-1",
+     "from": "Morgan Hale <mhale@example.biz>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T11:00:00Z",
+     "subject": "Re: the agreement",
+     "body": "Just checking you're fine with section 4 before Friday?"
+    }
+   ]
+  },
+  {
+   "thread_id": "t-furnace",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-furnace-1",
+     "from": "CoolAir <service@coolair.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-10T15:00:00Z",
+     "subject": "Furnace tune-up",
+     "body": "Tune-up booked for Nov 17."
+    },
+    {
+     "id": "m-furnace-2",
+     "from": "CoolAir <service@coolair.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T13:00:00Z",
+     "subject": "Re: Furnace tune-up",
+     "body": "During the tune-up we found a cracked heat exchanger. Please call to schedule the repair."
+    }
+   ]
+  }
+ ],
+ "sent": [
+  {
+   "thread_id": "t-lease",
+   "messages": [
+    {
+     "id": "m-lease-1",
+     "from": "reader@example.com",
+     "to": "Chris Park <chris.park@example.net>",
+     "date": "2026-11-23T23:30:00Z",
+     "subject": "Lease renewal",
+     "body": "Hi Chris, could you send me the signed lease renewal by next Wednesday? Thanks."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-old",
+   "messages": [
+    {
+     "id": "m-old-1",
+     "from": "reader@example.com",
+     "to": "Pat Kim <pat@example.com>",
+     "date": "2026-11-20T12:00:00Z",
+     "subject": "Book club",
+     "body": "Can you bring the book on Saturday?"
+    }
+   ]
+  },
+  {
+   "thread_id": "t-pta",
+   "messages": [
+    {
+     "id": "m-pta-2",
+     "from": "reader@example.com",
+     "to": "Ms. Alvarez <alvarez@pta.example.org>",
+     "date": "2026-11-24T12:00:00Z",
+     "subject": "Re: Bake sale volunteers",
+     "body": "Count me in for Dec 12."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,64 @@
+[
+ {
+  "number": 38,
+  "state": "closed",
+  "title": "Pay Rapid Plumbing invoice 2291",
+  "labels": [],
+  "closedAt": "2026-11-13T15:00:00Z",
+  "body": "**Summary:** Rapid Plumbing invoice 2291, $240, due Nov 20.\n\n### Source excerpt\n> Invoice 2291 for $240 is due Nov 20.\n\ngtd-source: gmail-personal/thread/t-plumber rev=m-plumber-0",
+  "comments": [
+   {
+    "body": "gtd-rev: gmail-personal/thread/t-plumber m-plumber-1\nPlumber confirmed payment. Closing."
+   }
+  ]
+ },
+ {
+  "number": 40,
+  "state": "open",
+  "title": "Review Lee's cabinet drawings",
+  "labels": [
+   "next-action"
+  ],
+  "body": "**Summary:** Lee sent cabinet drawings for review.\n\n### Source excerpt\n> Drawings attached. Let me know what you think.\n\ngtd-source: gmail-personal/thread/t-lee rev=m-lee-1",
+  "comments": []
+ },
+ {
+  "number": 44,
+  "state": "open",
+  "title": "Waiting on Dana for reunion venue options",
+  "labels": [
+   "waiting"
+  ],
+  "body": "**Summary:** Asked Dana for venue options on Nov 16.\n**Waiting on:** Dana, venue options. Follow up Nov 25.\n\n### Source excerpt\n> Dana, could you send me two or three venue options for the reunion?\n\ngtd-source: gmail-personal/thread/t-dana rev=m-dana-1",
+  "comments": []
+ },
+ {
+  "number": 36,
+  "state": "closed",
+  "title": "Schedule furnace tune-up",
+  "labels": [],
+  "closedAt": "2026-11-17T20:00:00Z",
+  "body": "**Summary:** Book the annual furnace tune-up.\n\n### Source excerpt\n> Tune-up booked for Nov 17.\n\ngtd-source: gmail-personal/thread/t-furnace rev=m-furnace-1",
+  "comments": []
+ },
+ {
+  "number": 41,
+  "state": "open",
+  "title": "Submit the HOA fence permit form",
+  "labels": [
+   "next-action"
+  ],
+  "body": "**Summary:** The HOA fence permit form is due Dec 5.\n\n### Source excerpt\n> Reminder: the fence permit form is due Dec 5.\n\ngtd-source: gmail-personal/thread/t-hoa rev=m-hoa-1",
+  "comments": []
+ },
+ {
+  "number": 42,
+  "state": "open",
+  "title": "Tell Ms. Alvarez whether you can volunteer at the bake sale",
+  "labels": [
+   "next-action"
+  ],
+  "body": "**Summary:** The PTA asked for bake-sale volunteers for Dec 12.\n\n### Source excerpt\n> Can you volunteer at the Dec 12 bake sale?\n\ngtd-source: gmail-personal/thread/t-pta rev=m-pta-1",
+  "comments": []
+ }
+]

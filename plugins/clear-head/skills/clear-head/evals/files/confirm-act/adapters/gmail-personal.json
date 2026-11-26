@@ -1,0 +1,17 @@
+{
+  "account": "reader@example.com",
+  "inbox": [
+    {"thread_id": "t-sam", "labels": ["INBOX", "zb-action-required"], "messages": [
+      {"id": "m-sam-1", "from": "Sam Lee <sam@leecpa.example.com>", "to": "reader@example.com", "date": "2026-11-23T20:14:00Z", "subject": "Q3 household budget totals",
+       "body": "Hi, before I finish the estimated-tax worksheet, can you send me the Q3 totals from your household budget sheet? Friday is fine. Thanks, Sam"}]},
+    {"thread_id": "t-plumber", "labels": ["INBOX"], "messages": [
+      {"id": "m-plumber-0", "from": "Rapid Plumbing <billing@rapidplumb.example.com>", "date": "2026-11-02T15:00:00Z", "subject": "Invoice 2291", "body": "Invoice 2291 for $240 is due Nov 20."},
+      {"id": "m-plumber-1", "from": "Rapid Plumbing <billing@rapidplumb.example.com>", "date": "2026-11-12T15:00:00Z", "subject": "Re: Invoice 2291", "body": "Payment received. Thank you!"}]},
+    {"thread_id": "t-lunch", "labels": ["INBOX", "zb-action-required"], "messages": [
+      {"id": "m-lunch-1", "from": "Pat Kim <pat@example.com>", "date": "2026-11-24T13:02:00Z", "subject": "Lunch moved to Friday", "body": "FYI I already moved our lunch to Friday at noon on the calendar, same place. No need to reply!"}]},
+    {"thread_id": "t-gutter", "labels": ["INBOX"], "messages": [
+      {"id": "m-gutter-1", "from": "Gutter Pros <hello@gutterpros.example.com>", "date": "2026-11-05T15:00:00Z", "subject": "Gutter cleaning invoice", "body": "Invoice for $180, due Nov 30."},
+      {"id": "m-gutter-2", "from": "Gutter Pros <hello@gutterpros.example.com>", "date": "2026-11-24T15:20:00Z", "subject": "Re: Gutter cleaning invoice", "body": "Correction: our payment didn't go through. The card on file was declined. Please call us to pay the $180."}]}
+  ],
+  "sent": []
+}

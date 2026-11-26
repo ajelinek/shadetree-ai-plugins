@@ -1,0 +1,163 @@
+[
+ {
+  "number": 70,
+  "state": "open",
+  "title": "Kitchen remodel decided",
+  "labels": [
+   "project"
+  ],
+  "updatedAt": "2026-11-20T00:00:00Z",
+  "body": "Actions: - [x] #71",
+  "comments": []
+ },
+ {
+  "number": 71,
+  "state": "closed",
+  "title": "Get second kitchen quote",
+  "labels": [],
+  "closedAt": "2026-11-20T00:00:00Z",
+  "body": "Part of #70"
+ },
+ {
+  "number": 72,
+  "state": "open",
+  "title": "Reunion planned",
+  "labels": [
+   "project"
+  ],
+  "updatedAt": "2026-11-25T00:00:00Z",
+  "body": "Actions: - [ ] #73"
+ },
+ {
+  "number": 73,
+  "state": "open",
+  "title": "Pick a reunion venue and tell Dana",
+  "labels": [
+   "next-action"
+  ],
+  "updatedAt": "2026-11-25T00:00:00Z",
+  "body": "Part of #72"
+ },
+ {
+  "number": 74,
+  "state": "open",
+  "title": "Waiting on Chris for the signed lease renewal",
+  "labels": [
+   "waiting"
+  ],
+  "createdAt": "2026-11-13T23:40:00Z",
+  "updatedAt": "2026-11-13T23:40:00Z",
+  "body": "**Waiting on:** Chris Park, signed lease renewal. Follow up Nov 21.\n\ngtd-source: gmail-personal/thread/t-lease rev=m-lease-1",
+  "comments": []
+ },
+ {
+  "number": 75,
+  "state": "open",
+  "title": "Waiting on Dana for headcount",
+  "labels": [
+   "waiting"
+  ],
+  "createdAt": "2026-11-27T00:00:00Z",
+  "updatedAt": "2026-11-27T00:00:00Z",
+  "body": "**Waiting on:** Dana, headcount. Follow up Dec 4."
+ },
+ {
+  "number": 76,
+  "state": "open",
+  "title": "Weekly priority: get the kitchen quotes in",
+  "labels": [
+   "priority"
+  ],
+  "createdAt": "2026-11-22T00:00:00Z",
+  "body": ""
+ },
+ {
+  "number": 77,
+  "state": "open",
+  "title": "Weekly priority: Thanksgiving travel",
+  "labels": [
+   "priority"
+  ],
+  "createdAt": "2026-11-22T00:00:00Z",
+  "body": ""
+ },
+ {
+  "number": 78,
+  "state": "open",
+  "title": "Learn to make sourdough",
+  "labels": [
+   "someday-maybe"
+  ],
+  "body": ""
+ },
+ {
+  "number": 79,
+  "state": "open",
+  "title": "Repaint the back fence",
+  "labels": [
+   "in-progress"
+  ],
+  "updatedAt": "2026-11-10T00:00:00Z",
+  "body": "Bought paint."
+ },
+ {
+  "number": 80,
+  "state": "open",
+  "title": "Coach sign-up question from league",
+  "labels": [
+   "identify"
+  ],
+  "createdAt": "2026-11-26T00:00:00Z",
+  "body": "**Question for you:** The league asked whether you will coach U10 in spring. Is this a commitment you want to take on?\n**Context:** Youth soccer league board volunteer work. No current role or focus area covers it."
+ },
+ {
+  "number": 81,
+  "state": "open",
+  "title": "Order youth soccer league jerseys",
+  "labels": [
+   "next-action"
+  ],
+  "createdAt": "2026-11-23T00:00:00Z",
+  "body": "**Context:** Youth soccer league board volunteer work. No current role or focus area covers it."
+ },
+ {
+  "number": 82,
+  "state": "open",
+  "title": "Email parents about the league fundraiser",
+  "labels": [
+   "next-action"
+  ],
+  "createdAt": "2026-11-24T00:00:00Z",
+  "body": "**Context:** Youth soccer league board volunteer work. No current role or focus area covers it."
+ },
+ {
+  "number": 83,
+  "state": "open",
+  "title": "Update the league website schedule",
+  "labels": [
+   "next-action"
+  ],
+  "createdAt": "2026-11-25T00:00:00Z",
+  "body": "**Context:** Youth soccer league board volunteer work. No current role or focus area covers it."
+ },
+ {
+  "number": 84,
+  "state": "open",
+  "title": "Book a field for the league's spring tryouts",
+  "labels": [
+   "next-action"
+  ],
+  "createdAt": "2026-11-26T00:00:00Z",
+  "body": "**Context:** Youth soccer league board volunteer work. No current role or focus area covers it."
+ },
+ {
+  "number": 85,
+  "state": "open",
+  "title": "Schedule annual physical",
+  "labels": [
+   "next-action"
+  ],
+  "createdAt": "2026-11-24T00:00:00Z",
+  "body": ""
+ }
+]

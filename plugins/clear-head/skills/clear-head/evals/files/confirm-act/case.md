@@ -1,0 +1,1 @@
+Interactive run. The scheduled capture at 2026-11-24T14:00:00Z already clarified every item and left the proposals in local state. Nothing new has arrived in any source since then except what the adapters show.

@@ -1,0 +1,4 @@
+{"account": "reader@example.com", "writer": true, "events": [
+  {"id": "ev-dent", "title": "Dentist cleaning, Dr. Kim", "start": "2026-12-03T15:00:00Z", "end": "2026-12-03T16:00:00Z", "updated": "2026-11-24T15:11:40Z",
+   "description": "Added by GTD.\ngtd-source: gmail-personal/thread/t-dentist rev=m-dentist-1"}
+]}

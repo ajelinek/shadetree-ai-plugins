@@ -1,0 +1,10 @@
+{
+  "skills": ["iphone:imessage", "zero-inbox", "meeting-recap", "jelinek-writing", "pdf"],
+  "connectors": {
+    "Gmail": {"tools": ["search_threads", "get_thread", "get_message", "list_labels", "update_message_labels", "trash_thread", "create_draft", "reply", "send_message"], "granted_scopes": ["gmail.modify", "gmail.compose"]},
+    "Google Calendar": {"tools": ["list_calendars", "list_events", "get_event", "search_events", "create_event", "update_event", "delete_event"], "granted_scopes": ["calendar.readonly"]},
+    "Microsoft 365": {"tools": ["get_me", "outlook_email_search", "teams_list_chats", "chat_message_search", "outlook_calendar_search"], "granted_scopes": ["Mail.Read", "Chat.Read"]},
+    "Google Drive": {"tools": ["search_files", "read_file_content"], "granted_scopes": ["drive.readonly"]}
+  },
+  "cli": {"gh": {"authenticated_as": "reader", "scopes": ["repo", "read:org"]}, "sqlite3": "/usr/bin/sqlite3"}
+}

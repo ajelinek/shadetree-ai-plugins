@@ -15,6 +15,7 @@ package = false
 [tool.uv.workspace]
 members = ["packages/*", "plugins/*"]
 exclude = [                         # skills-only plugins, one line each
+    "plugins/clear-head",
     "plugins/grilling",
     "plugins/handoff",
     "plugins/meeting-recap",

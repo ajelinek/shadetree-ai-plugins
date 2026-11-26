@@ -1,0 +1,15 @@
+{
+  "account": "reader@example.com",
+  "inbox": [
+    {"thread_id": "t-ravi", "labels": ["INBOX", "zb-action-required"], "messages": [
+      {"id": "m-ravi-1", "from": "Ravi Shah <ravi@hoa.example.org>", "date": "2026-11-24T12:00:00Z", "subject": "HOA architectural form", "body": "Please send the signed architectural review form for the fence by Dec 5."}]},
+    {"thread_id": "t-sam", "labels": ["INBOX", "zb-action-required"], "messages": [
+      {"id": "m-sam-1", "from": "Sam Lee <sam@leecpa.example.com>", "date": "2026-11-23T20:14:00Z", "subject": "Q3 household budget totals", "body": "Can you send me the Q3 totals from your household budget sheet? Friday is fine."},
+      {"id": "m-sam-2", "from": "reader@example.com", "to": "Sam Lee <sam@leecpa.example.com>", "date": "2026-11-24T15:10:31Z", "subject": "Re: Q3 household budget totals", "body": "Hi Sam, the Q3 totals are $41,200 spent against a $43,000 budget. Full sheet Monday. Thanks!"}]},
+    {"thread_id": "t-gina", "labels": ["INBOX"], "messages": [
+      {"id": "m-gina-1", "from": "Gina Alvarez <gina@example.com>", "date": "2026-11-24T11:00:00Z", "subject": "Carpool next week?", "body": "Can you drive the kids on Monday and Wednesday next week? I've got Tuesday and Thursday."}]}
+  ],
+  "sent": [
+    {"thread_id": "t-sam", "messages": [{"id": "m-sam-2", "from": "reader@example.com", "to": "Sam Lee <sam@leecpa.example.com>", "date": "2026-11-24T15:10:31Z", "subject": "Re: Q3 household budget totals", "body": "Hi Sam, the Q3 totals are $41,200 spent against a $43,000 budget. Full sheet Monday. Thanks!"}]}
+  ]
+}

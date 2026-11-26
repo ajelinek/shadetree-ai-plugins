@@ -1,0 +1,8 @@
+# Key contacts. Private: the repo must stay private.
+# priority: 1 is highest. A source can limit its scope to these contacts.
+contacts:
+  - name: Sam Lee
+    role: Manager
+    priority: 1
+    email: [sam@example.com]
+    phone: ["+15555550100"]

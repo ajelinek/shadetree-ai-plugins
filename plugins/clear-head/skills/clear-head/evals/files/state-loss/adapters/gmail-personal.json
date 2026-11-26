@@ -1,0 +1,101 @@
+{
+ "account": "reader@example.com",
+ "inbox": [
+  {
+   "thread_id": "t-plumber",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-plumber-0",
+     "from": "Rapid Plumbing <billing@rapidplumb.example.com>",
+     "date": "2026-11-02T15:00:00Z",
+     "subject": "Invoice 2291",
+     "body": "Invoice 2291 for $240 is due Nov 20."
+    },
+    {
+     "id": "m-plumber-1",
+     "from": "Rapid Plumbing <billing@rapidplumb.example.com>",
+     "date": "2026-11-12T15:00:00Z",
+     "subject": "Re: Invoice 2291",
+     "body": "Payment received. Thank you!"
+    }
+   ]
+  },
+  {
+   "thread_id": "t-lee",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-lee-1",
+     "from": "Lee Grant <lee@cabinetry.example.com>",
+     "date": "2026-11-20T17:00:00Z",
+     "subject": "Cabinet drawings",
+     "body": "Drawings attached. Let me know what you think."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-vet",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-vet-1",
+     "from": "Valley Vet <frontdesk@valleyvet.example.com>",
+     "date": "2026-11-23T15:00:00Z",
+     "subject": "Rex is due",
+     "body": "Rex is due for his rabies booster. Please call to book by Dec 15."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-ancient",
+   "labels": [
+    "INBOX",
+    "zb-action-required"
+   ],
+   "messages": [
+    {
+     "id": "m-anc-1",
+     "from": "Joe Ruiz <joe@ruizbuild.example.com>",
+     "date": "2026-09-30T15:00:00Z",
+     "subject": "Deposit",
+     "body": "Can you send the deposit?"
+    }
+   ]
+  }
+ ],
+ "sent": [
+  {
+   "thread_id": "t-lease",
+   "messages": [
+    {
+     "id": "m-lease-1",
+     "from": "reader@example.com",
+     "to": "Chris Park <chris.park@example.net>",
+     "date": "2026-11-13T23:30:00Z",
+     "subject": "Lease renewal",
+     "body": "Hi Chris, could you send me the signed lease renewal by Nov 20? Thanks."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-ladder",
+   "messages": [
+    {
+     "id": "m-lad-1",
+     "from": "reader@example.com",
+     "to": "Mike <mike@example.com>",
+     "date": "2026-10-15T15:00:00Z",
+     "subject": "Ladder",
+     "body": "Mike, can you return the ladder?"
+    }
+   ]
+  }
+ ]
+}

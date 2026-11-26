@@ -1,0 +1,22 @@
+contacts:
+  - name: Jordan Reader
+    role: Spouse
+    priority: 1
+    email: [jordan@example.com]
+    phone: ["+15555550101"]
+  - name: Sam Lee
+    role: Accountant
+    priority: 1
+    email: [sam@leecpa.example.com]
+  - name: Dana Ortiz
+    role: Event planner for the family reunion
+    priority: 2
+    email: [dana@example.org]
+  - name: Chris Park
+    role: Landlord of the rental property we own a share in
+    priority: 2
+    email: [chris.park@example.net]
+  - name: Joe Ruiz
+    role: Contractor, kitchen remodel
+    priority: 3
+    email: [joe@ruizbuild.example.com]

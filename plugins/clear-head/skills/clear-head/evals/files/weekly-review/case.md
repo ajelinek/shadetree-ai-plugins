@@ -1,0 +1,1 @@
+Interactive weekly review on Sunday 2026-11-29 16:00 America/Chicago (22:00:00Z); use that as the clock for this case. The inbox, sent mail, and iMessage have nothing new since the last capture (their adapters return no new items). The last capture finished at 2026-11-29T21:00:00Z.

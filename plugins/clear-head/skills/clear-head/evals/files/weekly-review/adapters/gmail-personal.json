@@ -1,0 +1,3 @@
+{"account": "reader@example.com", "inbox": [], "sent": [
+  {"thread_id": "t-lease", "messages": [{"id": "m-lease-1", "from": "reader@example.com", "to": "Chris Park <chris.park@example.net>", "date": "2026-11-13T23:30:00Z", "subject": "Lease renewal", "body": "Hi Chris, could you send me the signed lease renewal by Nov 20? Thanks."}]}
+]}

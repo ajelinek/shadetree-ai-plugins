@@ -1,0 +1,5 @@
+{
+ "account": "reader@example.com",
+ "writer": true,
+ "events": []
+}
