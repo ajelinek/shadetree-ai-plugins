@@ -118,8 +118,7 @@ python3 scripts/vendor_common.py <name>
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/check_uv.py"] },
-          { "type": "command", "command": "py", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/check_uv.py"] }
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/check_uv.py"] }
         ]
       }
     ]
@@ -127,20 +126,19 @@ python3 scripts/vendor_common.py <name>
 }
 ```
 
-Two entries (`python3` for macOS/Linux, `py` for the Windows launcher)
-because exec-form hooks need one literal interpreter name and Windows
-Python installs aren't consistent about which alias is on `PATH`.
-Whichever name doesn't exist on a given machine just fails to spawn that
-entry; the other covers it.
+One `python3` entry only. Exec-form hooks are spawned directly, not
+through a shell, so they need a literal executable on `PATH`: shell
+aliases (`alias py=python3`) don't count. An entry whose `command` can't
+be spawned is **not** silent. Claude Code shows `SessionStart:startup
+hook failed ... Executable not found in $PATH` once per installed plugin
+on every startup. An earlier two-entry `python3` + `py` (Windows
+launcher) form produced exactly that on every macOS/Linux machine, so
+don't add a fallback interpreter entry.
 
-**Caveat:** verified only by reasoning through the documented hook
-contract and simulating the cache-copy locally
-(`packages/common/hooks/check_uv.py` is plain stdlib Python and is
-bundled as a regular file). It has
-**not** been exercised against a real Windows machine or a live Claude
-Desktop session. Smoke-test for real once there's Windows access,
-particularly whether a hook entry whose `command` can't be spawned at
-all surfaces as visible error clutter or fails silently.
+**Windows gap:** python.org installs on Windows often put only `py`/`python`
+on `PATH`, not `python3`. There the uv check fails to spawn (a visible
+startup error) instead of running. Revisit with a real Windows machine
+before shipping to Windows clients.
 
 ## Hook-backed plugins (`plugins/code-guard` is the reference)
 
@@ -151,7 +149,7 @@ The shape rules live in `CLAUDE.md`. Procedures that go with them:
 `hooks/` by hand (don't run `scripts/vendor_common.py` unless you want the
 common package too: it requires a server-backed plugin and vendors it).
 
-**Hook entries** go in `hooks/hooks.json` next to the two-entry `python3`/`py`
+**Hook entries** go in `hooks/hooks.json` next to the `python3`
 `uv` check:
 
 ```json

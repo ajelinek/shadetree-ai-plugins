@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Removed the `py` SessionStart hook entry. On macOS/Linux it failed to spawn and showed `SessionStart:startup hook failed ... Executable not found in $PATH: "py"` on every startup. The `uv` check now runs through `python3` only.
+
 - Shortened the skill `description` to under 1024 characters; trigger phrases moved to `when_to_use`.
 
 - `audit_site`: account-free crawl audit across `pages`, `ai` and `delivery` sections.

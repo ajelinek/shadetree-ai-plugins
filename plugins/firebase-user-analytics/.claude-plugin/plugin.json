@@ -1,6 +1,6 @@
 {
   "name": "firebase-user-analytics",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Read-only Firebase Auth user analytics across your Firebase projects: users by email domain, sign-in provider, last-login recency and account state, plus CSV export. Reuses your gcloud login (Application Default Credentials) and keeps a local SQLite cache with a visible age. Local MCP server; no secrets stored.",
   "author": { "name": "ajelinek" },
   "homepage": "https://github.com/ajelinek/shadetree-ai-plugins",

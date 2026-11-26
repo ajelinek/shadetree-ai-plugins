@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 — 2026-11-26
+
+- Removed the `py` SessionStart hook entry. On macOS/Linux it failed to spawn and showed `SessionStart:startup hook failed ... Executable not found in $PATH: "py"` on every startup. The `uv` check now runs through `python3` only.
+
 ## 1.0.0 — 2026-11-19
 
 - The skill is now primarily a client email domain health audit for IT
