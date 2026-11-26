@@ -10,7 +10,7 @@ ctx ▰▰▱▱ 42%  5h ▰▰▰▱ 63% ↻2h14m  7d ▰▱▱▱ 28% ↻3d4h 
 
 | Gauge | What it shows |
 |---|---|
-| `ctx` | how full the context window is |
+| `ctx` | how full the context window is; before the first reply, a local estimate marked `~` |
 | `5h` / `7d` | % of your 5-hour and weekly limits used, with time until each resets (subscriptions only) |
 | `cache` | time left before the prompt cache expires, or how long it has been cold |
 
@@ -18,11 +18,16 @@ The bars and numbers turn **green** below 50%, **yellow** at 50%, **orange**
 at 75% and **red** at 90%. The cache bar drains as time runs out and turns
 orange in its last fifth.
 
+The cache clock is remembered across restarts of Claude, so reopening an
+earlier chat still shows the cache gauge and the cold-send check works on
+your first message. For a chat from before version 0.2.1, it is estimated
+from when the transcript was last written and marked `~`.
+
 ## The mode picker
 
 The dropdown at the end of the band decides what happens when the cache is
 about to expire. Every session starts at **Off**, so nothing spends tokens
-unless you pick a mode.
+unless you pick a mode. The `defaultMode` setting changes that.
 
 | Mode | What it does |
 |---|---|
@@ -40,6 +45,59 @@ Keep-warm turns itself off, with a notice, when:
 - a ping misses the cache;
 - two pings in a row fail;
 - the 5-hour limit reaches 95%.
+
+## Sending on a cold cache
+
+If you send a message after the cache has expired, the whole context gets
+re-cached at about 2× the input price. When that context is at least the
+**cache tax threshold** (20k tokens by default), pilot-light asks first:
+
+```
+The prompt cache expired 23m ago. Sending re-caches ~84k tokens at about 2×
+the input price (a warm send is ~0.1×, estimate). Send anyway?
+❯ Send
+  Cancel
+```
+
+**Cancel** holds the message back and puts it back in the prompt box. If
+Handoff mode saved a handoff before the cache expired, the question shows its
+path, so you can start fresh with `/handoff resume latest` instead. Slash
+commands, prompts sent by automation, `-p` runs and messages sent while a turn
+is running are never held back. Closing the dialog counts as Cancel.
+
+## Settings
+
+Set these in any Claude Code settings file under `pluginConfigs`:
+
+| File | Scope |
+|---|---|
+| `~/.claude/settings.json` | global |
+| `.claude/settings.json` | project, shared with the repo |
+| `.claude/settings.local.json` | project, just you |
+
+Later files win: local over project over global.
+
+```json
+{
+  "pluginConfigs": {
+    "pilot-light": {
+      "options": {
+        "coldConfirm": "ask",
+        "cacheTaxTokens": 20000,
+        "defaultMode": "off"
+      }
+    }
+  }
+}
+```
+
+| Option | Values | Default | What it does |
+|---|---|---|---|
+| `coldConfirm` | `ask`, `warn`, `off` | `ask` | `ask` shows the Send/Cancel dialog; `warn` shows a toast and sends; `off` does nothing |
+| `cacheTaxTokens` | number | `20000` | Only check cold sends whose context is at least this many tokens |
+| `defaultMode` | `off`, `warm`, `handoff`, `both` | `off` | The mode each session starts in |
+
+The same options appear as rows in `/config`. Changing one reloads the plugin.
 
 ## Why bother
 

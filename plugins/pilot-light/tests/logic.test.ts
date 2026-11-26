@@ -1,7 +1,22 @@
 import { expect, test } from 'claude-code/testing'
 
 import { bar, duration, handoffName, hoursLabel, usedColor } from '../hooks/format'
-import { HOUR, MINUTE, OFF, dueAt, isMiss, parseCommand, ttlFrom } from '../hooks/logic'
+import {
+  CLOCK_LIMIT,
+  HOUR,
+  MINUTE,
+  OFF,
+  clockFrom,
+  coldCheck,
+  coldText,
+  dueAt,
+  isMiss,
+  parseCommand,
+  readOptions,
+  rememberClock,
+  storedClock,
+  ttlFrom,
+} from '../hooks/logic'
 import { parseHandoff } from '../hooks/prompts'
 
 test('colors step green, yellow, orange, red', async () => {
@@ -68,4 +83,58 @@ test('handoff reply and filename match the handoff skill', async () => {
   expect(body).toBe('# Handoff\nbody\n')
   const at = new Date(2026, 10, 25, 9, 5, 7).getTime()
   expect(handoffName(at, slug)).toBe('handoff-20261125-090507-fix-auth-flow.md')
+})
+
+test('options fill defaults and ignore bad values', async () => {
+  expect(readOptions(undefined)).toEqual({ coldConfirm: 'ask', cacheTaxTokens: 20_000, defaultMode: 'off' })
+  expect(readOptions({ coldConfirm: 'warn', cacheTaxTokens: 5000, defaultMode: 'both' })).toEqual({
+    coldConfirm: 'warn',
+    cacheTaxTokens: 5000,
+    defaultMode: 'both',
+  })
+  expect(readOptions({ coldConfirm: 'nope', cacheTaxTokens: -1, defaultMode: 'x' }).coldConfirm).toBe('ask')
+})
+
+test('a cold send is confirmed only past expiry and over the cache tax threshold', async () => {
+  const c = { at: 0, ttlMs: HOUR, isGuess: false }
+  const o = { coldConfirm: 'ask' as const, cacheTaxTokens: 20_000 }
+  expect(coldCheck(c, 30 * MINUTE, 80_000, o).kind).toBe('send') // still warm
+  expect(coldCheck(c, 2 * HOUR, 10_000, o).kind).toBe('send') // under the threshold
+  expect(coldCheck(null, 2 * HOUR, 80_000, o).kind).toBe('send') // no clock yet
+  expect(coldCheck(c, 2 * HOUR, 80_000, { ...o, coldConfirm: 'off' }).kind).toBe('send')
+  const ask = coldCheck(c, HOUR + 23 * MINUTE, 84_000, o)
+  expect(ask).toEqual({ kind: 'ask', coldForMs: 23 * MINUTE, tokens: 84_000 })
+  expect(coldCheck(c, 2 * HOUR, 80_000, { ...o, coldConfirm: 'warn' }).kind).toBe('warn')
+  expect(coldText({ coldForMs: 23 * MINUTE, tokens: 84_000 })).toContain('expired 23m ago')
+  expect(coldText({ coldForMs: 23 * MINUTE, tokens: 84_000 })).toContain('~84k tokens')
+})
+
+test('a stored cache clock is accepted only in its exact shape', async () => {
+  const c = { at: 5, ttlMs: HOUR, isGuess: false }
+  expect(clockFrom(c)).toEqual(c)
+  expect(clockFrom({ ...c, extra: 1 })).toEqual(c)
+  expect(clockFrom(undefined)).toBe(null)
+  expect(clockFrom(null)).toBe(null)
+  expect(clockFrom('5')).toBe(null)
+  expect(clockFrom({ at: '5', ttlMs: HOUR, isGuess: false })).toBe(null)
+  expect(clockFrom({ at: 5, ttlMs: NaN, isGuess: false })).toBe(null)
+  expect(clockFrom({ at: 5, ttlMs: HOUR, isGuess: 'no' })).toBe(null)
+  expect(storedClock({ s1: c }, 's1')).toEqual(c)
+  expect(storedClock({ s1: c }, 's2')).toBe(null)
+  expect(storedClock('junk', 's1')).toBe(null)
+})
+
+test('remembered clocks keep only the newest entries, dropping malformed ones', async () => {
+  const clock = (at: number) => ({ at, ttlMs: HOUR, isGuess: false })
+  const full: Record<string, unknown> = { bad: { at: 'x' } }
+  for (let i = 0; i < CLOCK_LIMIT; i += 1) full[`s${i}`] = clock(i)
+  const next = rememberClock(full, 'new', clock(1000))
+  expect(CLOCK_LIMIT).toBe(100)
+  expect(Object.keys(next).length).toBe(CLOCK_LIMIT)
+  expect(next.new).toEqual(clock(1000))
+  expect(next.s0).toBeUndefined()
+  expect(next.bad).toBeUndefined()
+  expect(next.s99).toEqual(clock(99))
+  expect(rememberClock(undefined, 's1', clock(1))).toEqual({ s1: clock(1) })
+  expect(rememberClock({ s1: clock(1) }, 's1', clock(2))).toEqual({ s1: clock(2) })
 })

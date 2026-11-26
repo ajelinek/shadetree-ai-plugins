@@ -1,11 +1,52 @@
 {
   "name": "pilot-light",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "One-row band: context, 5-hour and 7-day usage, and the prompt-cache clock, with a picker to keep the cache warm, write a handoff before it goes cold, or both.",
-  "author": { "name": "ajelinek" },
+  "author": {
+    "name": "ajelinek"
+  },
   "homepage": "https://github.com/ajelinek/shadetree-ai-plugins",
   "repository": "https://github.com/ajelinek/shadetree-ai-plugins",
   "license": "MIT",
-  "keywords": ["cache", "keep-warm", "handoff", "usage", "context", "rate-limits", "mod"],
-  "types": "./types/index.d.ts"
+  "keywords": [
+    "cache",
+    "keep-warm",
+    "handoff",
+    "usage",
+    "context",
+    "rate-limits",
+    "mod"
+  ],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "coldConfirm": {
+      "type": "string",
+      "title": "Cold-cache send",
+      "description": "What happens when you send after the prompt cache has expired: ask shows a Send/Cancel dialog, warn shows a toast and sends, off does nothing.",
+      "default": "ask",
+      "options": [
+        "ask",
+        "warn",
+        "off"
+      ]
+    },
+    "cacheTaxTokens": {
+      "type": "number",
+      "title": "Cache tax threshold (tokens)",
+      "description": "Only confirm a cold send when at least this many tokens would be re-cached. Smaller contexts aren't worth the interruption.",
+      "default": 20000
+    },
+    "defaultMode": {
+      "type": "string",
+      "title": "Default mode",
+      "description": "The mode each session starts in. off spends nothing until you pick a mode.",
+      "default": "off",
+      "options": [
+        "off",
+        "warm",
+        "handoff",
+        "both"
+      ]
+    }
+  }
 }

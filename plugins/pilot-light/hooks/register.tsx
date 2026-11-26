@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Register, Timer } from 'claude-code'
+import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { CacheClock, Mode, ModeKind, Usage } from '../types'
 import { bar, clockTime, duration, usedColor } from './format'
@@ -10,13 +10,18 @@ import {
   MINUTE,
   MODE_OPTIONS,
   OFF,
+  coldCheck,
+  coldText,
   dueAt,
   fromMeasure,
   handoffPathFor,
   isMiss,
   marginFor,
   parseCommand,
+  readOptions,
+  rememberClock,
   statusText,
+  storedClock,
   ttlFrom,
 } from './logic'
 
@@ -25,6 +30,43 @@ const usage = atom({ plugin: 'pilot-light', key: 'usage' } as const, {} as Usage
 const cache = atom({ plugin: 'pilot-light', key: 'cache' } as const, null as CacheClock | null, { shape: 'cache-1' })
 const mode = atom({ plugin: 'pilot-light', key: 'mode' } as const, OFF, { shape: 'mode-1' })
 const tick = atom({ plugin: 'pilot-light', key: 'tick' } as const, 0)
+const seeded = atom({ plugin: 'pilot-light', key: 'seeded' } as const, false)
+
+/** The $.store key holding `{ [sessionId]: CacheClock }`, so a restart keeps the cache gauge. */
+const CLOCKS_KEY = 'clocks'
+
+/**
+ * The status line's figures, plus a free local /context estimate when no reply
+ * has reported the fill yet (a fresh or just-compacted session).
+ */
+async function measure($: EngineInterface, e?: Parameters<typeof fromMeasure>[0]): Promise<Usage> {
+  const u = e ?? (await $.session.usage())
+  if (u.context.percent !== undefined) return fromMeasure(u)
+  const withBreakdown = await $.session.usage({ breakdown: 'summary' }).catch(() => undefined)
+  return fromMeasure({ ...u, context: withBreakdown?.context ?? u.context })
+}
+
+/**
+ * The cache clock a restart lost: the one this session last stored, else, for a
+ * session that already has messages, a `~` estimate from the transcript's last write.
+ */
+async function recoverClock($: EngineInterface, isSub: boolean): Promise<CacheClock | null> {
+  const id = await $.session.id()
+  const stored = storedClock(await $.store.get(CLOCKS_KEY), id)
+  if (stored) return stored
+  const last = await $.session.messages({ last: 1 })
+  if (!Array.isArray(last) || last.length === 0) return null
+  const { transcriptPath } = await $.session.info()
+  if (!transcriptPath) return null
+  const { mtimeMs } = await $.fs.stat(transcriptPath)
+  return { at: mtimeMs, ...ttlFrom(null, null, isSub) }
+}
+
+/** Saves this session's clock so a restart can recover it. */
+async function rememberSession($: EngineInterface, clock: CacheClock): Promise<void> {
+  const id = await $.session.id()
+  await $.store.set(CLOCKS_KEY, rememberClock(await $.store.get(CLOCKS_KEY), id, clock))
+}
 
 /** The scheduler, built in session.start where `$` lives; the other hooks call into it. */
 type Control = {
@@ -33,11 +75,14 @@ type Control = {
   status: () => Promise<string>
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  const opts = readOptions(options)
   let ctl: Control | undefined
   let isBusy = false
+  let isInteractive = false
 
   on('session.start', async ($, e, next) => {
+    isInteractive = e.isInteractive
     let timer: Timer | undefined
     let failures = 0
 
@@ -128,6 +173,8 @@ export const register: Register = on => {
         return
       }
       await update($, cache, c => (c ? { ...c, at: startedAt } : c))
+      const renewed = await read($, cache)
+      if (renewed) await rememberSession($, renewed).catch(() => undefined)
       await arm()
     }
 
@@ -172,17 +219,56 @@ export const register: Register = on => {
       name: 'pilot',
       description: 'pilot-light: off | warm [hours] | handoff | both [hours]; no argument shows status',
     })
-    $.clock.every(30_000, () => {
-      void update($, tick, n => n + 1)
+    $.clock.every(30_000, async () => {
+      await update($, tick, n => n + 1)
+      // Tools and MCP servers keep connecting after start: refresh the estimate until a reply reports.
+      if ((await read($, usage)).ctxIsGuess) {
+        const fresh = await measure($)
+        await update($, usage, () => fresh)
+      }
     })
-    const u = await $.session.usage()
-    await update($, usage, () => fromMeasure(u))
+    const u = await measure($)
+    await update($, usage, () => u)
+    if (!(await read($, cache))) {
+      // A hot reload keeps the atom; only a restart leaves it empty. Fail open.
+      const recovered = await recoverClock($, u.five !== undefined).catch(() => null)
+      if (recovered) await update($, cache, () => recovered)
+    }
+    if (!(await read($, seeded))) {
+      await update($, seeded, () => true)
+      if (opts.defaultMode !== 'off') await setMode(opts.defaultMode)
+    }
     await arm()
     return next(e)
   })
 
+  // Cold-cache send: confirm (or warn) before re-caching a big expired context.
+  on('prompt.submit', async ($, e, next) => {
+    const isPerson = e.origin.kind === 'composer' || e.origin.kind === 'bridge'
+    if (!isInteractive || !isPerson || e.command || e.isMeta || e.turnId || isBusy) return next(e)
+    const check = coldCheck(await read($, cache), await $.clock.now(), (await read($, usage)).ctxTokens, opts)
+    if (check.kind === 'send') return next(e)
+    const m = await read($, mode)
+    const c = await read($, cache)
+    const saved = c && m.handoffFor === c.at ? m.handoffPath : undefined
+    if (check.kind === 'warn') {
+      $.ui.toast(`pilot-light: ${coldText(check, saved)}`)
+      return next(e)
+    }
+    let answer = 'Cancel'
+    try {
+      answer = await $.ui.ask(`${coldText(check, saved)} Send anyway?`, { header: 'Cold cache', options: ['Send', 'Cancel'] })
+    } catch {
+      // Dismissed: treat as Cancel.
+    }
+    if (answer === 'Send') return next(e)
+    await $.prompt.fill({ text: e.text }).catch(() => undefined)
+    return { drop: 'pilot-light: not sent, the prompt cache is cold. Your message is back in the prompt box.' }
+  })
+
   on('session.measure', async ($, e, next) => {
-    await update($, usage, () => fromMeasure(e))
+    const u = await measure($, e)
+    await update($, usage, () => u)
     return next(e)
   })
 
@@ -199,7 +285,9 @@ export const register: Register = on => {
       const prev = await read($, cache)
       const isSub = (await read($, usage)).five !== undefined
       const { ttlMs, isGuess } = ttlFrom(result.usage, prev, isSub)
-      await update($, cache, () => ({ at, ttlMs, isGuess }))
+      const clock = { at, ttlMs, isGuess }
+      await update($, cache, () => clock)
+      await rememberSession($, clock).catch(() => undefined)
     }
     return result
   })
@@ -229,7 +317,7 @@ export const register: Register = on => {
     const isCompact = e.props.bodyColumns < 90
     const { Box, Text, Select } = $.ui.resolve(e)
 
-    const gauge = (label: string, pct: number, resetsAt?: number) => {
+    const gauge = (label: string, pct: number, resetsAt?: number, isGuess = false) => {
       const color = usedColor(pct)
       const reset = !isCompact && resetsAt ? ` ↻${duration(resetsAt - now)}` : ''
       return (
@@ -237,7 +325,7 @@ export const register: Register = on => {
           <Text dimColor>{label} </Text>
           {!isCompact && <Text color={color}>{bar(pct)} </Text>}
           <Text color={color} bold={pct >= 90}>
-            {Math.round(pct)}%
+            {isGuess ? '~' : ''}{Math.round(pct)}%
           </Text>
           <Text dimColor>{reset}{'   '}</Text>
         </Text>
@@ -272,7 +360,7 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="row">
-        {u.ctx !== undefined && gauge('ctx', u.ctx)}
+        {u.ctx !== undefined && gauge('ctx', u.ctx, undefined, u.ctxIsGuess)}
         {u.five && gauge('5h', u.five.pct, u.five.resetsAt)}
         {u.seven && gauge('7d', u.seven.pct, u.seven.resetsAt)}
         {cacheGauge}

@@ -1,7 +1,7 @@
 // Pure decisions behind pilot-light: TTLs, when to act, command parsing, status text.
 import type { TurnUsage } from 'claude-code'
 
-import type { CacheClock, Mode, ModeKind, Usage, Window } from '../types'
+import type { CacheClock, ColdConfirm, Mode, ModeKind, Options, Usage, Window } from '../types'
 import { DEFAULT_HOURS, HOUR_CHOICES, clockTime, duration, handoffName, hoursLabel } from './format'
 
 export const MINUTE = 60_000
@@ -31,6 +31,36 @@ export function ttlFrom(u: TurnUsage | null, prev: CacheClock | null, isSubscrip
   return { ttlMs: isSubscription ? HOUR : 5 * MINUTE, isGuess: true }
 }
 
+/** How many sessions' cache clocks the store remembers across restarts. */
+export const CLOCK_LIMIT = 100
+
+/** A stored value as a CacheClock, or null when it isn't one. */
+export function clockFrom(value: unknown): CacheClock | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { at, ttlMs, isGuess } = value as Record<string, unknown>
+  const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+  if (!isNumber(at) || !isNumber(ttlMs) || typeof isGuess !== 'boolean') return null
+  return { at, ttlMs, isGuess }
+}
+
+/** The clock a stored `{ [sessionId]: CacheClock }` map holds for `id`, or null. */
+export function storedClock(map: unknown, id: string): CacheClock | null {
+  return clockFrom(entriesOf(map).find(([key]) => key === id)?.[1])
+}
+
+/** The stored map with `id` set to `clock`, keeping only the CLOCK_LIMIT newest valid clocks. */
+export function rememberClock(map: unknown, id: string, clock: CacheClock): Record<string, CacheClock> {
+  const clocks = entriesOf(map)
+    .filter(([key]) => key !== id)
+    .flatMap(([key, value]): [string, CacheClock][] => {
+      const c = clockFrom(value)
+      return c ? [[key, c]] : []
+    })
+  clocks.push([id, clock])
+  clocks.sort((a, b) => b[1].at - a[1].at)
+  return Object.fromEntries(clocks.slice(0, CLOCK_LIMIT))
+}
+
 /** When the mode should next act, or undefined when there's nothing to do. */
 export function dueAt(m: Mode, c: CacheClock): number | undefined {
   if (m.kind === 'off') return undefined
@@ -56,11 +86,17 @@ function toWindow(limit: { percentUsed: number; resetsAt?: string } | undefined)
 }
 
 export function fromMeasure(e: {
-  context: { percent?: number }
+  context: { tokens?: number; percent?: number; window: number; breakdown?: { totalTokens: number } }
   rateLimits: readonly { kind: string; percentUsed: number; resetsAt?: string }[]
 }): Usage {
+  const est = e.context.breakdown && e.context.window > 0
+    ? Math.round((e.context.breakdown.totalTokens / e.context.window) * 100)
+    : undefined
+  const isGuess = e.context.percent === undefined && est !== undefined
   return {
-    ctx: e.context.percent,
+    ctx: e.context.percent ?? est,
+    ctxIsGuess: isGuess || undefined,
+    ctxTokens: e.context.tokens ?? e.context.breakdown?.totalTokens,
     five: toWindow(e.rateLimits.find(r => r.kind === 'five_hour')),
     seven: toWindow(e.rateLimits.find(r => r.kind === 'seven_day')),
   }
@@ -105,4 +141,49 @@ export function statusText(m: Mode, c: CacheClock | null, now: number): string {
   if (m.handoffPath) lines.push(`last handoff: ${m.handoffPath}`)
   if (m.note) lines.push(m.note)
   return lines.join('\n')
+}
+
+const COLD_MODES: readonly ColdConfirm[] = ['ask', 'warn', 'off']
+const KINDS: readonly ModeKind[] = ['off', 'warm', 'handoff', 'both']
+
+/** The userConfig options with defaults filled and bad values ignored. */
+export function readOptions(o: Readonly<Record<string, unknown>> | undefined): Options {
+  const cold = o?.coldConfirm as ColdConfirm
+  const kind = o?.defaultMode as ModeKind
+  const tax = Number(o?.cacheTaxTokens)
+  return {
+    coldConfirm: COLD_MODES.includes(cold) ? cold : 'ask',
+    cacheTaxTokens: Number.isFinite(tax) && tax >= 0 ? tax : 20_000,
+    defaultMode: KINDS.includes(kind) ? kind : 'off',
+  }
+}
+
+export type ColdCheck = { kind: 'send' } | { kind: 'ask' | 'warn'; coldForMs: number; tokens: number }
+
+/** Whether a send now would re-cache a cold conversation big enough to pay the cache tax. */
+export function coldCheck(
+  c: CacheClock | null,
+  now: number,
+  tokens: number | undefined,
+  o: Pick<Options, 'coldConfirm' | 'cacheTaxTokens'>,
+): ColdCheck {
+  if (o.coldConfirm === 'off' || !c) return { kind: 'send' }
+  const coldForMs = now - (c.at + c.ttlMs)
+  if (coldForMs < 0 || tokens === undefined || tokens < o.cacheTaxTokens) return { kind: 'send' }
+  return { kind: o.coldConfirm, coldForMs, tokens }
+}
+
+function kTokens(n: number): string {
+  return n >= 1000 ? `${Math.round(n / 1000)}k` : String(n)
+}
+
+/** The dialog question (or toast) for a cold send. */
+export function coldText(check: { coldForMs: number; tokens: number }, handoffPath?: string): string {
+  const head = `The prompt cache expired ${duration(check.coldForMs)} ago. Sending re-caches ~${kTokens(check.tokens)} tokens at about 2× the input price (a warm send is ~0.1×, estimate).`
+  const tail = handoffPath ? ` A handoff was saved before it expired: ${handoffPath} (/handoff resume latest in a fresh session).` : ''
+  return `${head}${tail}`
+}
+
+function entriesOf(map: unknown): [string, unknown][] {
+  return typeof map === 'object' && map !== null && !Array.isArray(map) ? Object.entries(map) : []
 }
