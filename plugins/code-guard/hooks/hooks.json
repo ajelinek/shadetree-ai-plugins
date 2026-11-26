@@ -1,0 +1,39 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/check_uv.py"] },
+          { "type": "command", "command": "py", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/check_uv.py"] }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": ["run", "--project", "${CLAUDE_PLUGIN_ROOT}", "--locked", "--quiet",
+                     "python", "-m", "shadetree_ai_plugins_code_guard", "post-edit"],
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": ["run", "--project", "${CLAUDE_PLUGIN_ROOT}", "--locked", "--quiet",
+                     "python", "-m", "shadetree_ai_plugins_code_guard", "stop"],
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

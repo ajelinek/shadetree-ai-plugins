@@ -32,7 +32,10 @@ shadetree-ai-plugins/
 ## Two plugin shapes — MCP only when earned
 
 A plugin is either **server-backed** (skills + FastMCP server(s)) or
-**skills-only** (skills, optionally `commands/` and bundled scripts).
+**skills-only** (skills, optionally `commands/` and bundled scripts). Two
+narrower shapes exist for specific jobs: **hook-backed** (Python hooks that
+need a PyPI dependency, no server; `plugins/code-guard`) and **mod**
+(TypeScript UI modules; `plugins/pilot-light`). Both are described below.
 
 A server isn't free to ship: it adds a per-plugin lockfile resolved
 under `--locked`, a hard `uv`-on-`PATH` requirement, the `uv`-missing
@@ -172,6 +175,75 @@ exclude = ["plugins/<name>"]        # every skills-only plugin, one line each
 
 Exclusion costs nothing — linting and test collection still work; see
 `docs/plugin-authoring.md` for how tests reach a bundled script.
+
+## Anatomy: hook-backed plugin (`plugins/<name>/`)
+
+Use this when the plugin's job is **reacting to Claude's tool calls**
+(PostToolUse, Stop, ...) and the logic needs a third-party Python package,
+so a stdlib-only skills-only script won't do. It has no MCP server.
+`plugins/code-guard` is the reference.
+
+```
+plugins/<name>/
+  .claude-plugin/plugin.json   # same fields as above
+  hooks/hooks.json             # SessionStart `uv` check + the real hooks
+  hooks/check_uv.py            # bundled copy of packages/common/hooks/check_uv.py
+  pyproject.toml               # real dependencies; uv_build backend like server-backed
+  uv.lock                      # standalone lock, NOT the workspace root's
+  src/shadetree_ai_plugins_<name>/
+    __main__.py                # `python -m ...` entry; takes the event name as argv[1]
+  skills/<skill>/SKILL.md      # how to read the hook's reports and configure it
+  tests/
+  README.md
+  CHANGELOG.md
+```
+
+Rules:
+- **Same runtime contract as server-backed:** needs `uv` on `PATH`, ships the
+  `uv`-missing SessionStart hook, commits a standalone `uv.lock`, and hook
+  commands run the module with
+  `uv run --project ${CLAUDE_PLUGIN_ROOT} --locked --quiet python -m <package> <event>`.
+  Regenerate the lock the same way (`docs/plugin-authoring.md`).
+- **It is a uv workspace member** (it has a `pyproject.toml`), so it is **not**
+  added to the root `exclude` list.
+- **Fail open.** A hook must catch every exception from its own machinery,
+  print at most a one-line note to stderr, and exit 0. Only a *finding* may
+  block Claude, never the hook crashing, a missing tool, or bad config.
+- **Stay inside the hook's timeout** and keep per-edit hooks fast (aim under
+  300 ms). Put heavier work on the Stop hook.
+- **State goes under `~/.shadetree-ai-plugins/<name>/`**, never inside the
+  plugin directory, which is replaced on update. Config the user edits goes
+  there or in the project's `.claude/`.
+- Don't vendor `packages/common` unless you need its helpers;
+  `scripts/vendor_common.py` assumes a server-backed plugin, so copy
+  `check_uv.py` by hand if you skip vendoring.
+- Hooks are not registered until the plugin is in `marketplace.json` and
+  installed, so build and test with the plugin's own `pytest` plus a run from
+  a cache-style copy (see `docs/plugin-authoring.md`).
+
+## Anatomy: mod plugin (`plugins/<name>/`)
+
+A **mod** changes Claude Code's own interface (a band, pane, status line,
+slash command or hook on tool calls) through a TypeScript hooks module the
+engine runs. `plugins/pilot-light` is the reference.
+
+```
+plugins/<name>/
+  .claude-plugin/plugin.json   # same fields, plus "types": "./types/index.d.ts" when it keeps $.state
+  hooks/hooks.json             # { "modules": ["./register.tsx"] }, not the uv check
+  hooks/register.tsx           # export const register: Register = on => { ... }
+  hooks/*.ts                   # pure helpers it imports (keep `$` out of them: the engine refuses `$` passed around)
+  types/index.d.ts             # PluginState contract, self-contained (no imports)
+  tests/*.test.ts[x]           # run with `claude plugin test plugins/<name>`
+  README.md
+  CHANGELOG.md
+```
+
+Like skills-only plugins, a mod has no `pyproject.toml`, so it **needs a root
+`exclude` entry**. Verify with `claude plugin validate plugins/<name>` and
+`claude plugin test plugins/<name>`. Develop it in the session's dev-mods
+folder so it hot-reloads, then copy it here (skip `.claude-plugin/types/`,
+which the engine generates).
 
 ## Skills
 

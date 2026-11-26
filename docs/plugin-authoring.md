@@ -142,6 +142,51 @@ Desktop session. Smoke-test for real once there's Windows access,
 particularly whether a hook entry whose `command` can't be spawned at
 all surfaces as visible error clutter or fails silently.
 
+## Hook-backed plugins (`plugins/code-guard` is the reference)
+
+The shape rules live in `CLAUDE.md`. Procedures that go with them:
+
+**Scaffold.** Copy `plugins/code-guard`, rename the package to
+`shadetree_ai_plugins_<name>`, and copy `packages/common/hooks/check_uv.py` into
+`hooks/` by hand (don't run `scripts/vendor_common.py` unless you want the
+common package too: it requires a server-backed plugin and vendors it).
+
+**Hook entries** go in `hooks/hooks.json` next to the two-entry `python3`/`py`
+`uv` check:
+
+```json
+{ "type": "command", "command": "uv",
+  "args": ["run", "--project", "${CLAUDE_PLUGIN_ROOT}", "--locked", "--quiet",
+           "python", "-m", "shadetree_ai_plugins_<name>", "<event>"],
+  "timeout": 15 }
+```
+
+`--quiet` keeps uv's own messages out of the hook's stdout, which Claude Code
+parses as JSON. `timeout` is in seconds.
+
+**Lockfile.** Same procedure as server-backed plugins (above): copy the plugin
+into a scratch directory with no enclosing workspace, run `uv lock` there, copy
+`uv.lock` back. Adding the plugin also changes the root `uv.lock`; run
+`uv lock` at the repo root and commit both.
+
+**Testing without installing.**
+1. `uv run pytest plugins/<name>/tests` (from the repo root).
+2. Run the hook the way Claude Code would, from a cache-style copy:
+
+   ```bash
+   cp -R plugins/<name> /tmp/cache-copy && rm -rf /tmp/cache-copy/.venv
+   echo '{"tool_name":"Write","tool_input":{"file_path":"/abs/file.py"},"cwd":"/abs/project","session_id":"t"}' \
+     | uv run --project /tmp/cache-copy --locked --quiet python -m shadetree_ai_plugins_<name> post-edit
+   ```
+
+   This proves the lock is valid standalone and measures real hook latency.
+3. `claude plugin validate ./plugins/<name>`.
+
+**Still unverified for this shape:** behavior inside a live Claude Code or
+Desktop session (hook JSON contract, `${CLAUDE_PLUGIN_ROOT}` expansion, Stop
+`stop_hook_active` handling). Smoke-test on first install and record the result
+here.
+
 ## Skills-only plugins and the workspace `exclude` list
 
 The rule is in `CLAUDE.md`: every skills-only plugin needs an entry in

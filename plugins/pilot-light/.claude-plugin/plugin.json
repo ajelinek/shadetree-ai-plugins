@@ -1,0 +1,11 @@
+{
+  "name": "pilot-light",
+  "version": "0.1.0",
+  "description": "One-row band: context, 5-hour and 7-day usage, and the prompt-cache clock, with a picker to keep the cache warm, write a handoff before it goes cold, or both.",
+  "author": { "name": "ajelinek" },
+  "homepage": "https://github.com/ajelinek/shadetree-ai-plugins",
+  "repository": "https://github.com/ajelinek/shadetree-ai-plugins",
+  "license": "MIT",
+  "keywords": ["cache", "keep-warm", "handoff", "usage", "context", "rate-limits", "mod"],
+  "types": "./types/index.d.ts"
+}

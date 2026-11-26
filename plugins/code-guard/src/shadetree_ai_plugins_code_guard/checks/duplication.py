@@ -1,0 +1,168 @@
+"""Cross-file duplicate-code detection on the files touched this turn.
+
+Detects exact duplicates after whitespace normalization, ignoring blank lines, comment-only
+lines and punctuation-only lines. Renamed-variable copies are not detected yet.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import lizard
+
+from .. import gitutil
+from ..glob import matches
+from .base import Finding, ignored
+
+_COMMENT = ("//", "#", "*", "/*", "--", "'''", '"""', "<!--")
+_TRIVIAL = re.compile(r"^[\s{}()\[\];,]*$|^(end|else|else:|try:|finally:|begin|do)$")
+_TOKEN = re.compile(r"\w+|[^\s\w]")
+_MAX_OCCURRENCES = 100  # windows seen this often are boilerplate
+_MAX_BLOCKS_PER_FILE = 20
+_TIME_BUDGET_S = 20.0
+
+
+@dataclass
+class _Source:
+    rel: str
+    lines: list[str]  # raw lines, for ignore markers
+    sig: list[tuple[int, str]]  # (1-based line number, normalized text)
+
+
+def _significant(text: str) -> tuple[list[str], list[tuple[int, str]]]:
+    raw = text.splitlines()
+    sig: list[tuple[int, str]] = []
+    for number, line in enumerate(raw, 1):
+        norm = " ".join(line.split())
+        if not norm or norm.startswith(_COMMENT) or _TRIVIAL.match(norm):
+            continue
+        sig.append((number, norm))
+    return raw, sig
+
+
+def _enumerate(ctx, cfg: dict) -> list[Path]:
+    names = gitutil.list_files(ctx.root)
+    if names is None:
+        names = []
+        for dirpath, dirnames, filenames in os.walk(ctx.root):
+            dirnames[:] = [d for d in dirnames if d not in {".git", "node_modules", ".venv"}]
+            names += [(Path(dirpath) / f).relative_to(ctx.root).as_posix() for f in filenames]
+    scope = ctx.cfg["scope"]
+    paths = []
+    for rel in names:
+        if matches(rel, scope["exclude"]) or not matches(rel, scope["include"]):
+            continue
+        if lizard.get_reader_for(rel) is None:
+            continue
+        paths.append(ctx.root / rel)
+        if len(paths) >= int(cfg["max_project_files"]):
+            break
+    return paths
+
+
+class DuplicationCheck:
+    name = "duplication"
+    phase = "turn"
+
+    def run(self, ctx, files: list[Path]) -> list[Finding]:
+        base = ctx.cfg["checks"]["duplication"]
+        if not base.get("enabled", True):
+            return []
+        started = time.monotonic()
+        touched = {p.resolve() for p in files if ctx.in_scope(p)}
+        touched = {p for p in touched if ctx.eff(p).get("level") != "off"}
+        if not touched:
+            return []
+        if base["compare_scope"] == "touched":
+            corpus = sorted(touched)
+        else:
+            corpus = sorted({p.resolve() for p in _enumerate(ctx, base)} | touched)
+        window = int(base["min_lines"])
+        sources: list[_Source] = []
+        for path in corpus:
+            if not ctx.in_scope(path):
+                continue
+            try:
+                raw, sig = _significant(path.read_text(encoding="utf-8", errors="ignore"))
+            except OSError:
+                continue
+            if len(sig) >= window:
+                sources.append(_Source(ctx.rel(path), raw, sig))
+        index: dict[int, list[tuple[int, int]]] = {}
+        for sid, src in enumerate(sources):
+            for i in range(len(src.sig) - window + 1):
+                key = hash(tuple(t for _, t in src.sig[i : i + window]))
+                index.setdefault(key, []).append((sid, i))
+        rel_touched = {ctx.rel(p) for p in touched}
+        findings: list[Finding] = []
+        for sid, src in enumerate(sources):
+            if src.rel not in rel_touched:
+                continue
+            if time.monotonic() - started > _TIME_BUDGET_S:
+                ctx.warnings.append("duplication scan stopped early (time budget)")
+                break
+            findings += self._file_findings(sid, sources, index, window, base, rel_touched)
+        return findings
+
+    def _file_findings(self, sid, sources, index, window, cfg, rel_touched) -> list[Finding]:
+        src = sources[sid]
+        runs: dict[tuple[int, int], list[int]] = {}  # (other sid, offset) -> window starts
+        for i in range(len(src.sig) - window + 1):
+            key = hash(tuple(t for _, t in src.sig[i : i + window]))
+            hits = index.get(key, [])
+            if len(hits) > _MAX_OCCURRENCES:
+                continue
+            for osid, j in hits:
+                if (osid, j) == (sid, i):
+                    continue
+                other = sources[osid]
+                if osid == sid:
+                    if cfg["ignore_same_file"] or j < i or j - i < window:
+                        continue
+                elif other.rel in rel_touched and other.rel < src.rel:
+                    continue  # reported from the other file's side
+                if [t for _, t in other.sig[j : j + window]] != [
+                    t for _, t in src.sig[i : i + window]
+                ]:
+                    continue  # hash collision
+                runs.setdefault((osid, j - i), []).append(i)
+        out: list[Finding] = []
+        for (osid, offset), starts in sorted(runs.items(), key=lambda kv: kv[1][0]):
+            other = sources[osid]
+            for first, last in _merge(starts):
+                size = last - first + window
+                tokens = sum(len(_TOKEN.findall(t)) for _, t in src.sig[first : first + size])
+                if tokens < int(cfg["min_tokens"]):
+                    continue
+                a0, a1 = src.sig[first][0], src.sig[first + size - 1][0]
+                b0, b1 = other.sig[first + offset][0], other.sig[first + offset + size - 1][0]
+                if ignored(src.lines, a0):
+                    continue
+                out.append(
+                    Finding(
+                        check=self.name,
+                        path=src.rel,
+                        line=a0,
+                        severity="error" if size >= int(cfg["error_lines"]) else "warn",
+                        message=f"lines {a0}-{a1} match {other.rel}:{b0}-{b1} ({size} lines)",
+                        hint="Consider extracting a shared helper.",
+                    )
+                )
+                if len(out) >= _MAX_BLOCKS_PER_FILE:
+                    return out
+        return out
+
+
+def _merge(starts: list[int]) -> list[tuple[int, int]]:
+    """Collapse consecutive window starts into (first, last) runs."""
+    runs: list[tuple[int, int]] = []
+    for s in sorted(starts):
+        if runs and s == runs[-1][1] + 1:
+            runs[-1] = (runs[-1][0], s)
+        else:
+            runs.append((s, s))
+    return runs

@@ -65,6 +65,11 @@
       "name": "clear-head",
       "source": "./plugins/clear-head",
       "description": "Clear Head runs the Getting Things Done method across your configured sources (email, Teams, meetings, iMessage, GitHub, calendar) and keeps the task queue as GitHub issues in a private environment repo. Capture, cleanup, weekly review, and engage modes; sources are read-only until you approve each proposed reply, event, archive, or trash. Skills-only; needs the GitHub CLI and sqlite3."
+    },
+    {
+      "name": "pilot-light",
+      "source": "./plugins/pilot-light",
+      "description": "A one-row band above the Claude Code prompt: context, 5-hour and 7-day usage, and a prompt-cache countdown, with thin bar meters colored green to red. A mode picker keeps the cache warm for a set number of hours, writes a handoff (in the handoff plugin's format) just before the cache expires, or both. Off by default; needs Claude Code with mods (2.1.327+)."
     }
   ]
 }

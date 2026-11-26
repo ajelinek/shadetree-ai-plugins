@@ -1,0 +1,201 @@
+import io
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from shadetree_ai_plugins_code_guard.runner import main, post_edit, stop
+
+
+def commit_all(root: Path) -> None:
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    subprocess.run(["git", "commit", "-qm", "x"], cwd=root, check=True)
+
+
+BRANCHY = """\
+function tangled(a, b, c) {
+  if (a && b) {
+    for (let i = 0; i < c; i++) {
+      if (i % 2 || a) { return i ? 1 : 2 }
+    }
+  }
+  return a > 1 ? (b > 2 ? 3 : 4) : 5
+}
+"""
+
+SIMPLE = "function ok(a) {\n  return a + 1\n}\n"
+
+
+def edit_payload(project: Path, name: str, sid: str = "s") -> dict:
+    return {
+        "tool_name": "Write",
+        "tool_input": {"file_path": str(project / name)},
+        "cwd": str(project),
+        "session_id": sid,
+    }
+
+
+def configure(project: Path, text: str) -> None:
+    (project / ".claude" / "code-guard.toml").write_text(text)
+
+
+def test_simple_file_is_silent(project):
+    (project / "ok.js").write_text(SIMPLE)
+    assert post_edit(edit_payload(project, "ok.js")) is None
+
+
+def test_complex_function_reported_as_context(project):
+    configure(project, "[checks.complexity.ccn]\nwarn = 3\nerror = 99\n")
+    (project / "t.js").write_text(BRANCHY)
+    out = post_edit(edit_payload(project, "t.js"))
+    text = out["hookSpecificOutput"]["additionalContext"]
+    assert out["hookSpecificOutput"]["hookEventName"] == "PostToolUse"
+    assert "WARN" in text and "tangled" in text and "CCN" in text
+
+
+def test_strict_error_blocks(project):
+    configure(project, 'level = "strict"\n[checks.complexity.ccn]\nwarn = 2\nerror = 4\n')
+    (project / "t.js").write_text(BRANCHY)
+    out = post_edit(edit_payload(project, "t.js"))
+    assert out["decision"] == "block" and "ERROR" in out["reason"]
+
+
+def test_level_off_is_silent(project):
+    configure(project, 'level = "off"\n[checks.complexity.ccn]\nwarn = 1\n')
+    (project / "t.js").write_text(BRANCHY)
+    assert post_edit(edit_payload(project, "t.js")) is None
+
+
+def test_delta_mode_ignores_preexisting_and_flags_worse(project):
+    configure(project, "[checks.complexity.ccn]\nwarn = 3\nerror = 99\n")
+    (project / "t.js").write_text(BRANCHY)
+    commit_all(project)
+    assert post_edit(edit_payload(project, "t.js")) is None  # unchanged legacy function
+    (project / "t.js").write_text(
+        BRANCHY.replace("return a > 1", "if (c || a) { c-- }\n  return a > 1")
+    )
+    out = post_edit(edit_payload(project, "t.js"))
+    assert out and "tangled" in out["hookSpecificOutput"]["additionalContext"]
+
+
+def test_only_changed_false_reports_legacy(project):
+    configure(project, "[checks.complexity.ccn]\nwarn = 3\n[report]\nonly_changed = false\n")
+    (project / "t.js").write_text(BRANCHY)
+    commit_all(project)
+    assert post_edit(edit_payload(project, "t.js")) is not None
+
+
+def test_ignore_marker(project):
+    configure(project, "[checks.complexity.ccn]\nwarn = 3\n")
+    (project / "t.js").write_text("// code-guard: ignore\n" + BRANCHY)
+    assert post_edit(edit_payload(project, "t.js")) is None
+
+
+def test_excluded_unsupported_and_outside_files_skipped(project, tmp_path):
+    configure(project, "[checks.complexity.ccn]\nwarn = 1\n")
+    (project / "node_modules").mkdir()
+    (project / "node_modules" / "t.js").write_text(BRANCHY)
+    (project / "notes.txt").write_text(BRANCHY)
+    outside = tmp_path / "elsewhere.js"
+    outside.write_text(BRANCHY)
+    assert post_edit(edit_payload(project, "node_modules/t.js")) is None
+    assert post_edit(edit_payload(project, "notes.txt")) is None
+    payload = edit_payload(project, "x.js")
+    payload["tool_input"]["file_path"] = str(outside)
+    assert post_edit(payload) is None
+
+
+def test_test_files_use_same_limits_unless_excluded(project):
+    configure(project, "[checks.complexity.ccn]\nwarn = 3\n")
+    (project / "a.test.js").write_text(BRANCHY)
+    assert post_edit(edit_payload(project, "a.test.js")) is not None
+    configure(project, '[checks.complexity.ccn]\nwarn = 3\n[scope]\nexclude = ["**/*.test.*"]\n')
+    assert post_edit(edit_payload(project, "a.test.js")) is None
+
+
+def test_non_edit_tool_ignored(project):
+    payload = edit_payload(project, "t.js")
+    payload["tool_name"] = "Read"
+    assert post_edit(payload) is None
+
+
+BLOCK = "".join(
+    f"const value{n} = compute({n}, options.get('key{n}'), fallback{n});\n" for n in range(12)
+)
+
+
+def dup_project(project: Path) -> None:
+    (project / "a.js").write_text("// a\n" + BLOCK + "export const a = 1;\n")
+    (project / "b.js").write_text("// b\nexport const b = 2;\n" + BLOCK)
+    (project / "c.js").write_text("export const c = 3;\n")
+
+
+def test_duplication_reported_at_stop_as_notice(project):
+    dup_project(project)
+    commit_all(project)
+    post_edit(edit_payload(project, "b.js"))
+    out = stop({"session_id": "s", "cwd": str(project)})
+    assert (
+        "systemMessage" in out
+        and "a.js" in out["systemMessage"]
+        and "duplication" in out["systemMessage"]
+    )
+    assert stop({"session_id": "s", "cwd": str(project)}) is None  # touched list was cleared
+
+
+def test_duplication_strict_blocks_once(project):
+    configure(project, 'level = "strict"\n[checks.duplication]\nerror_lines = 5\n')
+    dup_project(project)
+    commit_all(project)
+    post_edit(edit_payload(project, "b.js"))
+    out = stop({"session_id": "s", "cwd": str(project)})
+    assert out["decision"] == "block"
+    post_edit(edit_payload(project, "b.js"))
+    again = stop({"session_id": "s", "cwd": str(project), "stop_hook_active": True})
+    assert "decision" not in again and "systemMessage" in again
+
+
+def test_small_or_unrelated_code_is_not_duplication(project):
+    (project / "a.js").write_text("const x = 1;\nconst y = 2;\n")
+    (project / "b.js").write_text("const x = 1;\nconst y = 2;\n")
+    post_edit(edit_payload(project, "b.js"))
+    assert stop({"session_id": "s", "cwd": str(project)}) is None
+
+
+def test_duplication_ignore_marker_and_disabled(project):
+    dup_project(project)
+    commit_all(project)
+    configure(project, "[checks.duplication]\nenabled = false\n")
+    post_edit(edit_payload(project, "b.js"))
+    assert stop({"session_id": "s", "cwd": str(project)}) is None
+
+
+def test_log_file_written(project):
+    configure(
+        project, '[checks.complexity.ccn]\nwarn = 3\n[report]\nlog_file = ".claude/cg.log.md"\n'
+    )
+    (project / "t.js").write_text(BRANCHY)
+    post_edit(edit_payload(project, "t.js"))
+    assert "tangled" in (project / ".claude" / "cg.log.md").read_text()
+
+
+def test_main_fails_open_on_garbage_and_bad_input():
+    err = io.StringIO()
+    assert main(["post-edit"], io.StringIO("{not json"), io.StringIO(), err) == 0
+    assert "skipped" in err.getvalue()
+    assert main(["bogus"], io.StringIO(""), io.StringIO(), io.StringIO()) == 0
+    out = io.StringIO()
+    assert main(["post-edit"], io.StringIO("{}"), out, io.StringIO()) == 0 and out.getvalue() == ""
+
+
+def test_end_to_end_subprocess(project):
+    configure(project, "[checks.complexity.ccn]\nwarn = 3\n")
+    (project / "t.js").write_text(BRANCHY)
+    done = subprocess.run(
+        [sys.executable, "-m", "shadetree_ai_plugins_code_guard", "post-edit"],
+        input=json.dumps(edit_payload(project, "t.js")),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "additionalContext" in json.loads(done.stdout)["hookSpecificOutput"]
