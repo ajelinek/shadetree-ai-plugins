@@ -18,6 +18,7 @@ exclude = [                         # skills-only plugins, one line each
     "plugins/grilling",
     "plugins/handoff",
     "plugins/meeting-recap",
+    "plugins/zero-inbox",
 ]
 
 [dependency-groups]

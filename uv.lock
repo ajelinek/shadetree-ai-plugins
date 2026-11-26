@@ -10,6 +10,7 @@ members = [
     "shadetree-ai-plugins-career-navigator",
     "shadetree-ai-plugins-common",
     "shadetree-ai-plugins-email-domain-reputation",
+    "shadetree-ai-plugins-firebase-user-analytics",
     "shadetree-ai-plugins-iphone",
     "shadetree-ai-plugins-website-health",
 ]
@@ -1434,6 +1435,23 @@ dependencies = [
 requires-dist = [
     { name = "dnspython", specifier = ">=2.7,<3" },
     { name = "fastmcp", specifier = ">=3.4" },
+    { name = "keyring", specifier = ">=25.5.0" },
+]
+
+[[package]]
+name = "shadetree-ai-plugins-firebase-user-analytics"
+version = "0.1.0"
+source = { editable = "plugins/firebase-user-analytics" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "google-auth" },
+    { name = "keyring" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=3.4" },
+    { name = "google-auth", specifier = ">=2.30" },
     { name = "keyring", specifier = ">=25.5.0" },
 ]
 

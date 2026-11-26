@@ -1,0 +1,7 @@
+# Scan for retention labels
+
+Use read-only mailbox metadata. Resolve and verify one mailbox using the account selection rules. If no policy is configured, use the requested mailbox or the only mailbox you can verify. The `zb-retain-` prefix is enough to count retention markers.
+
+1. Scan every folder in the selected mailbox by default, including Inbox, Archive, Sent, Drafts, Spam, and Trash where available. Honor any narrower scope the caller specifies. Page through all results and deduplicate by message ID across folders or views. Use message-level marker assignments for each member of a thread.
+2. Count the distinct retention markers on each message using the configuration rules, including retired names. Resolve marker IDs to names and fetch individual message metadata if the listing omits assignments. Record whether each message has zero, one, or multiple retention markers, and tally the messages carrying each marker. Count messages with unverifiable assignments as unreadable.
+3. Report the account, scope, total unique messages reviewed, counts for zero, one, multiple, and unreadable, and counts by retention marker. Include message links or IDs for exceptions when available. Sample the links if the exception list is long. Mark the report partial if the connection cannot access part of the requested scope, pagination stops early, or any marker assignments are unreadable. State which parts of the scope were covered.
