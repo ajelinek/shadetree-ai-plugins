@@ -1,64 +1,7 @@
-import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 import { monthOf } from '../hooks/tracker'
-
-const MINUTE = 60_000
-
-const BAND = {
-  plugin: 'pilot-light',
-  component: 'AbovePrompt',
-  props: {
-    hasSurvey: false,
-    isCollapsed: false,
-    isWorking: false,
-    maxRows: 4,
-    bodyColumns: 140,
-    scroll: { offset: 0, bodyRows: 4 },
-    view: {},
-  },
-} as const
-
-const USAGE = {
-  startedAt: 0,
-  context: { tokens: 84_000, window: 200_000, percent: 42 },
-  rateLimits: [
-    { kind: 'five_hour', percentUsed: 63, resetsAt: new Date(2 * 60 * MINUTE).toISOString() },
-    { kind: 'seven_day', percentUsed: 28 },
-  ],
-}
-
-const WRITE_1H = {
-  model: 'claude-opus-5-5',
-  input_tokens: 10,
-  output_tokens: 50,
-  cache_read_input_tokens: 0,
-  cache_creation_input_tokens: 80_000,
-  ephemeral_1h_input_tokens: 80_000,
-  ephemeral_5m_input_tokens: 0,
-}
-
-function engine(on: On, opts: { fs?: false } = {}) {
-  on('command.register', () => ({ value: { command: 'pilot' } }))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('session.usage', () => ({ value: USAGE }))
-  on('prompt.submit', (_, e) => ({ text: e.text }))
-  // The tracker's data folder and files.
-  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
-  on('vcs.detect', () => ({ vcs: 'git', root: '/code/app', mainRoot: null, revision: null, branch: 'main', defaultBranch: null, remote: null }))
-  on('session.cwd', () => ({ value: '/code/app' }))
-  if (opts.fs !== false) {
-    on('fs.exists', () => ({ value: false }))
-    on('fs.list', () => ({ value: [] }))
-  }
-  on('ui.log', () => ({ value: undefined }))
-  const toasts: string[] = []
-  on('ui.toast', (_: unknown, e: any) => {
-    toasts.push(e.text)
-    return { value: undefined }
-  })
-  return { toasts }
-}
+import { BAND, MINUTE, WRITE_1H, engine, files, run } from './engine'
 
 test('the band shows the gauges and the mode picker, on every surface', async ($, on) => {
   mock.clock(on)
@@ -411,27 +354,6 @@ const HANDOFF_REPLY = {
   },
 }
 
-function files(on: On) {
-  on('session.id', () => ({ value: 'sess-1' }))
-  const disk = new Map<string, string>()
-  on('fs.write', (_: unknown, e: any) => {
-    disk.set(e.path, e.text)
-    return { value: undefined }
-  })
-  on('fs.exists', (_: unknown, e: any) => ({ value: [...disk.keys()].some(k => k.startsWith(`${e.path}/`)) }))
-  on('fs.list', (_: unknown, e: any) => ({
-    value: [...disk.keys()]
-      .filter(k => k.startsWith(`${e.path}/`) && !k.slice(e.path.length + 1).includes('/'))
-      .map(k => ({ name: k.slice(e.path.length + 1), kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false })),
-  }))
-  on('fs.read', (_: unknown, e: any) => ({ value: disk.get(e.path) ?? '' }))
-  return disk
-}
-
-function run($: any, command: string, args = ''): Promise<{ text: string }> {
-  return $.command.run({ command, args, origin: { kind: 'user' }, presentation: 'text' })
-}
-
 test('session start writes a tracker record to the data folder', async ($, on) => {
   mock.clock(on)
   engine(on, { fs: false })
@@ -440,8 +362,11 @@ test('session start writes a tracker record to the data folder', async ($, on) =
   const paths = [...disk.keys()].filter(k => k.startsWith('/data/sessions/'))
   expect(paths.length).toBe(1)
   const r = JSON.parse(disk.get(paths[0]!)!)
-  expect(r.schemaVersion).toBe(1)
+  expect(r.schemaVersion).toBe(2)
   expect(r.status).toBe('unknown')
+  expect(r.surface).toBe('desktop')
+  expect(r.live.state).toBe('idle')
+  expect(typeof r.beatAt).toBe('string')
 })
 
 test('/handoff writes a handoff now and links its status into the record', async ($, on) => {

@@ -11,7 +11,9 @@ import {
   coldText,
   dueAt,
   isMiss,
+  isWarmEligible,
   parseCommand,
+  parseHub,
   readOptions,
   rememberClock,
   storedClock,
@@ -86,8 +88,8 @@ test('handoff reply and filename match the handoff skill', async () => {
 })
 
 test('options fill defaults and ignore bad values', async () => {
-  expect(readOptions(undefined)).toEqual({ coldConfirm: 'ask', cacheTaxTokens: 20_000, defaultMode: 'off' })
-  expect(readOptions({ coldConfirm: 'warn', cacheTaxTokens: 5000, defaultMode: 'both' })).toEqual({
+  expect(readOptions(undefined)).toMatchObject({ coldConfirm: 'ask', cacheTaxTokens: 20_000, defaultMode: 'off' })
+  expect(readOptions({ coldConfirm: 'warn', cacheTaxTokens: 5000, defaultMode: 'both' })).toMatchObject({
     coldConfirm: 'warn',
     cacheTaxTokens: 5000,
     defaultMode: 'both',
@@ -137,4 +139,33 @@ test('remembered clocks keep only the newest entries, dropping malformed ones', 
   expect(next.s99).toEqual(clock(99))
   expect(rememberClock(undefined, 's1', clock(1))).toEqual({ s1: clock(1) })
   expect(rememberClock({ s1: clock(1) }, 's1', clock(2))).toEqual({ s1: clock(2) })
+})
+
+test('the hub options default, and bad values are ignored', () => {
+  const o = readOptions({})
+  expect([o.hubAtStart, o.alerts, o.stuckFailures, o.stuckMinutes, o.warmWhileWaiting]).toEqual([false, 'stuck-only', 3, 10, false])
+  const set = readOptions({ hubAtStart: true, alerts: 'all', stuckFailures: 5, stuckMinutes: 20, warmWhileWaiting: true })
+  expect([set.hubAtStart, set.alerts, set.stuckFailures, set.stuckMinutes, set.warmWhileWaiting]).toEqual([true, 'all', 5, 20, true])
+  const bad = readOptions({ hubAtStart: 'yes', alerts: 'loud', stuckFailures: 0, stuckMinutes: -1 })
+  expect([bad.hubAtStart, bad.alerts, bad.stuckFailures, bad.stuckMinutes]).toEqual([false, 'stuck-only', 3, 10])
+})
+
+test('/hub arguments: open, widget, snooze <minutes>, else usage', () => {
+  expect(parseHub('')).toEqual({ kind: 'open', isWidget: false })
+  expect(parseHub(' Widget ')).toEqual({ kind: 'open', isWidget: true })
+  expect(parseHub('snooze 30')).toEqual({ kind: 'snooze', minutes: 30 })
+  expect(parseHub('snooze')).toEqual({ kind: 'error', text: 'Usage: /hub snooze <minutes>' })
+  expect(parseHub('snooze -5')).toEqual({ kind: 'error', text: 'Usage: /hub snooze <minutes>' })
+  expect(parseHub('later')).toEqual({ kind: 'error', text: 'Usage: /hub | /hub widget | /hub snooze <minutes>' })
+})
+
+test('keep warm while waiting needs mode off, a warm 1-hour cache and a context worth keeping', () => {
+  const warm = { at: 0, ttlMs: HOUR, isGuess: false }
+  const base = { mode: OFF, cache: warm, now: 10 * MINUTE, ctxTokens: 84_000, cacheTaxTokens: 20_000 }
+  expect(isWarmEligible(base)).toBe(true)
+  expect(isWarmEligible({ ...base, mode: { ...OFF, kind: 'handoff' } })).toBe(false)
+  expect(isWarmEligible({ ...base, cache: { at: 0, ttlMs: 5 * MINUTE, isGuess: false } })).toBe(false)
+  expect(isWarmEligible({ ...base, now: 2 * HOUR })).toBe(false)
+  expect(isWarmEligible({ ...base, cache: null })).toBe(false)
+  expect(isWarmEligible({ ...base, ctxTokens: 1000 })).toBe(false)
 })

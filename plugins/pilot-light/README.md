@@ -84,7 +84,12 @@ Later files win: local over project over global.
       "options": {
         "coldConfirm": "ask",
         "cacheTaxTokens": 20000,
-        "defaultMode": "off"
+        "defaultMode": "off",
+        "hubAtStart": false,
+        "alerts": "stuck-only",
+        "stuckFailures": 3,
+        "stuckMinutes": 10,
+        "warmWhileWaiting": false
       }
     }
   }
@@ -96,6 +101,11 @@ Later files win: local over project over global.
 | `coldConfirm` | `ask`, `warn`, `off` | `ask` | `ask` shows the Send/Cancel dialog; `warn` shows a toast and sends; `off` does nothing |
 | `cacheTaxTokens` | number | `20000` | Only check cold sends whose context is at least this many tokens |
 | `defaultMode` | `off`, `warm`, `handoff`, `both` | `off` | The mode each session starts in |
+| `hubAtStart` | `true`, `false` | `false` | Open the hub when a session starts, only where it docks |
+| `alerts` | `all`, `stuck-only`, `off` | `stuck-only` | Which hub state changes notify: `all` adds Needs you |
+| `stuckFailures` | number | `3` | The same failure this many times in a row means Stuck |
+| `stuckMinutes` | number | `10` | Working this long with no tool finishing means Stuck |
+| `warmWhileWaiting` | `true`, `false` | `false` | Keep the cache warm while a session waits on you |
 
 The same options appear as rows in `/config`. Changing one reloads the plugin.
 
@@ -131,6 +141,79 @@ The files are plain JSON, so you can query them later, for example with
 DuckDB: `select * from read_json('sessions/*/*.json')`.
 
 This replaces the standalone **handoff** plugin.
+
+## The hub
+
+`/hub` (or the band's **Hub (n)** button, where n is how many sessions need
+you or are stuck) opens a pane listing every Claude Code session on this Mac
+that runs pilot-light, sorted by what needs you. It covers the desktop Code
+tab and the CLI; Cowork, cloud sessions and other machines are out of scope.
+
+```
+Hub · 1 need you · 1 stuck · 1 ready
+read 4:35p · 5h 63% ↻6:40p · 7d 28% · most: Auth refresh 34%
+! Needs you (1)
+1 Migrate staging                          app · 4m
+Permission: Bash npm run db:migrate -- --env staging · cache 4m
+✗ Stuck (1)
+2 Auth refresh                       auth · CLI · 1m
+Same failure 4x: npm test auth/refresh
+```
+
+| Group | When |
+|---|---|
+| `⨯` Ended | the session ended, or its heartbeat is over 60 s old; shown for 24 h or until archived |
+| `⏸` Paused | a rate limit stopped it; one shared line with the reset time |
+| `!` Needs you | it waits on a permission or a question, or it is your turn; longest wait first, with a cache countdown |
+| `✗` Stuck | the same failure `stuckFailures` times, blocked, no tool finishing for `stuckMinutes`, or a failing subagent |
+| `●` Working | it is working: the current tool and the agent count |
+| `✓` Ready to archive | complete with every task done, or marked done |
+| `○` Idle | anything else |
+
+The rules run in that order and the first match wins. The pane shows the
+groups by what needs you (Needs you, Stuck, Paused, Working, Ready, Idle,
+Ended) and leaves out the session it is open in. A snoozed session keeps
+its group but drops to a dim **Snoozed** line and never alerts. Status is
+never judged by a model.
+
+- **Answer in place.** Press a row's digit (`1`–`9`) to open it: a reply box
+  for your turn, a nudge box for a stuck session, and the options
+  (`a`/`b`/`c`) or **Other** for a question. The answer goes to that
+  session's inbox and its own pilot-light applies it; the row says "Sent.
+  Waiting for the session to pick it up" until it does. A permission row
+  shows the full command and "Answer it in the session (Jump)": the hub
+  can't allow or deny it (see S2 below).
+- **Actions:** **Jump** (`j`), **Details** (`i`), **Handoff**, **Snooze**
+  (`s` for 15m, 1h, or until it changes), **Mark done** (`m`), **Archive**
+  (`x`; the desktop asks to approve, with a 10 s **Undo**). Ready to archive
+  has **Archive all**; `0` hides or shows it.
+- **Widget:** `/hub widget` on desktop shows counts, the top three rows that
+  need you and the 5h / 7d meters; press it to expand the pane.
+- **Alerts:** a session notifies on its own change into Stuck, Paused or
+  Ended (and Needs you with `alerts: all`).
+- **`/hub snooze <minutes>`** snoozes this session.
+- On desktop, sessions without pilot-light show as plain rows with Jump.
+
+Each session writes only its own record (now `schemaVersion: 2`, with a 15 s
+heartbeat); the hub reads them every 5 s while it is open. A live session's
+record changes only through its inbox; an Ended record, or one with no
+heartbeat (written by 0.3.0), has no owner to apply it and is written directly:
+
+```
+${CLAUDE_PLUGIN_DATA}/inbox/<session-id>/<ms>-<rand>.json
+```
+
+### Still to check locally
+
+These paths are built as designed but depend on engine behavior no test can
+show. If one doesn't work, the row still offers **Jump**.
+
+| Spike | Path | What to check |
+|---|---|---|
+| S1 | Answering a question from the hub | the `AskUserQuestion` dialog in the target closes, and the model gets the hub's answer |
+| S2 | Allow / Deny from the hub | **not supported by the current mod API.** `tool.judge` fires only in auto mode, before any dialog shows, and `classic.PermissionRequest` carries no `tool_use_id` and has about 10 s. So a permission row offers Jump only, and a `verdict` message in an inbox is dropped and logged |
+| S3 | Jump on desktop | `open <session link>` focuses that session in the app (else the link is copied) |
+| S4 | Plain rows, Archive, Undo | `list_sessions`, `archive_session` and `unarchive_session` of `ccd_session_mgmt` answer a mod |
 
 ## Why bother
 

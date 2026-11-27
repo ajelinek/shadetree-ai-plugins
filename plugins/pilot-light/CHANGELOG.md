@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — 2026-11-26
+
+- The hub: a pane (`/hub`, or the band's **Hub (n)** button) that lists every Claude Code session on this Mac with pilot-light, sorted by what needs you. Groups by rules, never a model: **Needs you** (a permission, a question, or your turn; longest wait first, with the cache countdown), **Stuck** (the same failure 3×, blocked, no tool finishing for 10 min, or a failing subagent), **Paused** (a rate limit, one shared line with the reset time), **Working** (current tool, agent count), **Ready to archive**, **Idle**, and **Ended** (the session ended, or its heartbeat stopped; shown for 24 h or until archived). Each group has a glyph (`! ✗ ⏸ ● ✓ ○ ⨯`) so state never relies on color.
+- Session records move to `schemaVersion: 2`: the surface, a 15 s heartbeat, the live state and current tool, what the session waits on, the same-failure streak, a rate-limit stop, the cache clock and the token spend. Every new field is optional, so 0.3.0 records still read (as Idle or Ready to archive). Each session writes only its own record.
+- Answer in place: a reply for your turn, a nudge for a stuck session, and the options (or Other) for a question. Answers go to the target session's inbox (`inbox/<session-id>/`) with the tool call they were shown for; a late answer for a question no longer asked is dropped and logged. Question answers depend on engine behavior still to be checked locally (spike S1); every such row also offers **Jump**. A permission row shows the full command and offers **Jump** only: the current mod API can't answer a permission dialog from another session (S2).
+- Row actions: **Jump** (the desktop session link, else copied; a CLI session's `claude --resume` command copied), **Details**, **Handoff**, **Snooze** 15m / 1h / until it changes, **Mark done**, **Archive** (the desktop's `archive_session`, with a 10 s Undo). Keys: `1`–`9`, `a`/`b`/`c`, `j`, `i`, `s`, `m`, `x`, `0`.
+- The widget (`/hub widget`, desktop): one glance of counts, the top three rows that need you, and the 5h / 7d meters. Desktop sessions without pilot-light show as plain rows.
+- Alerts on a session's own change into Stuck, Paused or Ended (and Needs you with `alerts: all`); none while snoozed. `/hub snooze <minutes>` snoozes this session.
+- New settings: `hubAtStart`, `alerts`, `stuckFailures`, `stuckMinutes`, `warmWhileWaiting` (keep the cache warm while a session waits on you).
+
 ## 0.3.0 — 2026-11-26
 
 - Session tracker: one JSON record per session in pilot-light's data folder (`sessions/YYYY-MM/<id>.json`), written by hooks with no model calls.

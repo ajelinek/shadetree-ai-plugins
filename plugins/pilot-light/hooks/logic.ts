@@ -1,7 +1,7 @@
 // Pure decisions behind pilot-light: TTLs, when to act, command parsing, status text.
 import type { TurnUsage } from 'claude-code'
 
-import type { CacheClock, ColdConfirm, Mode, ModeKind, Options, Usage, Window } from '../types'
+import type { AlertsOption, CacheClock, ColdConfirm, Mode, ModeKind, Options, Usage, Window } from '../types'
 import { DEFAULT_HOURS, HOUR_CHOICES, clockTime, duration, handoffName, hoursLabel } from './format'
 
 export const MINUTE = 60_000
@@ -126,6 +126,29 @@ export function parseCommand(args: string): Parsed {
   return { kind: 'set', mode, hours }
 }
 
+export type HubArgs = { kind: 'open'; isWidget: boolean } | { kind: 'snooze'; minutes: number } | { kind: 'error'; text: string }
+
+/** `/hub`, `/hub widget`, `/hub snooze <minutes>`. */
+export function parseHub(args: string): HubArgs {
+  const [word, arg] = args.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  if (word === 'snooze') {
+    const minutes = Number(arg)
+    return minutes > 0 ? { kind: 'snooze', minutes } : { kind: 'error', text: 'Usage: /hub snooze <minutes>' }
+  }
+  if (word && word !== 'widget') return { kind: 'error', text: 'Usage: /hub | /hub widget | /hub snooze <minutes>' }
+  return { kind: 'open', isWidget: word === 'widget' }
+}
+
+/**
+ * Whether a wait on you should keep the cache warm (option warmWhileWaiting): no mode of the
+ * person's own, a 1-hour cache still warm, and a context big enough that a cold send would cost.
+ */
+export function isWarmEligible(a: { mode: Mode; cache: CacheClock | null; now: number; ctxTokens?: number; cacheTaxTokens: number }): boolean {
+  const c = a.cache
+  const isWarm = c !== null && c.ttlMs >= HOUR && a.now < c.at + c.ttlMs
+  return a.mode.kind === 'off' && isWarm && (a.ctxTokens ?? 0) >= a.cacheTaxTokens
+}
+
 export function statusText(m: Mode, c: CacheClock | null, now: number): string {
   const label = MODE_OPTIONS.find(o => o.value === m.kind)?.label ?? m.kind
   const lines = [`pilot-light: ${label}`]
@@ -145,17 +168,29 @@ export function statusText(m: Mode, c: CacheClock | null, now: number): string {
 
 const COLD_MODES: readonly ColdConfirm[] = ['ask', 'warn', 'off']
 const KINDS: readonly ModeKind[] = ['off', 'warm', 'handoff', 'both']
+const ALERTS: readonly AlertsOption[] = ['all', 'stuck-only', 'off']
 
 /** The userConfig options with defaults filled and bad values ignored. */
 export function readOptions(o: Readonly<Record<string, unknown>> | undefined): Options {
   const cold = o?.coldConfirm as ColdConfirm
   const kind = o?.defaultMode as ModeKind
   const tax = Number(o?.cacheTaxTokens)
+  const alerts = o?.alerts as AlertsOption
   return {
     coldConfirm: COLD_MODES.includes(cold) ? cold : 'ask',
     cacheTaxTokens: Number.isFinite(tax) && tax >= 0 ? tax : 20_000,
     defaultMode: KINDS.includes(kind) ? kind : 'off',
+    hubAtStart: o?.hubAtStart === true,
+    alerts: ALERTS.includes(alerts) ? alerts : 'stuck-only',
+    stuckFailures: atLeastOne(o?.stuckFailures, 3),
+    stuckMinutes: atLeastOne(o?.stuckMinutes, 10),
+    warmWhileWaiting: o?.warmWhileWaiting === true,
   }
+}
+
+function atLeastOne(value: unknown, fallback: number): number {
+  const n = Number(value)
+  return Number.isFinite(n) && n >= 1 ? n : fallback
 }
 
 export type ColdCheck = { kind: 'send' } | { kind: 'ask' | 'warn'; coldForMs: number; tokens: number }
@@ -173,7 +208,8 @@ export function coldCheck(
   return { kind: o.coldConfirm, coldForMs, tokens }
 }
 
-function kTokens(n: number): string {
+/** A token count as `84k`. */
+export function kTokens(n: number): string {
   return n >= 1000 ? `${Math.round(n / 1000)}k` : String(n)
 }
 

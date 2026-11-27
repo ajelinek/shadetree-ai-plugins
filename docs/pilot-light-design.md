@@ -1,5 +1,9 @@
 # pilot-light — plan & design (draft 2)
 
+> **Later versions:** [0.3.0 — session tracker and handoffs](pilot-light-0.3.0-design.md) ·
+> [0.4.0 — the hub](pilot-light-0.4.0-hub-design.md). This file covers the
+> original band and cache modes (0.1–0.2).
+
 *Working name. See §1 for the shortlist.*
 
 A small band above the prompt with four gauges (**context, 5-hour, 7-day,

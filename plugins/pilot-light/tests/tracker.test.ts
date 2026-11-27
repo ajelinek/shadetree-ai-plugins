@@ -4,6 +4,18 @@ import { parseHandoff } from '../hooks/prompts'
 import {
   DAY,
   addFile,
+  clearWaiting,
+  commandKey,
+  isBeatDue,
+  nextStreak,
+  rateLimitOf,
+  recordFrom,
+  toolText,
+  withAgents,
+  withLive,
+  withSpend,
+  withTool,
+  withWaiting,
   chipRecord,
   isUnder,
   monthOf,
@@ -36,7 +48,7 @@ test('a new record names the project from its root, not the cwd', () => {
   expect(r.project).toBe('app')
   expect(r.branch).toBe('main')
   expect(r.status).toBe('unknown')
-  expect(r.schemaVersion).toBe(1)
+  expect(r.schemaVersion).toBe(2)
 })
 
 test('titles skip slash commands and are cut short', () => {
@@ -107,4 +119,138 @@ test('the chip is this project’s newest other handoff, not dismissed', () => {
     rec({ id: 'no-handoff' }),
   ]
   expect(chipRecord(records, '/code/app', 'self')?.id).toBe('older')
+})
+
+test('a v1 record reads through as v2, with no live fields', () => {
+  const v1 = { schemaVersion: 1, id: 'old', cwd: '/code/app', startedAt: new Date(NOW).toISOString(), status: 'complete' }
+  const r = parseRecord(JSON.stringify(v1))
+  expect(r?.schemaVersion).toBe(2)
+  expect(r?.status).toBe('complete')
+  expect(r?.live).toBeUndefined()
+  expect(r?.waitingOn).toBeUndefined()
+})
+
+test('v2 fields read back, and malformed nested values are dropped', () => {
+  const good = rec({
+    surface: 'desktop',
+    beatAt: new Date(NOW).toISOString(),
+    live: { state: 'working', since: new Date(NOW).toISOString(), tool: 'Bash ls', agents: { running: 2, failing: 'w' } },
+    waitingOn: { kind: 'question', toolUseId: 't1', text: 'Which?', options: ['A'], since: new Date(NOW).toISOString() },
+    errorStreak: { tool: 'Bash', key: 'npm test', count: 2, last: '401' },
+    limit: { kind: '5h', resetsAt: new Date(NOW).toISOString() },
+    cache: { at: new Date(NOW).toISOString(), ttlMs: 3600_000 },
+    spend: { tokensIn: 10, tokensOut: 2 },
+    snoozeUntilChange: true,
+  })
+  expect(parseRecord(JSON.stringify(good))).toEqual(good)
+  const bad = {
+    ...good,
+    surface: 'phone',
+    live: { state: 'dancing', since: 'x' },
+    waitingOn: { kind: 'question' },
+    errorStreak: { tool: 'Bash', count: 'many' },
+    limit: { kind: '1d', resetsAt: 'x' },
+    cache: { at: 1 },
+    spend: { tokensIn: 'lots' },
+    beatAt: 5,
+    snoozeUntilChange: 'yes',
+  }
+  const r = parseRecord(JSON.stringify(bad))
+  expect(r?.surface).toBeUndefined()
+  expect(r?.live).toBeUndefined()
+  expect(r?.waitingOn).toBeUndefined()
+  expect(r?.errorStreak).toBeUndefined()
+  expect(r?.limit).toBeUndefined()
+  expect(r?.cache).toBeUndefined()
+  expect(r?.spend).toBeUndefined()
+  expect(r?.beatAt).toBeUndefined()
+  expect(r?.snoozeUntilChange).toBeUndefined()
+  expect(r?.id).toBe('a')
+})
+
+test('live state: since moves only on a change; leaving waiting clears waitingOn', () => {
+  const a = withLive(rec({}), 'working', NOW)
+  expect(a.live).toEqual({ state: 'working', since: new Date(NOW).toISOString() })
+  expect(withLive(a, 'working', NOW + 5000).live?.since).toBe(new Date(NOW).toISOString())
+  const asked = withWaiting(a, { kind: 'permission', toolUseId: 't1', text: 'Bash rm' }, NOW + 1000)
+  expect(asked.live?.state).toBe('waiting')
+  expect(asked.waitingOn?.since).toBe(new Date(NOW + 1000).toISOString())
+  const idle = withLive(asked, 'idle', NOW + 2000)
+  expect(idle.waitingOn).toBeUndefined()
+  expect(idle.live?.tool).toBeUndefined()
+})
+
+test('a wait clears only for its own tool call', () => {
+  const asked = withWaiting(withLive(rec({}), 'working', NOW), { kind: 'question', toolUseId: 't1', text: 'Which?', options: ['A'] }, NOW)
+  expect(clearWaiting(asked, 't2', NOW).waitingOn?.toolUseId).toBe('t1')
+  const cleared = clearWaiting(asked, 't1', NOW + 1000)
+  expect(cleared.waitingOn).toBeUndefined()
+  expect(cleared.live?.state).toBe('working')
+})
+
+test('the current tool, and when one last finished', () => {
+  const on = withTool(withLive(rec({}), 'working', NOW), 'Edit tracker.ts', NOW)
+  expect(on.live?.tool).toBe('Edit tracker.ts')
+  const off = withTool(on, undefined, NOW + 3000)
+  expect(off.live?.tool).toBeUndefined()
+  expect(off.live?.toolAt).toBe(new Date(NOW + 3000).toISOString())
+  expect(toolText('Bash', { command: 'npm   test\n--watch' })).toBe('Bash npm test --watch')
+  expect(toolText('Edit', { file_path: '/code/app/hooks/tracker.ts' })).toBe('Edit tracker.ts')
+  expect(toolText('Agent', {})).toBe('Agent')
+  expect(commandKey('Bash', { command: ' npm test ' })).toBe('npm test')
+  expect(commandKey('Read', { file_path: '/a/b.ts' })).toBe('/a/b.ts')
+})
+
+test('error streak: same tool and key raise it, a success resets it, a new key restarts it', () => {
+  const fail = (key: string) => ({ tool: 'Bash', key, isError: true, text: '401 on token rotate\nstack' })
+  const one = nextStreak(undefined, fail('npm test'))
+  expect(one).toEqual({ tool: 'Bash', key: 'npm test', count: 1, last: '401 on token rotate' })
+  const two = nextStreak(one, fail('npm test'))
+  expect(two?.count).toBe(2)
+  expect(nextStreak(two, fail('npm run lint'))?.count).toBe(1)
+  expect(nextStreak(two, { tool: 'Bash', key: 'ls', isError: false })).toBeUndefined()
+  expect(nextStreak(two, { tool: 'Read', key: 'x', isError: false })).toEqual(two)
+})
+
+test('heartbeat: write on any change, else once 15 s have passed', () => {
+  const written = rec({ beatAt: new Date(NOW).toISOString() })
+  expect(isBeatDue(null, written, NOW)).toBe(true)
+  expect(isBeatDue(written, { ...written }, NOW + 14_000)).toBe(false)
+  expect(isBeatDue(written, { ...written }, NOW + 15_000)).toBe(true)
+  expect(isBeatDue(written, { ...written, turns: 9 }, NOW + 1000)).toBe(true)
+})
+
+test('spend adds up the session’s tokens', () => {
+  const usage = { model: 'm', input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 }
+  const r = withSpend(withSpend(rec({}), usage), usage)
+  expect(r.spend).toEqual({ tokensIn: 260, tokensOut: 10 })
+})
+
+test('agents: running ones counted, a failed one named, none clears them', () => {
+  const live = { state: 'working' as const, since: new Date(NOW).toISOString() }
+  const list = [
+    { status: 'failed', description: 'lint-worker' },
+    { status: 'running', description: 'tests' },
+    { status: 'pending', description: 'docs' },
+    { status: 'completed', description: 'old' },
+  ]
+  const r = withAgents(rec({ live }), list, NOW)
+  expect(r.live?.agents).toEqual({ running: 2, failing: 'lint-worker' })
+  expect(withAgents(r, [{ status: 'completed', description: 'old' }], NOW).live).toEqual(live)
+  expect(withAgents(rec({}), [], NOW)).toEqual(rec({}))
+})
+
+test('a rate-limit stop takes the 7-day reset once that window is full, else the 5-hour one', () => {
+  const five = { pct: 100, resetsAt: NOW + 3600_000 }
+  expect(rateLimitOf({ five, seven: { pct: 40, resetsAt: NOW + 86_400_000 } })).toEqual({ kind: '5h', resetsAt: new Date(NOW + 3600_000).toISOString() })
+  expect(rateLimitOf({ five, seven: { pct: 100, resetsAt: NOW + 86_400_000 } })).toEqual({ kind: '7d', resetsAt: new Date(NOW + 86_400_000).toISOString() })
+  expect(rateLimitOf({})).toBeUndefined()
+})
+
+test('a record whose id could leave its folder is refused', () => {
+  const base = { cwd: '/code/app', startedAt: new Date(NOW).toISOString() }
+  expect(recordFrom({ ...base, id: '../../etc/x' })).toBeNull()
+  expect(recordFrom({ ...base, id: 'a/b' })).toBeNull()
+  expect(recordFrom({ ...base, id: '' })).toBeNull()
+  expect(recordFrom({ ...base, id: '3f2a9c1e-7b4d-4e2a-9f1c-0a1b2c3d4e5f' })?.id).toBe('3f2a9c1e-7b4d-4e2a-9f1c-0a1b2c3d4e5f')
 })

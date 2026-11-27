@@ -64,7 +64,7 @@
     {
       "name": "pilot-light",
       "source": "./plugins/pilot-light",
-      "description": "A one-row band above the Claude Code prompt: context, 5-hour and 7-day usage, and a prompt-cache countdown. It keeps the cache warm, writes a handoff before it expires, or both, and tracks every session in its own data folder: a band chip for the last handoff in this project, a Handoff button and /handoff for one on demand, and /where to see where you left off here or across all projects. Off by default; needs Claude Code with mods (2.1.327+)."
+      "description": "A one-row band above the Claude Code prompt: context, 5-hour and 7-day usage, and a prompt-cache countdown. It keeps the cache warm, writes a handoff before it expires, or both, and tracks every session in its own data folder: a band chip for the last handoff in this project, a Handoff button and /handoff for one on demand, /where to see where you left off here or across all projects, and the hub: every session on this Mac sorted by what needs you, with answers, nudges, alerts, snooze, jump and archive from one pane. Off by default; needs Claude Code with mods (2.1.327+)."
     }
   ]
 }
