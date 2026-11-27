@@ -19,7 +19,7 @@
     {
       "name": "ai-usage-analyzer",
       "source": "./plugins/ai-usage-analyzer",
-      "description": "Analyzes local Claude Desktop/Cowork usage plus an optional claude.ai account export, and produces a live, self-updating HTML dashboard covering a workspace reorganization (which chats belong in which Projects, each Project's name/description/custom instructions, and file structure), a usage & best-practices review (project/chat counts, model-usage breakdown, chats that used an overly complex model, and recommended public skills/plugins/connectors vs. custom ones worth building), and a workspace checkup that audits your standing custom instructions for bloat and duplication. Built for business users of the Claude Desktop app; Claude Code CLI sessions are deliberately excluded. Read-only analysis; never moves, renames, or deletes anything on its own."
+      "description": "Analyzes how you use Claude -- local Desktop/Cowork data plus an optional claude.ai export -- into a live dashboard that opens with a ranked list of fixes: which chats belong in which Projects, stale vs. active work, model and effort fit, when you hit plan limits, stale memory, standing folder/host access, and enabled-but-unused connectors, skills and plugins. Read-only; never moves, renames, or deletes anything. Claude Code CLI sessions are excluded."
     },
     {
       "name": "grilling",
@@ -29,12 +29,12 @@
     {
       "name": "meeting-recap",
       "source": "./plugins/meeting-recap",
-      "description": "Turns a meeting transcript into a short, skimmable recap: decisions, action items (owner + due date), topics, and open questions, readable in under a minute. Takes a pasted transcript, a file, or a VTT/SRT/Otter/Zoom/Teams export — and when a Microsoft 365 connector is available, finds the meeting on your calendar and pulls its Teams transcript, meeting chat, shared files, and related email itself. Collects the links and images shared in the call — including those pasted in chat — into their own lookup tables, opening the images it can reach and describing what they actually show. Distinguishes real decisions from discussion, never fabricates names or deadlines, never describes an image it couldn't open, tags anything sourced outside the transcript, and scales structure to meeting length from a 10-minute standup to a multi-day offsite."
+      "description": "Turns a meeting transcript into a short, skimmable recap: decisions, action items (owner + due date), topics, and open questions. Takes pasted text, a file, or a VTT/SRT/Otter/Zoom/Teams export; with a Microsoft 365 connector it finds the meeting on your calendar and pulls its Teams transcript, chat, files, and email. Collects shared links and images into lookup tables. Never fabricates names or deadlines, and tags anything sourced outside the transcript."
     },
     {
       "name": "audiobook-creator",
       "source": "./plugins/audiobook-creator",
-      "description": "Turns a document's markdown text into a real, chaptered .m4b audiobook using local, offline neural TTS (Kokoro-82M) — no cloud API, no per-use cost, no text leaving the machine. Plain narration reads verbatim in one voice; Story mode rewrites dry source material into a themed narrative (noir, true-crime podcast, kids' bedtime story) with automatic narrator/character voice assignment. Chapter markers are embedded via FFMETADATA1, so it gets real chapter navigation, resume position, and speed controls in Apple Books, Podcasts, and Overcast. Synthesis runs as a polled background job. Requires ffmpeg on PATH; the ~120MB model downloads once on first use and is cached locally forever after."
+      "description": "Turns a document's text into a chaptered .m4b audiobook using local, offline neural TTS (Kokoro-82M) -- no cloud API, no per-use cost, no text leaves the machine. Plain narration reads verbatim in one voice; Story mode rewrites dry material into a themed narrative with multi-voice casting. Embedded chapter markers work in Apple Books, Podcasts, and Overcast. Runs as a polled background job. Requires ffmpeg on PATH; the ~120MB model downloads once on first use."
     },
     {
       "name": "email-domain-reputation",
@@ -64,7 +64,7 @@
     {
       "name": "pilot-light",
       "source": "./plugins/pilot-light",
-      "description": "A one-row band above the Claude Code prompt: context, 5-hour and 7-day usage, and a prompt-cache countdown. It keeps the cache warm, writes a handoff before it expires, or both, and tracks every session in its own data folder: a band chip for the last handoff in this project, a Handoff button and /handoff for one on demand, /where to see where you left off here or across all projects, and the hub: every session on this Mac sorted by what needs you, with answers, nudges, alerts, snooze, jump and archive from one pane. Off by default; needs Claude Code with mods (2.1.327+)."
+      "description": "One-row band: context, 5-hour and 7-day usage, and the prompt-cache clock, with keep-warm and handoff modes; a session tracker (last-handoff chip, /handoff, /where); and the hub: every session on this Mac sorted by what needs you, with answers, nudges, alerts, snooze, jump and archive from one pane. Off by default; needs Claude Code with mods (2.1.327+)."
     }
   ]
 }
