@@ -5,18 +5,18 @@ left. It also helps you keep your prompt cache from going cold while you're
 away.
 
 ```
-ctx ▰▰▱▱ 42%  5h ▰▰▰▱ 63% ↻2h14m  7d ▰▱▱▱ 28% ↻3d4h  cache ▰▰▰▱ 41m   [ Keep warm ▾ ] [ 2½h ▾ ]  until 4:35
+ctx 42%  │  5h 63% 2h14m  │  7d 28% 3d4h12m  │  cache 41m [ Keep warm ▾ ] [ 2½h ▾ ] until 4:35  │  [ ✎ Handoff ] [ Hub ]
 ```
 
 | Gauge | What it shows |
 |---|---|
 | `ctx` | how full the context window is; before the first reply, a local estimate marked `~` |
-| `5h` / `7d` | % of your 5-hour and weekly limits used, with time until each resets (subscriptions only) |
+| `5h` / `7d` | % of your 5-hour and weekly limits used, with time until each resets, down to the minute (subscriptions only) |
 | `cache` | time left before the prompt cache expires, or how long it has been cold |
 
-The bars and numbers turn **green** below 50%, **yellow** at 50%, **orange**
-at 75% and **red** at 90%. The cache bar drains as time runs out and turns
-orange in its last fifth.
+The numbers turn **green** below 50%, **yellow** at 50%, **orange** at 75%
+and **red** at 90%. The cache time turns orange in its last fifth. The resets
+show at every width; a narrow terminal only tightens the dividers.
 
 The cache clock is remembered across restarts of Claude, so reopening an
 earlier chat still shows the cache gauge and the cold-send check works on
@@ -197,7 +197,8 @@ never judged by a model.
 Each session writes only its own record (now `schemaVersion: 2`, with a 15 s
 heartbeat); the hub reads them every 5 s while it is open. A live session's
 record changes only through its inbox; an Ended record, or one with no
-heartbeat (written by 0.3.0), has no owner to apply it and is written directly:
+heartbeat (written by 0.3.0), has no owner to apply it, so the hub writes that
+record file directly. A live session's inbox:
 
 ```
 ${CLAUDE_PLUGIN_DATA}/inbox/<session-id>/<ms>-<rand>.json

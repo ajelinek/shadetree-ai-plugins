@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { bar, duration, handoffName, hoursLabel, usedColor } from '../hooks/format'
+import { bar, countdown, duration, handoffName, hoursLabel, usedColor } from '../hooks/format'
 import {
   CLOCK_LIMIT,
   HOUR,
@@ -41,6 +41,11 @@ test('durations and hour labels', async () => {
   expect(duration(41 * MINUTE)).toBe('41m')
   expect(duration(2 * HOUR + 14 * MINUTE)).toBe('2h14m')
   expect(duration(76 * HOUR)).toBe('3d4h')
+  expect(countdown(45_000)).toBe('45s')
+  expect(countdown(41 * MINUTE)).toBe('41m')
+  expect(countdown(2 * HOUR + 5 * MINUTE)).toBe('2h05m')
+  expect(countdown(76 * HOUR + 12 * MINUTE)).toBe('3d4h12m')
+  expect(countdown(72 * HOUR)).toBe('3d0h00m')
   expect(hoursLabel(2.5)).toBe('2½h')
   expect(hoursLabel(3)).toBe('3h')
 })

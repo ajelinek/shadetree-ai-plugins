@@ -30,6 +30,18 @@ export function duration(ms: number): string {
   return h % 24 === 0 ? `${d}d` : `${d}d${h % 24}h`
 }
 
+/** A reset countdown down to the minute, minutes padded so it doesn't shift: `45s`, `41m`, `2h05m`, `3d4h12m`. */
+export function countdown(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000))
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m`
+  const h = Math.floor(m / 60)
+  const mm = String(m % 60).padStart(2, '0')
+  if (h < 24) return `${h}h${mm}m`
+  return `${Math.floor(h / 24)}d${h % 24}h${mm}m`
+}
+
 /** Local wall-clock time, `4:35`. */
 export function clockTime(ms: number): string {
   const d = new Date(ms)

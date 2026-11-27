@@ -11,12 +11,23 @@ test('the band shows the gauges and the mode picker, on every surface', async ($
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
     expect((await ui.find({ type: 'Text', text: /42%/ }))?.text).toContain('ctx')
-    expect((await ui.find({ type: 'Text', text: /63%/ }))?.text).toContain('↻2h')
+    expect((await ui.find({ type: 'Text', text: /63%/ }))?.text).toContain('5h 63% 2h00m')
     expect((await ui.find({ type: 'Text', text: /28%/ }))?.text).toContain('7d')
     expect(await ui.find({ type: 'Select', key: 'mode' })).toBeTruthy()
     expect(await ui.find({ type: 'Select', key: 'hours' })).toBeFalsy()
     await ui.unmount()
   }
+})
+
+test('a narrow terminal keeps the resets and divides gauges with pipes', async ($, on) => {
+  mock.clock(on)
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 72 }, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /63%/ }))?.text).toContain('2h00m')
+  expect(await ui.find({ type: 'Text', text: ' │ ' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /▰|▱/ })).toBeFalsy()
+  await ui.unmount()
 })
 
 test('before the first reply, ctx shows the local /context estimate', async ($, on) => {

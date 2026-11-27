@@ -4,7 +4,7 @@ import type { EngineInterface, Register, Timer, ToolCallInput, ToolCallResult } 
 import type { Elements, RenderSurface } from 'claude-code'
 
 import type { CacheClock, HubGroup, HubSnapshot, HubView, Mode, ModeKind, Options, SessionRecord, SessionSurface, Usage } from '../types'
-import { GLYPHS, GROUP_COLORS, GROUP_TITLES, bar, cacheCountdown, clockShort, clockTime, duration, fit, handoffName, usedColor, wrap } from './format'
+import { GLYPHS, GROUP_COLORS, GROUP_TITLES, cacheCountdown, clockShort, clockTime, countdown, duration, fit, handoffName, usedColor, wrap } from './format'
 import {
   GROUP_ORDER,
   alertText,
@@ -1220,23 +1220,22 @@ export const register: Register = (on, options) => {
     const c = await read($, cache)
     const m = await read($, mode)
     const now = await $.clock.now()
-    const isCompact = e.props.bodyColumns < 90
+    // No bars: every gauge is its number, and the resets always show. Narrow terminals only tighten the dividers.
+    const divider = e.props.bodyColumns < 100 ? ' │ ' : '  │  '
     const { Box, Text, Select, Button } = $.ui.resolve(e)
     const last = await read($, chip)
     const snap = await read($, hub)
     const waiting = hubCount(snap.records, { now, thresholds, hidden: await hiddenNow($), selfId: (await read($, record))?.id, showReady: false })
 
-    const gauge = (label: string, pct: number, resetsAt?: number, isGuess = false) => {
+    const gauge = (key: string, name: string, pct: number, resetsAt?: number, isGuess = false) => {
       const color = usedColor(pct)
-      const reset = !isCompact && resetsAt ? ` ↻${duration(resetsAt - now)}` : ''
       return (
-        <Text>
-          <Text dimColor>{label} </Text>
-          {!isCompact && <Text color={color}>{bar(pct)} </Text>}
+        <Text key={key}>
+          <Text dimColor>{name} </Text>
           <Text color={color} bold={pct >= 90}>
             {isGuess ? '~' : ''}{Math.round(pct)}%
           </Text>
-          <Text dimColor>{reset}{'   '}</Text>
+          {resetsAt !== undefined && <Text dimColor> {countdown(resetsAt - now)}</Text>}
         </Text>
       )
     }
@@ -1250,42 +1249,28 @@ export const register: Register = (on, options) => {
       cacheGauge = (
         <Text>
           <Text dimColor>cache </Text>
-          {!isCompact && <Text color={color}>{bar(share)} </Text>}
-          <Text color={color}>{value}{'   '}</Text>
+          <Text color={color}>{value}</Text>
         </Text>
       )
     }
 
     let note = ''
     if (m.kind !== 'off') {
-      if (!c) note = ' waits for first reply'
+      if (!c) note = 'waits for first reply'
       else if (m.kind === 'handoff') {
-        note = m.handoffFor === c.at ? ' ✎ saved' : ` at ${clockTime(c.at + c.ttlMs - marginFor(c.ttlMs))}`
+        note = m.handoffFor === c.at ? '✎ saved' : `at ${clockTime(c.at + c.ttlMs - marginFor(c.ttlMs))}`
       } else if (m.until !== undefined) {
-        note = ` ${m.kind === 'both' ? 'handoff' : 'until'} ${clockTime(m.until)}`
+        note = `${m.kind === 'both' ? 'handoff' : 'until'} ${clockTime(m.until)}`
       }
     }
     const isWarming = m.kind === 'warm' || m.kind === 'both'
 
-    return (
-      <Box flexDirection="row">
-        {u.ctx !== undefined && gauge('ctx', u.ctx, undefined, u.ctxIsGuess)}
-        {u.five && gauge('5h', u.five.pct, u.five.resetsAt)}
-        {u.seven && gauge('7d', u.seven.pct, u.seven.resetsAt)}
+    const groups = [
+      u.ctx !== undefined ? gauge('ctx', 'ctx', u.ctx, undefined, u.ctxIsGuess) : null,
+      u.five ? gauge('five', '5h', u.five.pct, u.five.resetsAt) : null,
+      u.seven ? gauge('seven', '7d', u.seven.pct, u.seven.resetsAt) : null,
+      <Box key="cache" flexDirection="row" gap={1}>
         {cacheGauge}
-        {last && (
-          <Button key="chip" onPress={() => void $.ui.open({ id: CARD, title: 'Last handoff', rows: 12 })}>
-            <Text color={statusColor(last.status)}>
-              ↩ {duration(now - Date.parse(last.handoffAt ?? last.lastActiveAt))} · {label(last)} {statusMark(last.status)}{tasksText(last)}
-            </Text>
-          </Button>
-        )}
-        <Button key="handoff" hotkey="h" onPress={() => void ctl?.handoff().then(t => $.ui.toast(t))}>
-          ✎ Handoff
-        </Button>
-        <Button key="hub" onPress={() => void openHub($)}>
-          {waiting > 0 ? `Hub (${waiting})` : 'Hub'}
-        </Button>
         <Select
           key="mode"
           options={MODE_OPTIONS}
@@ -1300,7 +1285,28 @@ export const register: Register = (on, options) => {
             onSelect={value => void ctl?.setMode(m.kind, Number(value))}
           />
         )}
-        {note !== '' && <Text dimColor={!note.includes('saved')} color={note.includes('saved') ? 'success' : undefined}>{note}</Text>}
+        {note !== '' && <Text dimColor={note !== '✎ saved'} color={note === '✎ saved' ? 'success' : undefined}>{note}</Text>}
+      </Box>,
+      <Box key="actions" flexDirection="row" gap={1}>
+        <Button key="handoff" hotkey="h" onPress={() => void ctl?.handoff().then(t => $.ui.toast(t))}>
+          ✎ Handoff
+        </Button>
+        <Button key="hub" onPress={() => void openHub($)}>
+          {waiting > 0 ? `Hub (${waiting})` : 'Hub'}
+        </Button>
+        {last && (
+          <Button key="chip" onPress={() => void $.ui.open({ id: CARD, title: 'Last handoff', rows: 12 })}>
+            <Text color={statusColor(last.status)}>
+              ↩ {duration(now - Date.parse(last.handoffAt ?? last.lastActiveAt))} · {label(last)} {statusMark(last.status)}{tasksText(last)}
+            </Text>
+          </Button>
+        )}
+      </Box>,
+    ].filter(g => g !== null)
+
+    return (
+      <Box flexDirection="row">
+        {groups.flatMap((g, i) => (i === 0 ? [g] : [<Text key={`divider-${i}`} dimColor>{divider}</Text>, g]))}
       </Box>
     )
   })
