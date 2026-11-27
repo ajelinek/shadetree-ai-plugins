@@ -35,6 +35,49 @@ export type Mode = {
   note?: string
 }
 
+export type SessionStatus = 'complete' | 'incomplete' | 'blocked' | 'unknown'
+
+/** The frontmatter of a handoff document, as the fork writes it. */
+export type HandoffHead = {
+  slug: string
+  status: Exclude<SessionStatus, 'unknown'>
+  reason?: string
+  goal?: string
+  lastStep?: string
+  nextStep?: string
+  open: string[]
+  files: string[]
+  suggestedSkills: string[]
+}
+
+/** One session's tracker record: sessions/YYYY-MM/<id>.json in the plugin's data folder. */
+export type SessionRecord = {
+  schemaVersion: number
+  id: string
+  cwd: string
+  projectRoot: string
+  project: string
+  branch?: string
+  title?: string
+  startedAt: string
+  lastActiveAt: string
+  turns: number
+  filesTouched: string[]
+  tasks?: { done: number; total: number }
+  status: SessionStatus
+  statusReason?: string
+  goal?: string
+  lastStep?: string
+  nextStep?: string
+  open?: string[]
+  handoffFiles?: string[]
+  slug?: string
+  handoffPath?: string
+  handoffAt?: string
+  resumedFrom?: string
+  dismissed?: boolean
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'pilot-light': {
@@ -44,6 +87,12 @@ declare module 'claude-code' {
       tick: number
       /** Whether this session's mode was seeded from the defaultMode option (a reload doesn't reseed). */
       seeded: boolean
+      /** This session's tracker record. */
+      record: Shaped<SessionRecord | null>
+      /** The band chip's record: this project's last handoff from another session. */
+      chip: Shaped<SessionRecord | null>
+      /** /where results by their output text, so each CommandOutput card draws its own rows. */
+      where: Shaped<Record<string, SessionRecord[]>>
     }
   }
 }

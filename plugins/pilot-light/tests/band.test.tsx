@@ -1,6 +1,8 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
+import { monthOf } from '../hooks/tracker'
+
 const MINUTE = 60_000
 
 const BAND = {
@@ -36,11 +38,20 @@ const WRITE_1H = {
   ephemeral_5m_input_tokens: 0,
 }
 
-function engine(on: On) {
+function engine(on: On, opts: { fs?: false } = {}) {
   on('command.register', () => ({ value: { command: 'pilot' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.usage', () => ({ value: USAGE }))
   on('prompt.submit', (_, e) => ({ text: e.text }))
+  // The tracker's data folder and files.
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
+  on('vcs.detect', () => ({ vcs: 'git', root: '/code/app', mainRoot: null, revision: null, branch: 'main', defaultBranch: null, remote: null }))
+  on('session.cwd', () => ({ value: '/code/app' }))
+  if (opts.fs !== false) {
+    on('fs.exists', () => ({ value: false }))
+    on('fs.list', () => ({ value: [] }))
+  }
+  on('ui.log', () => ({ value: undefined }))
   const toasts: string[] = []
   on('ui.toast', (_: unknown, e: any) => {
     toasts.push(e.text)
@@ -128,16 +139,15 @@ test('keep warm pings five minutes before a 1h cache expires', async ($, on) => 
 test('handoff writes the handoff file before the cache expires', async ($, on) => {
   const clock = mock.clock(on)
   engine(on)
-  mock.env(on, { TMPDIR: '/tmp/x/' })
   const written: string[] = []
   on('fs.write', (_, e) => {
-    written.push(e.path)
+    if (e.path.includes('/handoffs/')) written.push(e.path)
     return { value: undefined }
   })
   on('model.fork', () => ({
     value: {
       isAnswered: true,
-      text: 'SLUG: pilot light build\n\n# Handoff\n',
+      text: '---\nslug: pilot light build\nstatus: incomplete\nnextStep: ship it\n---\n# Handoff\n',
       usage: { input_tokens: 5, output_tokens: 400, cache_read_input_tokens: 80_000, cache_creation_input_tokens: 0 },
     },
   }))
@@ -155,7 +165,7 @@ test('handoff writes the handoff file before the cache expires', async ($, on) =
 
   await clock.advance(56 * MINUTE)
   expect(written.length).toBe(1)
-  expect(written[0]).toMatch(/^\/tmp\/x\/handoff-\d{8}-\d{6}-pilot-light-build\.md$/)
+  expect(written[0]).toMatch(/^\/data\/handoffs\/\d{4}-\d{2}\/handoff-\d{8}-\d{6}-pilot-light-build\.md$/)
   // One per idle stretch.
   await clock.advance(30 * MINUTE)
   expect(written.length).toBe(1)
@@ -392,3 +402,102 @@ test('the first send after a restart on a cold cache asks first', async ($, on) 
 function pilot($: any, args: string): Promise<{ text: string }> {
   return $.command.run({ command: 'pilot', args, origin: { kind: 'user' }, presentation: 'text' })
 }
+
+const HANDOFF_REPLY = {
+  value: {
+    isAnswered: true as const,
+    text: '---\nslug: auth flow\nstatus: incomplete\nreason: refresh not done\nnextStep: fix refresh\n---\n# Auth\n',
+    usage: { input_tokens: 5, output_tokens: 400, cache_read_input_tokens: 80_000, cache_creation_input_tokens: 0 },
+  },
+}
+
+function files(on: On) {
+  on('session.id', () => ({ value: 'sess-1' }))
+  const disk = new Map<string, string>()
+  on('fs.write', (_: unknown, e: any) => {
+    disk.set(e.path, e.text)
+    return { value: undefined }
+  })
+  on('fs.exists', (_: unknown, e: any) => ({ value: [...disk.keys()].some(k => k.startsWith(`${e.path}/`)) }))
+  on('fs.list', (_: unknown, e: any) => ({
+    value: [...disk.keys()]
+      .filter(k => k.startsWith(`${e.path}/`) && !k.slice(e.path.length + 1).includes('/'))
+      .map(k => ({ name: k.slice(e.path.length + 1), kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false })),
+  }))
+  on('fs.read', (_: unknown, e: any) => ({ value: disk.get(e.path) ?? '' }))
+  return disk
+}
+
+function run($: any, command: string, args = ''): Promise<{ text: string }> {
+  return $.command.run({ command, args, origin: { kind: 'user' }, presentation: 'text' })
+}
+
+test('session start writes a tracker record to the data folder', async ($, on) => {
+  mock.clock(on)
+  engine(on, { fs: false })
+  const disk = files(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const paths = [...disk.keys()].filter(k => k.startsWith('/data/sessions/'))
+  expect(paths.length).toBe(1)
+  const r = JSON.parse(disk.get(paths[0]!)!)
+  expect(r.schemaVersion).toBe(1)
+  expect(r.status).toBe('unknown')
+})
+
+test('/handoff writes a handoff now and links its status into the record', async ($, on) => {
+  mock.clock(on)
+  engine(on, { fs: false })
+  const disk = files(on)
+  on('model.fork', () => HANDOFF_REPLY)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const out = await run($, 'handoff', 'the refresh endpoint')
+  expect(out.text).toContain('/data/handoffs/')
+  expect(out.text).toContain('incomplete')
+  const rec = [...disk.entries()].find(([k]) => k.startsWith('/data/sessions/'))!
+  const r = JSON.parse(rec[1])
+  expect(r.status).toBe('incomplete')
+  expect(r.nextStep).toBe('fix refresh')
+  expect(r.handoffPath).toMatch(/auth-flow\.md$/)
+})
+
+test('/where lists another session’s open work, with its handoff path', async ($, on) => {
+  const clock = mock.clock(on)
+  engine(on, { fs: false })
+  const disk = files(on)
+  on('model.fork', () => HANDOFF_REPLY)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await run($, 'handoff')
+  expect([...disk.keys()].some(k => k.includes('/handoffs/'))).toBe(true)
+  await clock.advance(60_000)
+  const out = await run($, 'where', 'all')
+  // The session's own record is left out of its own /where.
+  expect(out.text).toContain('No sessions found.')
+})
+
+test('the band shows a chip for another session’s handoff in this project, and /where lists it', async ($, on) => {
+  mock.clock(on)
+  engine(on, { fs: false })
+  const disk = files(on)
+  const now = 0 // the mocked clock starts at 0
+  const month = monthOf(now)
+  const other = {
+    schemaVersion: 1, id: 'older', cwd: '/code/app', projectRoot: '/code/app', project: 'app',
+    startedAt: new Date(now - 7200_000).toISOString(), lastActiveAt: new Date(now - 3600_000).toISOString(),
+    turns: 4, filesTouched: [], status: 'incomplete', slug: 'auth-flow', nextStep: 'fix refresh',
+    handoffPath: '/data/handoffs/x.md', handoffAt: new Date(now - 3600_000).toISOString(), tasks: { done: 3, total: 5 },
+  }
+  disk.set(`/data/sessions/${month}/older.json`, JSON.stringify(other))
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    expect(await ui.find({ type: 'Button', key: 'chip' })).toBeTruthy()
+    expect(await ui.find({ type: 'Button', key: 'handoff' })).toBeTruthy()
+    expect((await ui.find({ type: 'Text', text: /auth-flow/ }))?.text).toContain('3/5')
+    await ui.unmount()
+  }
+  const out = await run($, 'where')
+  expect(out.text).toContain('Open:')
+  expect(out.text).toContain('auth-flow')
+  expect(out.text).toContain('next: fix refresh')
+})

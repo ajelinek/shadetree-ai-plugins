@@ -237,7 +237,7 @@ checkouts.
 | Skill | Shape |
 |---|---|
 | ~~`grilling`~~ | skills-only — **done**, `plugins/grilling` |
-| ~~`handoff`~~ | skills-only — **done**, `plugins/handoff` |
+| ~~`handoff`~~ | skills-only — **done**, then retired into `plugins/pilot-light` 0.3.0 (`/handoff`, `/where`) |
 | ~~`meeting-recap`~~ | skills-only + bundled script — **done**, `plugins/meeting-recap` |
 | ~~`audiobook-creator`~~ | server-backed (long-running synthesis) — **done**, `plugins/audiobook-creator` |
 | ~~`email-domain-reputation`~~ | server-backed (API key → keychain) — **done**, `plugins/email-domain-reputation` |

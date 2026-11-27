@@ -180,7 +180,7 @@ function kTokens(n: number): string {
 /** The dialog question (or toast) for a cold send. */
 export function coldText(check: { coldForMs: number; tokens: number }, handoffPath?: string): string {
   const head = `The prompt cache expired ${duration(check.coldForMs)} ago. Sending re-caches ~${kTokens(check.tokens)} tokens at about 2× the input price (a warm send is ~0.1×, estimate).`
-  const tail = handoffPath ? ` A handoff was saved before it expired: ${handoffPath} (/handoff resume latest in a fresh session).` : ''
+  const tail = handoffPath ? ` A handoff was saved before it expired: ${handoffPath} (Resume it from the band or /where in a fresh session).` : ''
   return `${head}${tail}`
 }
 

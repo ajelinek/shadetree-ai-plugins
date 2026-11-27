@@ -33,7 +33,7 @@ unless you pick a mode. The `defaultMode` setting changes that.
 |---|---|
 | **Off** | Nothing. |
 | **Keep warm** | About 5 minutes before the cache expires, it sends a tiny hidden request ("reply: ok") over your conversation. That renews the cache for another hour. A second dropdown sets how long to keep this up, from 1h to 8h, with 2½h as the default. |
-| **Handoff** | About 5 minutes before the cache expires, it writes a handoff document from the still-cached conversation to `$TMPDIR/handoff-YYYYMMDD-HHMMSS-<slug>.md`. Resume it later with `/handoff resume latest` from the **handoff** plugin. |
+| **Handoff** | About 5 minutes before the cache expires, it writes a handoff document from the still-cached conversation to pilot-light's data folder (see **Where you left off**). Resume it from the band chip or `/where`. |
 | **Warm → handoff** | Keeps the cache warm for the chosen hours, then writes the handoff before letting it go. |
 
 The same controls are on the prompt: `/pilot off | warm [hours] | handoff |
@@ -61,7 +61,7 @@ the input price (a warm send is ~0.1×, estimate). Send anyway?
 
 **Cancel** holds the message back and puts it back in the prompt box. If
 Handoff mode saved a handoff before the cache expired, the question shows its
-path, so you can start fresh with `/handoff resume latest` instead. Slash
+path, so you can start fresh and resume it from the band chip or `/where` instead. Slash
 commands, prompts sent by automation, `-p` runs and messages sent while a turn
 is running are never held back. Closing the dialog counts as Cancel.
 
@@ -98,6 +98,39 @@ Later files win: local over project over global.
 | `defaultMode` | `off`, `warm`, `handoff`, `both` | `off` | The mode each session starts in |
 
 The same options appear as rows in `/config`. Changing one reloads the plugin.
+
+## Where you left off
+
+pilot-light keeps a small record of every session, with no model calls: the
+folder, project and branch, a title from your first prompt, when it was last
+active, the files it edited, and its task count. Handoffs are linked from it.
+
+```
+${CLAUDE_PLUGIN_DATA}/sessions/YYYY-MM/<session-id>.json
+${CLAUDE_PLUGIN_DATA}/handoffs/YYYY-MM/handoff-YYYYMMDD-HHMMSS-<slug>.md
+```
+
+- **Band chip:** `↩ 2h · auth-flow ◐ 3/5` shows the last handoff another
+  session in this project wrote. Press it for the goal, last step, next step
+  and open items, with **Resume**, **Copy path**, **Mark done**, **Dismiss**
+  and **All sessions**.
+- **`✎ Handoff`** (hotkey `h` after `ctrl+x tab`) or **`/handoff [focus]`**
+  writes a handoff now, without ending the session. Nothing is written on
+  `/clear` or when a session ends.
+- Each handoff opens with a short header (`status`, `reason`, `goal`,
+  `lastStep`, `nextStep`, `open`, `files`). The status (complete, incomplete
+  or blocked) is judged from the conversation and the task list. When the
+  work is complete, the document is a completion summary instead of next
+  steps.
+- **`/where`** shows where you left off for this folder and everything under
+  it; `/where all` covers every project and `/where <project>` one by name.
+  Open work comes first, then a few recent sessions, for the last 30 days
+  (`--all-time`, `--done` widen it). Rows with a handoff have **Resume**.
+
+The files are plain JSON, so you can query them later, for example with
+DuckDB: `select * from read_json('sessions/*/*.json')`.
+
+This replaces the standalone **handoff** plugin.
 
 ## Why bother
 

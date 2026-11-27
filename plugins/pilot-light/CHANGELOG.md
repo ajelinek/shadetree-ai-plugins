@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-11-26
+
+- Session tracker: one JSON record per session in pilot-light's data folder (`sessions/YYYY-MM/<id>.json`), written by hooks with no model calls.
+- Handoffs move from `$TMPDIR` to the data folder (`handoffs/YYYY-MM/`) and open with a structured header. The status (complete, incomplete, blocked) is judged when a handoff is written; complete work gets a completion summary instead of next steps.
+- On-demand handoffs: a `✎ Handoff` band button (hotkey `h`) and `/handoff [focus]`.
+- Band chip for the last handoff another session wrote in this project, with a card to Resume, Copy path, Mark done or Dismiss.
+- `/where`: where you left off for this folder, `all`, or `<project>`, open work first.
+- Replaces the standalone `handoff` plugin, which is retired.
+
 ## 0.2.1 — 2026-11-26
 
 - The cache clock survives a restart of Claude: reopening an earlier chat shows the `cache` gauge (time left, or `cold Xm ago`) straight away, and the cold-send check works on the first message. pilot-light remembers the newest 100 sessions' clocks in its own store. A chat from before this version gets an estimate from its transcript's last write, marked `~`.

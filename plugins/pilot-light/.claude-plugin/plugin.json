@@ -1,7 +1,7 @@
 {
   "name": "pilot-light",
-  "version": "0.2.1",
-  "description": "One-row band: context, 5-hour and 7-day usage, and the prompt-cache clock, with a picker to keep the cache warm, write a handoff before it goes cold, or both.",
+  "version": "0.3.0",
+  "description": "One-row band: context, 5-hour and 7-day usage, and the prompt-cache clock, with keep-warm and handoff modes, plus a session tracker: last-handoff chip, on-demand /handoff, and /where to see where you left off.",
   "author": {
     "name": "ajelinek"
   },
@@ -10,12 +10,15 @@
   "license": "MIT",
   "keywords": [
     "cache",
-    "keep-warm",
-    "handoff",
-    "usage",
     "context",
+    "handoff",
+    "keep-warm",
+    "mod",
     "rate-limits",
-    "mod"
+    "resume",
+    "sessions",
+    "tracker",
+    "usage"
   ],
   "types": "./types/index.d.ts",
   "userConfig": {
