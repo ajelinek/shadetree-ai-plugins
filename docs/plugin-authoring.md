@@ -87,9 +87,33 @@ import of `shadetree_ai_plugins_common`.
 `packages/common` is itself a **virtual** workspace member
 (`package = false`, no `[build-system]`) — never installed as its own
 distribution, only ever consumed this way. Vendor it only if the plugin
-actually needs its helpers (logging, `~/.shadetree-ai-plugins/<name>/`
-state paths, keychain secrets, desktop notifications, read-only
-filesystem checks); skipping it entirely is fine.
+actually needs its helpers (logging, plugin-home paths and storage,
+keychain secrets, desktop notifications, read-only filesystem checks);
+skipping it entirely is fine.
+
+Plugin-home helpers (layout and rules: CLAUDE.md, "State, config, and
+secrets"):
+
+- `paths.home_root()` — `$SHADETREE_AI_PLUGINS_HOME`, else
+  `~/.shadetree-ai-plugins`; tests set the variable to a temp dir.
+- `paths.state_dir(name)` — the plugin home `<root>/<name>/`, created
+  with mode 0700. `paths.data_dir(name, "state" | "cache" | "logs")`
+  and `paths.config_path(name)` (`<home>/config.json`) sit inside it.
+  `logging.get_logger(name, home="<plugin dir name>")` writes to
+  `<home>/logs/<name>.log`; always pass `home` so the log lands in the
+  plugin home even when the logger name differs.
+- `storage.load_config(name, defaults)` / `save_config` /
+  `update_config(name, **changes)` — `config.json` read with defaults,
+  written atomically.
+- `storage.load_project_config(name, project_root)` —
+  `.claude/<name>.json` overlaid by `.claude/<name>.local.json`.
+- `storage.read_json` / `write_json_atomic` — any other JSON the plugin
+  writes (temp file in the same dir + `os.replace`).
+- `storage.connect_sqlite(path)` — WAL mode and a busy timeout, so
+  Claude and Codex can share the database.
+- `storage.migrate_legacy([(old, new), ...])` — run once at startup:
+  moves each old file or dir to its new place, skipping any pair whose
+  target exists, so a second run does nothing.
 
 ## `uv`-missing hook (server-backed plugins)
 
