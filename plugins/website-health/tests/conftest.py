@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 # Point the plugin home at a throwaway dir before any plugin import, so nothing
-# (not even import-time code) can touch the real ~/.shadetree-ai-plugins.
+# (not even import-time code) can touch the real plugin data folder.
 os.environ["SHADETREE_AI_PLUGINS_HOME"] = tempfile.mkdtemp(prefix="website-health-tests-")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -19,7 +19,7 @@ PACKAGE = "shadetree_ai_plugins_website_health"
 @pytest.fixture(autouse=True)
 def plugins_home(monkeypatch, tmp_path):
     """Fresh HOME and plugin-home root for every test; returns the root."""
-    root = tmp_path / ".shadetree-ai-plugins"
+    root = tmp_path / "plugins-home"
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(root))
     return root

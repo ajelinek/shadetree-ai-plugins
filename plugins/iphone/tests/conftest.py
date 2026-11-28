@@ -1,5 +1,5 @@
 """Point the plugin home at a temp dir before the server is imported, so its
-import-time logger never touches the real ~/.shadetree-ai-plugins,
+import-time logger never touches the real plugin data folder,
 and give every test its own home under tmp_path."""
 
 import os

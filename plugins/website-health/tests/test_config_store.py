@@ -31,7 +31,7 @@ def test_upsert_replaces_provisional_values(store):
 
 
 def _home(tmp_path):
-    return tmp_path / ".shadetree-ai-plugins" / "website-health"
+    return tmp_path / "plugins-home" / "website-health"
 
 
 def test_store_defaults_to_state_dir_in_wal_mode(tmp_path):
