@@ -1,6 +1,6 @@
 # Retention configuration
 
-The policy lives in the plugin home, `${SHADETREE_AI_PLUGINS_HOME:-$HOME/.shadetree-ai-plugins}/zero-inbox/config.json`, under its top-level `accounts` key. Claude and Codex share this file, and scheduled workflows read it from the same place. Preserve any other top-level keys. Use the selected account's current `labels` as the retention policy.
+The policy lives in the plugin home, `~/.claude/plugins/data/zero-inbox-shadetree-ai-plugins/config.json`, under its top-level `accounts` key. Scheduled workflows read it from the same place. Preserve any other top-level keys. Use the selected account's current `labels` as the retention policy.
 
 ## File shape
 

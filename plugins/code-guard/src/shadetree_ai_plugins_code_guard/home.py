@@ -15,22 +15,34 @@ from typing import Any, Literal
 
 PLUGIN = "code-guard"
 HOME_ENV = "SHADETREE_AI_PLUGINS_HOME"
+PLUGIN_DATA_ENV = "CLAUDE_PLUGIN_DATA"
+CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR"
+MARKETPLACE = "shadetree-ai-plugins"
 LOG_MAX_BYTES = 256 * 1024
 DataKind = Literal["state", "cache", "logs"]
 _DATA_KINDS = frozenset({"state", "cache", "logs"})
 
 
-def home_root() -> Path:
-    """Root of all plugin homes, not created: `$SHADETREE_AI_PLUGINS_HOME` or the default."""
+def plugin_home() -> Path:
+    """The plugin home, not created.
+
+    `$SHADETREE_AI_PLUGINS_HOME/code-guard` if set, else `$CLAUDE_PLUGIN_DATA`, else
+    `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins/data/code-guard-shadetree-ai-plugins`.
+    """
     override = os.environ.get(HOME_ENV)
     if override:
-        return Path(override).expanduser()
-    return Path.home() / ".shadetree-ai-plugins"
+        return Path(override).expanduser() / PLUGIN
+    plugin_data = os.environ.get(PLUGIN_DATA_ENV)
+    if plugin_data:
+        return Path(plugin_data).expanduser()
+    config_dir = os.environ.get(CONFIG_DIR_ENV)
+    base = Path(config_dir).expanduser() if config_dir else Path.home() / ".claude"
+    return base / "plugins" / "data" / f"{PLUGIN}-{MARKETPLACE}"
 
 
 def state_dir() -> Path:
-    """Return (creating if needed, mode 0700) the plugin home `<root>/code-guard/`."""
-    d = home_root() / PLUGIN
+    """Return (creating if needed, mode 0700) the plugin home."""
+    d = plugin_home()
     d.mkdir(parents=True, exist_ok=True)
     d.chmod(0o700)
     return d

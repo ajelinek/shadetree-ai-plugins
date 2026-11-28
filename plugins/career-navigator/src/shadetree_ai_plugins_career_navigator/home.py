@@ -1,4 +1,4 @@
-"""The plugin home (`~/.shadetree-ai-plugins/career-navigator/`).
+"""The plugin home (`~/.claude/plugins/data/career-navigator-shadetree-ai-plugins/`).
 
 Layout: `state/student_profile.json` (see profile_store.py),
 `state/student_preferences.json` (see preferences_store.py) and

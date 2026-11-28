@@ -5,7 +5,7 @@ export const MINUTE = 60_000
 
 /** The person's home, and pilot-light's home under it: where every file the tests check lands. */
 export const HOME = '/home/u'
-export const PLUGIN_HOME = `${HOME}/.shadetree-ai-plugins/pilot-light`
+export const PLUGIN_HOME = `${HOME}/.claude/plugins/data/pilot-light-shadetree-ai-plugins`
 export const DATA = `${PLUGIN_HOME}/state`
 export const CONFIG = `${PLUGIN_HOME}/config.json`
 

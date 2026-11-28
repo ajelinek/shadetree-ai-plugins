@@ -176,15 +176,19 @@ export const SETTING_KEYS: readonly (keyof Options)[] = [
 const PLUGIN = 'pilot-light'
 
 /**
- * pilot-light's home, shared by every host on the machine: `$SHADETREE_AI_PLUGINS_HOME` (default
- * `~/.shadetree-ai-plugins`), then `pilot-light`; built from the hook environment's HOME.
+ * pilot-light's home: `$SHADETREE_AI_PLUGINS_HOME/pilot-light` if set, else `$CLAUDE_PLUGIN_DATA`,
+ * else Claude's per-plugin data dir `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins/data/pilot-light-shadetree-ai-plugins`,
+ * built from the hook environment's HOME. A leading `~` expands to HOME.
  */
 export function homeOf(env: Readonly<Record<string, string | undefined>>): string {
   const home = env.HOME
-  const root = env.SHADETREE_AI_PLUGINS_HOME || (home ? join(home, '.shadetree-ai-plugins') : '')
-  if (!root) throw new Error('pilot-light: no HOME to find the plugin home in')
-  const expanded = !home ? root : root === '~' ? home : root.startsWith('~/') ? join(home, root.slice(2)) : root
-  return join(expanded, PLUGIN)
+  const expand = (p: string): string =>
+    !home ? p : p === '~' ? home : p.startsWith('~/') ? join(home, p.slice(2)) : p
+  if (env.SHADETREE_AI_PLUGINS_HOME) return join(expand(env.SHADETREE_AI_PLUGINS_HOME), PLUGIN)
+  if (env.CLAUDE_PLUGIN_DATA) return expand(env.CLAUDE_PLUGIN_DATA)
+  const base = env.CLAUDE_CONFIG_DIR ? expand(env.CLAUDE_CONFIG_DIR) : home ? join(home, '.claude') : ''
+  if (!base) throw new Error('pilot-light: no HOME to find the plugin home in')
+  return join(base, 'plugins', 'data', `${PLUGIN}-shadetree-ai-plugins`)
 }
 
 /** Where an atomic write puts `path`'s text first: a dot-named temp file beside it, which no reader picks up. */

@@ -40,14 +40,13 @@ then install **firebase-user-analytics**. Requires [`uv`](https://docs.astral.sh
 
 ## Your data
 
-Everything this plugin keeps is in `~/.shadetree-ai-plugins/firebase-user-analytics/` (set
-`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
+Everything this plugin keeps is in Claude's data folder for it,
+`~/.claude/plugins/data/firebase-user-analytics-shadetree-ai-plugins/`:
 
 - `config.json` — project aliases and the default project
 - `state/` — `users.sqlite3` (cached users plus the counts-only history from each refresh;
   deleting it drops both) and `exports/` (CSV exports, mode 0600)
 
-Uninstalling the plugin keeps this folder. For a clean removal, delete
-`~/.shadetree-ai-plugins/firebase-user-analytics/`.
+Claude deletes this folder when you uninstall the plugin from its last scope.
 
 See `skills/firebase-user-analytics/references/setup.md` for troubleshooting.

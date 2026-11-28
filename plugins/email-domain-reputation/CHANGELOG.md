@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 — 2026-11-28
+
+- Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/email-domain-reputation-shadetree-ai-plugins/`), instead of `~/.shadetree-ai-plugins/email-domain-reputation/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope.
+- `SHADETREE_AI_PLUGINS_HOME` still overrides the location (tests use it).
+
 ## 1.0.2 — 2026-11-27
 
 - Re-vendored the shared common helpers (0.2.0). The plugin home is now `~/.shadetree-ai-plugins/email-domain-reputation/`, and `SHADETREE_AI_PLUGINS_HOME` moves the root. Shared logs, when written, go to `<home>/logs/` instead of `<home>/<name>.log` at the top of the home. The plugin itself still writes no files, and the API key stays in the OS keychain (service `shadetree-ai-plugins:email-domain-reputation`).

@@ -34,7 +34,7 @@ run #4 -- the dashboard's progress section now covers all four").
 
 Nothing extra to do -- call `render_dashboard` again with a fresh `plan`
 from a new analysis pass. The history log lives outside `out_path` (a
-separate file, `~/.shadetree-ai-plugins/ai-usage-analyzer/state/history.jsonl`), so it accumulates
+separate file, `~/.claude/plugins/data/ai-usage-analyzer-shadetree-ai-plugins/state/history.jsonl`), so it accumulates
 automatically across calls without the caller having to pass anything
 history-related in.
 

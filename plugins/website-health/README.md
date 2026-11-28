@@ -43,8 +43,8 @@ Full detail: `skills/website-health/references/setup.md`.
 
 ## Your data
 
-Everything this plugin keeps is in `~/.shadetree-ai-plugins/website-health/` (set
-`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
+Everything this plugin keeps is in Claude's data folder for it,
+`~/.claude/plugins/data/website-health-shadetree-ai-plugins/`:
 
 - `config.json` — your sites and their non-secret IDs, timezones and thresholds
 - `state/` — history: `history.sqlite3` plus raw JSON snapshots in `raw/`
@@ -52,9 +52,8 @@ Everything this plugin keeps is in `~/.shadetree-ai-plugins/website-health/` (se
 API keys are in the OS keychain
 (service `shadetree-ai-plugins:website-health`), never in a file.
 
-Uninstalling the plugin keeps this folder. For a clean removal, delete
-`~/.shadetree-ai-plugins/website-health/` and remove the keychain entries with the
-`setup_command` from `check_setup` (choose `d` for each stored credential).
+Claude deletes this folder when you uninstall the plugin from its last scope.
+The keychain entries stay: remove them with the `setup_command` from `check_setup` (choose `d` for each stored credential).
 
 ## Privacy
 

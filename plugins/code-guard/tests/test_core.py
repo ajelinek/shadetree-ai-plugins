@@ -130,11 +130,17 @@ def test_prune_drops_stale_sessions(home):
 
 def test_default_home_is_under_user_home(monkeypatch, tmp_path):
     monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME")
+    monkeypatch.delenv("CLAUDE_PLUGIN_DATA", raising=False)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "u"))
-    assert (
-        session.sessions_dir()
-        == tmp_path / "u" / ".shadetree-ai-plugins" / "code-guard" / "state" / "sessions"
-    )
+    data = tmp_path / "u" / ".claude" / "plugins" / "data" / "code-guard-shadetree-ai-plugins"
+    assert session.sessions_dir() == data / "state" / "sessions"
+
+
+def test_claude_plugin_data_is_the_home(monkeypatch, tmp_path):
+    monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME")
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path / "pd"))
+    assert plugin_home.state_dir() == tmp_path / "pd"
 
 
 @pytest.mark.parametrize(

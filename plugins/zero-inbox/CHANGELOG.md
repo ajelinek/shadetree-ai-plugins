@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — 2026-11-28
+
+- Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/zero-inbox-shadetree-ai-plugins/`), instead of `~/.shadetree-ai-plugins/zero-inbox/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope.
+- `SHADETREE_AI_PLUGINS_HOME` still overrides the location (tests use it).
+
 ## 0.2.0 — 2026-11-27
 
 - Data now lives in `~/.shadetree-ai-plugins/zero-inbox/` (config.json, top-level `accounts` key), shared by Claude and Codex; `SHADETREE_AI_PLUGINS_HOME` moves the root. Earlier data is not moved; the plugin starts fresh.

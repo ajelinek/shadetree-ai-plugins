@@ -38,8 +38,8 @@ real projects.
 
 ## Where things live
 
-`~/.shadetree-ai-plugins/firebase-user-analytics/` (mode 0700; set
-`SHADETREE_AI_PLUGINS_HOME` to move the `~/.shadetree-ai-plugins` root). `check_setup`
+`~/.claude/plugins/data/firebase-user-analytics-shadetree-ai-plugins/` (mode 0700;
+Claude's per-plugin data folder, `$CLAUDE_PLUGIN_DATA`). `check_setup`
 reports this `home` and whether `config.json` exists and is valid:
 
 - `config.json`: project aliases (not secret). An invalid file is never overwritten;

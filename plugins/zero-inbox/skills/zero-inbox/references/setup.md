@@ -12,7 +12,7 @@ Keep the mailbox read-only throughout setup and doctor.
 
 `/zero-inbox doctor` (alias `setup --doctor`) runs the mailbox checks above and changes nothing. It also reports:
 
-- The config path, `<home>/config.json` (`~/.shadetree-ai-plugins/zero-inbox/config.json` unless `SHADETREE_AI_PLUGINS_HOME` moves the root).
+- The config path, `<home>/config.json` (`~/.claude/plugins/data/zero-inbox-shadetree-ai-plugins/config.json`).
 - Whether that file exists, whether it parses, and whether `accounts` has an entry matching the resolved mailbox.
 
 ## Gather the policy and save
