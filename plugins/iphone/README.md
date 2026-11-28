@@ -78,8 +78,8 @@ See the two SKILL.md files for full usage guidance, safety rules around
 
 ## Your data
 
-Everything this plugin keeps is in `~/.shadetree-ai-plugins/iphone/` (set
-`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
+Everything this plugin keeps is in Claude's data folder for it,
+`~/.claude/plugins/data/iphone-shadetree-ai-plugins/`:
 
 - `config.json` — the trusted-contacts list, under the `trusted_contacts` key
 - `logs/` — `shadetree-ai-plugins-iphone.log`
@@ -87,5 +87,4 @@ Everything this plugin keeps is in `~/.shadetree-ai-plugins/iphone/` (set
 Your Messages, call history, and Contacts databases are only read, never copied
 there.
 
-Uninstalling the plugin keeps this folder. For a clean removal, delete
-`~/.shadetree-ai-plugins/iphone/`.
+Claude deletes this folder when you uninstall the plugin from its last scope.

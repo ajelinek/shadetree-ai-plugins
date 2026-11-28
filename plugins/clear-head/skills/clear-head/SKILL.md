@@ -42,7 +42,7 @@ For `--dry-run`, "dry run", or "preview", use only reads. Report the issues and 
 
 ## Environment and state
 
-The environment repo holds `gtd.yml`, `sources/`, and `context/` (`focus.md`, `roles.md`, `contacts.yml`). Read `gtd.yml` and the context files before clarifying. Local state lives in `~/.shadetree-ai-plugins/clear-head/state/<owner>-<repo>/state.db` and is reached only through the [gtd-state](scripts/gtd-state) script in this skill's `scripts/` folder. Run it with `help` for its commands; `envs` lists the environments and `path` prints the state database in use. Each shell call starts fresh, so prefix every call with `GTD_REPO=<owner>/<repo>`, plus `GTD_RUN_TOKEN=<token>` while you hold the lock. Writes need the token.
+The environment repo holds `gtd.yml`, `sources/`, and `context/` (`focus.md`, `roles.md`, `contacts.yml`). Read `gtd.yml` and the context files before clarifying. Local state lives in `~/.claude/plugins/data/clear-head-shadetree-ai-plugins/state/<owner>-<repo>/state.db` and is reached only through the [gtd-state](scripts/gtd-state) script in this skill's `scripts/` folder. Run it with `help` for its commands; `envs` lists the environments and `path` prints the state database in use. Each shell call starts fresh, so prefix every call with `GTD_REPO=<owner>/<repo>`, plus `GTD_RUN_TOKEN=<token>` while you hold the lock. Writes need the token.
 
 Names used in state and in issue keys:
 

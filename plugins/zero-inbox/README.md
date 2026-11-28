@@ -26,10 +26,9 @@ Add `--dry-run` to `process` or `cleanup` to preview changes.
 
 ## Your data
 
-Everything this plugin keeps is in `~/.shadetree-ai-plugins/zero-inbox/` (set
-`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
+Everything this plugin keeps is in Claude's data folder for it,
+`~/.claude/plugins/data/zero-inbox-shadetree-ai-plugins/`:
 
 - `config.json` — the retention policy (`accounts`). Nothing is kept in `state/`, `cache/`, or `logs/`.
 
-Uninstalling the plugin keeps this folder. For a clean removal, delete
-`~/.shadetree-ai-plugins/zero-inbox/`.
+Claude deletes this folder when you uninstall the plugin from its last scope.

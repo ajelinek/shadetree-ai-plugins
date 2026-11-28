@@ -34,16 +34,15 @@ Two modes:
 
 ## Your data
 
-Everything this plugin keeps is in `~/.shadetree-ai-plugins/audiobook-creator/` (set
-`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
+Everything this plugin keeps is in Claude's data folder for it,
+`~/.claude/plugins/data/audiobook-creator-shadetree-ai-plugins/`:
 
 - `config.json` — not used
 - `cache/` — the Kokoro weights in `cache/models/` (~120MB), safe to delete;
   `check_setup` downloads them again
 - `logs/` — `shadetree-ai-plugins-audiobook-creator.log`
 
-Uninstalling the plugin keeps this folder. For a clean removal, delete
-`~/.shadetree-ai-plugins/audiobook-creator/`.
+Claude deletes this folder when you uninstall the plugin from its last scope.
 
 Finished `.m4b` files go to the `output_dir` you choose, not the home.
 

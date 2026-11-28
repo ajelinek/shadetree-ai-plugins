@@ -7,11 +7,12 @@ committed to this repo.
 ## Storage
 
 Persisted under the `trusted_contacts` key of
-`~/.shadetree-ai-plugins/iphone/config.json` (via
+`~/.claude/plugins/data/iphone-shadetree-ai-plugins/config.json` (via
 `shadetree_ai_plugins_common.load_config("iphone", ...)`, written atomically), deliberately **outside** this plugin's own
 install directory: Claude Desktop's plugin cache can be replaced wholesale on an
 update, and a file living inside it would be lost along with it. The plugin
-home survives plugin reinstalls/updates. `imessage_trusted_list`, `check_setup`,
+home (Claude's per-plugin data folder, `$CLAUDE_PLUGIN_DATA`) survives plugin
+updates. `imessage_trusted_list`, `check_setup`,
 `imessage_doctor`, and every read tool treat a missing file as an empty list —
 nothing needs to exist beforehand; it's created automatically the first time
 `imessage_trusted_add` runs. If `config.json` exists but isn't a valid JSON object,
@@ -19,8 +20,8 @@ nothing needs to exist beforehand; it's created automatically the first time
 `imessage_trusted_remove` refuse with an error naming the file instead of
 overwriting it.
 
-Set `SHADETREE_AI_PLUGINS_HOME` to move the root folder (tests point it at a temp
-dir — see `tests/conftest.py` and `tests/test_server.py`).
+Tests set `SHADETREE_AI_PLUGINS_HOME` to put the home in a temp dir instead (see
+`tests/conftest.py` and `tests/test_server.py`).
 
 ## Schema
 

@@ -1,6 +1,6 @@
 """Shared storage helpers: atomic JSON and text, plugin config, and SQLite.
 
-Claude and Codex can run the same plugin at once against the same home, so
+Several sessions (Code, Desktop, Cowork) can run the same plugin at once against one home, so
 JSON is written atomically and SQLite opens in WAL mode with a busy timeout.
 """
 
@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from .paths import config_path, home_root
+from .paths import config_path, plugin_home
 
 
 def read_json(path: Path, default: Any) -> Any:
@@ -98,7 +98,7 @@ def home_status(name: str) -> dict[str, Any]:
     `valid` is False only when the file exists but is not a JSON object; a missing
     file is valid (defaults apply). Never writes or creates anything.
     """
-    path = home_root() / name / "config.json"  # read-only: never creates the home
+    path = plugin_home(name) / "config.json"  # read-only: never creates the home
     exists = path.exists()
     valid = True
     if exists:

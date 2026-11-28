@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — 2026-11-28
+
+- Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/career-navigator-shadetree-ai-plugins/`), instead of `~/.shadetree-ai-plugins/career-navigator/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope.
+- `SHADETREE_AI_PLUGINS_HOME` still overrides the location (tests use it).
+
 ## 0.2.0 — 2026-11-27
 
 - Data now lives in `~/.shadetree-ai-plugins/career-navigator/` (config.json, state/,

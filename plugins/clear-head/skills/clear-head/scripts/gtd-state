@@ -5,8 +5,9 @@
 #   GTD_REPO          owner/repo of the environment repo (required)
 #   GTD_RUN_TOKEN     token from `lock take`; required for every write except saving the user's choices
 #                     (pending set approved|skipped|kept, pending edit), and each call renews the lease
-#   SHADETREE_AI_PLUGINS_HOME  plugin-home root, default ~/.shadetree-ai-plugins; state lives in
-#                     <root>/clear-head/state/<owner>-<repo>/state.db
+#   SHADETREE_AI_PLUGINS_HOME  override root (tests); the home is then <root>/clear-head. Otherwise
+#                     $CLAUDE_PLUGIN_DATA, else ~/.claude/plugins/data/clear-head-shadetree-ai-plugins.
+#                     State lives in <home>/state/<owner>-<repo>/state.db
 #   GTD_LEASE_MINUTES test/debug override for the lease length in minutes, default 30 (not a user setting)
 #
 # Exit codes: 0 ok, 1 not found / no, 2 seen as intent only, 3 lock held, 4 lease lost or no token, 64 usage.
@@ -49,13 +50,23 @@ die() { echo "gtd-state: $1" >&2; exit "${2:-64}"; }
 [ $# -ge 1 ] || { usage; exit 64; }
 case "$1" in help|-h|--help) usage; exit 0 ;; esac
 
-HOME_ROOT="${SHADETREE_AI_PLUGINS_HOME:-$HOME/.shadetree-ai-plugins}"
 # A literal leading ~ (bare or ~/...) expands to $HOME, as the shared Python helpers do.
-case "$HOME_ROOT" in
-  "~") HOME_ROOT="$HOME" ;;
-  "~/"*) HOME_ROOT="$HOME/${HOME_ROOT#"~/"}" ;;
-esac
-PLUGIN_HOME="$HOME_ROOT/clear-head"
+expand_home() {
+  case "$1" in
+    "~") printf '%s' "$HOME" ;;
+    "~/"*) printf '%s' "$HOME/${1#"~/"}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+# Home: $SHADETREE_AI_PLUGINS_HOME/clear-head, else $CLAUDE_PLUGIN_DATA, else Claude's
+# per-plugin data dir under ${CLAUDE_CONFIG_DIR:-~/.claude}.
+if [ -n "${SHADETREE_AI_PLUGINS_HOME:-}" ]; then
+  PLUGIN_HOME="$(expand_home "$SHADETREE_AI_PLUGINS_HOME")/clear-head"
+elif [ -n "${CLAUDE_PLUGIN_DATA:-}" ]; then
+  PLUGIN_HOME="$(expand_home "$CLAUDE_PLUGIN_DATA")"
+else
+  PLUGIN_HOME="$(expand_home "${CLAUDE_CONFIG_DIR:-$HOME/.claude}")/plugins/data/clear-head-shadetree-ai-plugins"
+fi
 ROOT="$PLUGIN_HOME/state"
 
 # Quote a value as an SQL string literal.

@@ -109,16 +109,14 @@ policy.
 ## Your data
 
 This plugin stores nothing on disk: its home,
-`~/.shadetree-ai-plugins/email-domain-reputation/` (set
-`SHADETREE_AI_PLUGINS_HOME` to move the root), holds no files, and
+`~/.claude/plugins/data/email-domain-reputation-shadetree-ai-plugins/`, holds no files, and
 `config.json` is not used.
 
 API keys are in the OS keychain (service
 `shadetree-ai-plugins:email-domain-reputation`), never in a file.
 
-Uninstalling the plugin keeps this folder. For a clean removal, delete
-`~/.shadetree-ai-plugins/email-domain-reputation/` and remove the keychain
-entry by running the `setup_command` from `check_setup` with `delete` in place
+Claude deletes that folder when you uninstall the plugin from its last scope.
+The keychain entry stays: remove it by running the `setup_command` from `check_setup` with `delete` in place
 of `set` (`uv run --project "<plugin path>" --locked python -m shadetree_ai_plugins_email_domain_reputation credentials delete`).
 
 ## Limitations

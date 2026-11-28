@@ -94,10 +94,11 @@ skipping it entirely is fine.
 Plugin-home helpers (layout and rules: CLAUDE.md, "State, config, and
 secrets"):
 
-- `paths.home_root()` — `$SHADETREE_AI_PLUGINS_HOME`, else
-  `~/.shadetree-ai-plugins`; tests set the variable to a temp dir.
-- `paths.state_dir(name)` — the plugin home `<root>/<name>/`, created
-  with mode 0700. `paths.data_dir(name, "state" | "cache" | "logs")`
+- `paths.plugin_home(name)` — `$SHADETREE_AI_PLUGINS_HOME/<name>` if
+  set (tests point it at a temp dir), else `$CLAUDE_PLUGIN_DATA`, else
+  `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins/data/<name>-shadetree-ai-plugins`.
+  Not created.
+- `paths.state_dir(name)` — the plugin home, created with mode 0700. `paths.data_dir(name, "state" | "cache" | "logs")`
   and `paths.config_path(name)` (`<home>/config.json`) sit inside it.
   `logging.get_logger(name, home="<plugin dir name>")` writes to
   `<home>/logs/<name>.log`; always pass `home` so the log lands in the
@@ -118,7 +119,7 @@ secrets"):
 - `storage.write_text_atomic(path, text)` — the same mechanics for any
   other text the plugin rewrites (jsonl, md, html).
 - `storage.connect_sqlite(path)` — WAL mode and a busy timeout, so
-  Claude and Codex can share the database.
+  several sessions can share the database.
 
 ## `uv`-missing hook (server-backed plugins)
 

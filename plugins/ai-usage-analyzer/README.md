@@ -67,16 +67,15 @@ Claude projects" to start once installed, or run `/analyze-usage`
 
 ## Your data
 
-Everything this plugin keeps is in `~/.shadetree-ai-plugins/ai-usage-analyzer/` (set
-`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
+Everything this plugin keeps is in Claude's data folder for it,
+`~/.claude/plugins/data/ai-usage-analyzer-shadetree-ai-plugins/`:
 
 - `config.json` — not used
 - `state/` — `dashboard.html`, the `history.jsonl` progress log, unpacked
   export downloads (`export-downloads/`) and parsed exports (`export-parsed/`)
 - `logs/` — `shadetree-ai-plugins-ai-usage-analyzer.log`
 
-Uninstalling the plugin keeps this folder. For a clean removal, delete
-`~/.shadetree-ai-plugins/ai-usage-analyzer/`.
+Claude deletes this folder when you uninstall the plugin from its last scope.
 
 ## What's inside
 

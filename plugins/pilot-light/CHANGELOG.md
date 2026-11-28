@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 — 2026-11-28
+
+- Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/pilot-light-shadetree-ai-plugins/`), instead of `~/.shadetree-ai-plugins/pilot-light/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope.
+- `SHADETREE_AI_PLUGINS_HOME` still overrides the location (tests use it).
+
 ## 0.7.0 — 2026-11-27
 
 - A handoff is written on its own when the 5-hour or 7-day limit reaches 98% used, in any mode, so the work can go on in a fresh session after the reset. It is written when the turn ends (a fork can't run mid-reply), at most once per session per window, and not again after a restart (a `limit` handoff this session already wrote in the window counts). A toast gives the path; `claude -p` runs never write one.

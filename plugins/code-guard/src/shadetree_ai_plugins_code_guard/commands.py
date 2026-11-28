@@ -15,7 +15,7 @@ from .config import (
     read_layer,
     unknown_keys,
 )
-from .home import PLUGIN, home_root, write_json_atomic
+from .home import plugin_home, write_json_atomic
 
 SET_USAGE = "usage: python -m shadetree_ai_plugins_code_guard set user|project|local <key> <json>"
 
@@ -24,7 +24,7 @@ def doctor(args: list[str], cwd: Path, out: TextIO) -> int:
     """Print the home, each layer's status and the effective level; 1 if a layer is invalid."""
     root = find_root(cwd)
     cfg, warnings = load_config(root)
-    print(f"home: {home_root() / PLUGIN}", file=out)
+    print(f"home: {plugin_home()}", file=out)
     print(f"project root: {root}", file=out)
     invalid = False
     for name, path in layer_paths(root).items():

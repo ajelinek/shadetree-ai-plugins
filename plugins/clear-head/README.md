@@ -28,13 +28,12 @@ Add `--dry-run` to preview a run without any GitHub, state, or source writes. Cl
 
 ## Your data
 
-Everything this plugin keeps is in `~/.shadetree-ai-plugins/clear-head/` (set
-`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
+Everything this plugin keeps is in Claude's data folder for it,
+`~/.claude/plugins/data/clear-head-shadetree-ai-plugins/`:
 
 - `config.json` — not used. Settings live in the environment repo's `gtd.yml`, and your issues stay in that repo too.
 - `state/` — one `<owner>-<repo>/` folder per environment, holding `state.db` (checkpoints, the run lock, and pending proposals) and `env.json` (the environment's full `owner/repo`, which `gtd-state envs` lists).
 
-Uninstalling the plugin keeps this folder. For a clean removal, delete
-`~/.shadetree-ai-plugins/clear-head/`.
+Claude deletes this folder when you uninstall the plugin from its last scope.
 
 Design notes: [design](../../docs/clear-head-design.md) and [architecture](../../docs/clear-head-architecture.md).

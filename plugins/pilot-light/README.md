@@ -68,7 +68,7 @@ is running are never held back. Closing the dialog counts as Cancel.
 ## Settings
 
 Settings live in the plugin home's `config.json`
-(`~/.shadetree-ai-plugins/pilot-light/config.json`, see **Your data**), the
+(`~/.claude/plugins/data/pilot-light-shadetree-ai-plugins/config.json`, see **Your data**), the
 same file in Claude Code and any other host on this Mac. You don't need to
 open it:
 
@@ -109,7 +109,7 @@ percentage: leave room, since a turn that reaches 100% stops before the
 handoff can be written.
 
 ```
-~/.shadetree-ai-plugins/pilot-light/state/handoffs/YYYY-MM/handoff-YYYYMMDD-HHMMSS-<slug>.md
+~/.claude/plugins/data/pilot-light-shadetree-ai-plugins/state/handoffs/YYYY-MM/handoff-YYYYMMDD-HHMMSS-<slug>.md
 ```
 
 Each handoff opens with a short header the model writes (`slug`, `status`,
@@ -152,8 +152,8 @@ query them later.
 
 ## Your data
 
-Everything this plugin keeps is in `~/.shadetree-ai-plugins/pilot-light/` (set
-`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
+Everything this plugin keeps is in Claude's data folder for it,
+`~/.claude/plugins/data/pilot-light-shadetree-ai-plugins/`:
 
 - `config.json` — the settings (`/pilot settings`, `/pilot set`)
 - `state/` — `handoffs/` (one file per handoff) and `clocks.json` (each session's cache clock)
@@ -162,8 +162,7 @@ Everything this plugin keeps is in `~/.shadetree-ai-plugins/pilot-light/` (set
 it wins. A file that can't be read is never written
 over: pilot-light logs it once and leaves it for you to fix or remove.
 
-Uninstalling the plugin keeps this folder. For a clean removal, delete
-`~/.shadetree-ai-plugins/pilot-light/`.
+Claude deletes this folder when you uninstall the plugin from its last scope.
 
 ## Why bother
 

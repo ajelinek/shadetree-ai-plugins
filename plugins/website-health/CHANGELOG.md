@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — 2026-11-28
+
+- Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/website-health-shadetree-ai-plugins/`), instead of `~/.shadetree-ai-plugins/website-health/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope.
+- `SHADETREE_AI_PLUGINS_HOME` still overrides the location (tests use it).
+
 ## 0.2.0 - 2026-11-27
 
 - Removed the `py` SessionStart hook entry. On macOS/Linux it failed to spawn and showed `SessionStart:startup hook failed ... Executable not found in $PATH: "py"` on every startup. The `uv` check now runs through `python3` only.

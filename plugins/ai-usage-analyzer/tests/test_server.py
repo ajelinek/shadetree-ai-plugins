@@ -5232,11 +5232,14 @@ def test_state_lives_under_the_plugin_home_state_dir(plugins_home):
 
 def test_default_home_is_under_the_user_home(tmp_path, monkeypatch):
     monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME")
+    monkeypatch.delenv("CLAUDE_PLUGIN_DATA", raising=False)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     resolved = Path(srv._default_state_dir())
 
-    assert resolved == tmp_path / ".shadetree-ai-plugins" / "ai-usage-analyzer" / "state"
+    data = tmp_path / ".claude" / "plugins" / "data" / "ai-usage-analyzer-shadetree-ai-plugins"
+    assert resolved == data / "state"
 
 
 async def test_render_dashboard_defaults_into_state(plugins_home):
