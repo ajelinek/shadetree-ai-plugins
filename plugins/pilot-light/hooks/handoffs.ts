@@ -1,5 +1,5 @@
 // Pure helpers for the Handoffs panel: paths, the stamp a handoff carries, reading one back, scopes.
-import type { Handoff, HandoffScope, SessionStatus } from '../types'
+import type { Handoff, HandoffScope, HandoffTrigger, SessionStatus } from '../types'
 import { frontmatter } from './prompts'
 
 export function join(...parts: string[]): string {
@@ -41,7 +41,7 @@ export type Stamp = {
   branch?: string
   sessionId: string
   writtenAt: string
-  trigger: 'expiry' | 'asked'
+  trigger: HandoffTrigger
 }
 
 const STAMP_KEYS = ['cwd', 'project', 'branch', 'sessionId', 'writtenAt', 'trigger'] as const
@@ -78,7 +78,7 @@ export function handoffFrom(path: string, text: string): Handoff {
   const h: Handoff = { path, name, slug, title: title || slug, status, writtenAt: writtenAtOf(fields, name) }
   const pick = ['cwd', 'project', 'branch', 'sessionId', 'goal', 'lastStep', 'nextStep', 'reason'] as const
   for (const k of pick) if (fields[k]) h[k] = fields[k]
-  if (fields.trigger === 'expiry' || fields.trigger === 'asked') h.trigger = fields.trigger
+  if (fields.trigger === 'expiry' || fields.trigger === 'asked' || fields.trigger === 'limit') h.trigger = fields.trigger
   if (status === 'complete') delete h.nextStep
   return h
 }

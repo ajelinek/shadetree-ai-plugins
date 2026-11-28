@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import type { CacheClock, Handoff, HandoffScope, HandoffsView, Mode, ModeKind, Options, Usage } from '../types'
+import type { CacheClock, Handoff, HandoffScope, HandoffTrigger, HandoffsView, LimitKind, Mode, ModeKind, Options, Usage } from '../types'
 import type { CacheGauge, ResetGauge } from './countdown'
 import { clockTime, duration, fit, gaugeText, handoffName, resetIn, usedColor } from './format'
 import {
@@ -36,6 +36,9 @@ import {
   homeOf,
   isMiss,
   jsonText,
+  limitKey,
+  limitText,
+  limitsDue,
   marginFor,
   parseCommand,
   readOptions,
@@ -59,6 +62,7 @@ const handoffs = atom({ plugin: 'pilot-light', key: 'handoffs' } as const, [] as
 const view = atom({ plugin: 'pilot-light', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-1' })
 const resumed = atom({ plugin: 'pilot-light', key: 'resumed' } as const, '')
 const tasks = atom({ plugin: 'pilot-light', key: 'tasks' } as const, null as { done: number; total: number } | null, { shape: 'tasks-1' })
+const limitFor = atom({ plugin: 'pilot-light', key: 'limitFor' } as const, {} as Partial<Record<LimitKind, number>>, { shape: 'limit-for-1' })
 
 /** The Handoffs pane's id. */
 const PANE = 'handoffs'
@@ -295,6 +299,7 @@ type Control = {
   setMode: (kind: ModeKind, hours?: number) => Promise<void>
   status: () => Promise<string>
   handoff: (focus?: string) => Promise<string>
+  checkLimit: () => Promise<void>
 }
 
 let opts: Options = readOptions(undefined)
@@ -345,7 +350,7 @@ function paneDoc($: EngineInterface, els: PaneElements, d: { item: Handoff; text
     item.cwd ? folderText(item, '\0', d.home) : 'folder unknown',
     item.branch,
     `${duration(d.now - item.writtenAt)} ago`,
-    item.trigger === 'expiry' ? 'before cache expiry' : item.trigger === 'asked' ? 'written on request' : undefined,
+    item.trigger === 'expiry' ? 'before cache expiry' : item.trigger === 'asked' ? 'written on request' : item.trigger === 'limit' ? 'near a usage limit' : undefined,
     isOlderSnapshot(item, d.all) ? 'older snapshot of its session' : undefined,
   ].filter(Boolean).join(' · ')
   return (
@@ -416,9 +421,9 @@ export const register: Register = on => {
     }
 
     /** Forks a handoff and writes it, stamped with where and when it came from, to the plugin home. */
-    const writeHandoff = async (why: 'expiry' | 'asked', focus?: string): Promise<{ path?: string; status?: string; error?: string }> => {
+    const writeHandoff = async (why: HandoffTrigger, focus?: string, limit?: string): Promise<{ path?: string; status?: string; error?: string }> => {
       try {
-        const r = await $.model.fork({ prompt: handoffPrompt({ reason: why, focus, tasks: (await read($, tasks)) ?? undefined }) })
+        const r = await $.model.fork({ prompt: handoffPrompt({ reason: why, focus, limit, tasks: (await read($, tasks)) ?? undefined }) })
         if (!r.isAnswered) return { error: r.reason }
         const { head, slug, body } = parseHandoff(r.text)
         const now = await $.clock.now()
@@ -464,6 +469,36 @@ export const register: Register = on => {
       const done = await writeHandoff('asked', focus)
       if (!done.path) return `pilot-light: handoff not written (${done.error}).`
       return `pilot-light: handoff saved to ${done.path}.${done.status ? ` Status: ${done.status}.` : ''}`
+    }
+
+    /**
+     * Near a usage limit: one handoff per 5-hour or 7-day window, once the session is idle (a fork
+     * can't run while a turn's requests are out). Fail open; a failed try isn't retried that window,
+     * except when there was nothing to fork yet.
+     */
+    let isLimitBusy = false
+    const checkLimit = async () => {
+      if (!isInteractive || isBusy || isLimitBusy) return
+      isLimitBusy = true
+      try {
+        const u = await read($, usage)
+        const due = limitsDue(u, opts.limitHandoff, await read($, limitFor), await read($, handoffs), await $.session.id(), await $.clock.now())
+        if (due.length === 0) return
+        const what = limitText(u, due)
+        const done = await writeHandoff('limit', undefined, what)
+        if (done.error === 'nothing-to-fork') return
+        await update($, limitFor, t => {
+          const marked = { ...t }
+          for (const k of due) marked[k] = limitKey(u[k]!)
+          return marked
+        })
+        $.ui.toast(done.path ? `pilot-light: ${what}, so a handoff was saved to ${done.path}.` : `pilot-light: ${what}; handoff not written (${done.error}).`)
+        if (done.path) await loadHandoffs($)
+      } catch (err) {
+        void Promise.resolve($.ui.log(`pilot-light: limit handoff skipped (${err instanceof Error ? err.message : String(err)})`)).catch(() => undefined)
+      } finally {
+        isLimitBusy = false
+      }
     }
 
     const ping = async () => {
@@ -538,7 +573,7 @@ export const register: Register = on => {
 
     const status = async () => statusText(await read($, mode), await read($, cache), await $.clock.now())
 
-    ctl = { arm, setMode, status, handoff }
+    ctl = { arm, setMode, status, handoff, checkLimit }
 
     await $.command.register({
       name: 'pilot',
@@ -609,7 +644,9 @@ export const register: Register = on => {
   on('session.measure', async ($, e, next) => {
     const u = await measure($, e)
     await update($, usage, () => u)
-    return next(e)
+    const result = await next(e)
+    if (!isBusy) void ctl?.checkLimit()
+    return result
   })
 
   on('turn.start', async ($, e, next) => {
@@ -637,6 +674,7 @@ export const register: Register = on => {
     isBusy = false
     const result = await next(e)
     await ctl?.arm()
+    await ctl?.checkLimit()
     return result
   })
 

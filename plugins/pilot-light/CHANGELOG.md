@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 — 2026-11-27
+
+- A handoff is written on its own when the 5-hour or 7-day limit reaches 98% used, in any mode, so the work can go on in a fresh session after the reset. It is written when the turn ends (a fork can't run mid-reply), at most once per session per window, and not again after a restart (a `limit` handoff this session already wrote in the window counts). A toast gives the path; `claude -p` runs never write one.
+- New setting `limitHandoff` (0–100, default 98; `0` turns it off): `/pilot set limitHandoff 95`.
+- Handoffs carry `trigger: limit` for these, and the panel shows "near a usage limit".
+
 ## 0.6.1 — 2026-11-27
 
 - The band's cache time and the 5h reset now count down while you sit idle, and are right the moment you reopen an older session. In the terminal and the desktop app each is drawn by a small surface module (`hooks/countdown.tsx`) that works the time out from its end time once a minute, so it no longer waits for the band to be redrawn (before, it often moved only when you sent a prompt). Mobile and VS Code still draw them as text, refreshed every 30 s.

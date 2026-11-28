@@ -22,7 +22,15 @@ export type Options = {
   coldConfirm: ColdConfirm
   cacheTaxTokens: number
   defaultMode: ModeKind
+  /** Write a handoff once the 5-hour or 7-day limit reaches this % used; 0 turns it off. */
+  limitHandoff: number
 }
+
+/** Why a handoff was written: the cache was about to expire, the person asked, or a usage limit was near. */
+export type HandoffTrigger = 'expiry' | 'asked' | 'limit'
+
+/** The usage windows a limit handoff watches. */
+export type LimitKind = 'five' | 'seven'
 
 export type Mode = {
   kind: ModeKind
@@ -69,8 +77,8 @@ export type Handoff = {
   project?: string
   branch?: string
   sessionId?: string
-  /** Written before the cache expired, or when asked. */
-  trigger?: 'expiry' | 'asked'
+  /** Written before the cache expired, when asked, or near a usage limit. */
+  trigger?: HandoffTrigger
   /** Why the status (the model's own line). */
   reason?: string
   goal?: string
@@ -103,6 +111,8 @@ declare module 'claude-code' {
       resumed: string
       /** The task list's done/total, for the handoff prompt. */
       tasks: Shaped<{ done: number; total: number } | null>
+      /** Each usage window's reset time (0 when unknown) a limit handoff was tried for, so a window gets one. */
+      limitFor: Shaped<Partial<Record<LimitKind, number>>>
     }
   }
 }
