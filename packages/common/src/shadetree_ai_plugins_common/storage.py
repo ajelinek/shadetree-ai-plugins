@@ -1,6 +1,6 @@
 """Shared storage helpers: atomic JSON and text, plugin config, and SQLite.
 
-Claude and Codex can run the same plugin at once against the same home, so
+Several sessions (Code, Desktop, Cowork) can run the same plugin at once against one home, so
 JSON is written atomically and SQLite opens in WAL mode with a busy timeout.
 """
 
