@@ -8,12 +8,14 @@ from pathlib import Path
 from typing import Any
 
 from fastmcp import FastMCP
+from shadetree_ai_plugins_common.storage import home_status
 
 from . import collector, config, credentials, google_auth, http
 from .analysis import anomalies
 from .analysis import correlate as correlation
 from .audit import run as audit
 from .credentials import CREDENTIALS
+from .home import PLUGIN
 from .sources import REGISTRY, bing, ga4, gsc, indexnow, links, psi
 from .store import Store
 
@@ -27,7 +29,7 @@ mcp = FastMCP(
     "shadetree-ai-plugins-website-health",
     instructions=(
         "Cross-source website health checks. Start with check_setup; if credentials are "
-        "missing, show the user its doctor_command to run in their own terminal. Never ask "
+        "missing, show the user its setup_command to run in their own terminal. Never ask "
         "for, accept, or echo keys in chat. Use health_report for a daily check, then "
         "correlate on regressions and follow the bundled website-health skill's rubric. "
         "indexnow_submit is the only external write: confirm with the user first."),
@@ -38,7 +40,7 @@ def _root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def doctor_command() -> str:
+def setup_command() -> str:
     return (f'uv run --project "{_root()}" --locked python -m '
             "shadetree_ai_plugins_website_health doctor")
 
@@ -68,7 +70,7 @@ def _guard(fn):
             detail = str(exc)
             if detail.startswith("setup_required"):
                 return {"ok": False, "error": "setup_required", "detail": detail,
-                        "doctor_command": doctor_command()}
+                        "setup_command": setup_command()}
             return {"ok": False, "error": "api", "detail": detail}
     return wrapper
 
@@ -78,13 +80,15 @@ def check_setup(site: str | None = None) -> dict:
     """Report credential and per-source readiness without any network call.
 
     Shows which keychain entries are stored (never their values) and, per site,
-    whether each source is ready, not configured, or needs a credential. Give the
-    user doctor_command to enter missing credentials in their own terminal.
+    whether each source is ready, not configured, or needs a credential, plus the
+    plugin home and whether its config.json exists and is valid. Give the user
+    setup_command to enter missing credentials in their own terminal.
     """
+    home = home_status(PLUGIN)
     try:
         sites = config.load()["sites"]
     except config.ConfigError as exc:
-        return {"ok": False, "error": "config", "detail": str(exc)}
+        return {"ok": False, "error": "config", "detail": str(exc), **home}
     creds = []
     for cred in CREDENTIALS:
         names = [n for n, s in sites.items() if s.get("clarityProjectId")] if cred.per_site \
@@ -93,8 +97,8 @@ def check_setup(site: str | None = None) -> dict:
             creds.append({"credential": cred.keychain_key(n), "label": cred.label,
                           "sources": list(cred.sources),
                           "state": credentials.status(cred.key, n)})
-    out: dict[str, Any] = {"ok": True, "credentials": creds, "doctor_command": doctor_command(),
-                           "configPath": str(config.config_path()), "sites": {}}
+    out: dict[str, Any] = {"ok": True, **home, "credentials": creds,
+                           "setup_command": setup_command(), "sites": {}}
     email = google_auth.service_account_email() if credentials.status(
         "google-service-account") == "stored" else None
     if email:

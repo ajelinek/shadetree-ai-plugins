@@ -1,6 +1,6 @@
 ---
 name: code-guard
-description: Explains and configures the code-guard hook that reports complexity and duplicate-code findings on code Claude writes. Use when a message begins "code-guard:", when the user asks to tune, silence, tighten or turn off complexity or duplication checks, or asks how code-guard is configured.
+description: Explains and configures the code-guard hook that reports complexity and duplicate-code findings on code Claude writes. Use when a message begins "code-guard:", when the user asks to tune, silence, tighten or turn off complexity or duplication checks, or asks how code-guard is configured or whether it is set up.
 ---
 
 # code-guard
@@ -27,8 +27,9 @@ code-guard: 2 findings in src/billing/invoice.ts
 
 ## Configuring
 
-Layers, later wins: plugin defaults, `~/.shadetree-ai-plugins/code-guard/config.json`,
-`<project>/.claude/code-guard.json` (commit it), `<project>/.claude/code-guard.local.json`
+Layers, later wins: plugin defaults, user
+`${SHADETREE_AI_PLUGINS_HOME:-$HOME/.shadetree-ai-plugins}/code-guard/config.json`, project
+`<project>/.claude/code-guard.json` (commit it), local `<project>/.claude/code-guard.local.json`
 (gitignore it), env `CODE_GUARD_LEVEL`. All layers are JSON objects; maps merge, lists replace.
 Older `.toml` files in those places are converted to `.json` once, automatically, and renamed to
 `<name>.toml.migrated`.
@@ -62,22 +63,44 @@ Levels map severity to action: `off` nothing; `info` warnings logged, errors tol
 Test files are checked with the same limits as source. Exclude them via `scope.exclude` if wanted.
 Full key list with defaults: `../../src/shadetree_ai_plugins_code_guard/defaults.json`.
 
+## Running the command
+
+Both steps below run the hook's own package, the same way the hooks do. Run from the user's
+project directory, with `<plugin>` being the folder two levels above this skill's directory (the
+one holding `pyproject.toml`):
+
+```sh
+uv run --project <plugin> --locked --quiet python -m shadetree_ai_plugins_code_guard <command>
+```
+
+## Check setup
+
+When reports never appear, a setting seems ignored, or the user asks whether code-guard is set
+up, run `doctor`. It prints the plugin home, each config layer (`user`, `project`, `local`) as
+`ok`, `missing` or `invalid` with its path, `CODE_GUARD_LEVEL` if set, the effective level, and
+any config warnings. Exit 1 means a layer is invalid: show the user the problem; it is ignored
+until fixed. If `uv` itself is missing, the SessionStart hook has already said how to install it.
+`doctor` changes nothing except the one-time legacy conversion: a pre-0.2 `.toml` layer becomes
+JSON (the old file is renamed to `<old>.migrated`), and a pre-0.2 `<home>/sessions/` moves to
+`<home>/state/sessions/`.
+
 ## Changing a setting
 
 The user asks in plain words ("loosen the complexity limit", "turn code-guard off for this
 repo"); they never need to open a file. Change it for them:
 
-1. **Pick the layer.** Default to the user-wide file for "everywhere", the project file for a
-   rule the team should share, and the `.local.json` file for "just me in this repo". Ask only
-   when it is unclear.
-2. **Read that file** if it exists; otherwise start from `{}`. If it is not valid JSON, stop and
-   show the user the problem instead of overwriting it.
-3. **Change only the keys asked for.** Keep every other key as it is. Remember that lists replace:
-   when adding to `scope.exclude`, copy the existing (or default) entries and append.
-4. **Write it back** as formatted JSON (2-space indent). For a new `.local.json`, check that
-   `.gitignore` covers it and offer to add it.
-5. **Confirm** with the key, old value, new value and file path. The next edit picks it up; no
-   restart is needed.
+1. **Pick the layer.** `user` for "everywhere", `project` for a rule the team should share,
+   `local` for "just me in this repo". Ask only when it is unclear.
+2. **Run `set <layer> <dotted.key> <json-value>`**, for example
+   `set project checks.complexity.ccn.error 20` or `set local level '"info"'` (strings are JSON,
+   so quote them). It changes only that key, keeps every other one, writes atomically, and
+   refuses (writing nothing) when the value is not JSON, the key is unknown, the level is not
+   one of the four, or the existing file is invalid. Lists replace: to add to `scope.exclude`,
+   pass the existing (or default) entries plus the new one.
+3. **For a new `local` file**, check that `.gitignore` covers `.claude/code-guard.local.json` and
+   offer to add it.
+4. **Confirm** with the line `set` prints: key, old value, new value and file path. The next edit
+   picks it up; no restart is needed.
 
-`CODE_GUARD_LEVEL` in the environment overrides every file, so mention it if the user's change
-seems not to take effect.
+`CODE_GUARD_LEVEL` in the environment overrides every file, so mention it (or run `doctor`) if
+the user's change seems not to take effect.

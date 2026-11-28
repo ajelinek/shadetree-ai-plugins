@@ -1,13 +1,20 @@
+import os
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
 
+# Before any plugin import: nothing may ever resolve to the real home.
+os.environ["SHADETREE_AI_PLUGINS_HOME"] = tempfile.mkdtemp(prefix="code-guard-tests-")
+
 
 @pytest.fixture(autouse=True)
-def _isolated_state(tmp_path, monkeypatch):
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(tmp_path / "home"))
+def plugins_home(tmp_path, monkeypatch) -> Path:
+    root = tmp_path / "home"
+    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(root))
     monkeypatch.delenv("CODE_GUARD_LEVEL", raising=False)
+    return root
 
 
 @pytest.fixture
@@ -21,6 +28,6 @@ def project(tmp_path) -> Path:
 
 
 @pytest.fixture
-def home(tmp_path) -> Path:
+def home(plugins_home) -> Path:
     """The code-guard plugin home under the isolated SHADETREE_AI_PLUGINS_HOME."""
-    return tmp_path / "home" / "code-guard"
+    return plugins_home / "code-guard"

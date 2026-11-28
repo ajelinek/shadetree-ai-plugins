@@ -8,6 +8,7 @@ ranks/searches the bundled local O*NET occupation dataset. No network calls,
 no external services, no accounts: everything lives in two local JSON files
 under ~/.shadetree-ai-plugins/career-navigator/ plus the read-only bundled dataset.
 
+- `check_setup` — the plugin home, config.json status and state files.
 - `career_status` — session-start preflight: profile/preferences state + what
   to ask about next.
 - `career_update_profile` — merge new RIASEC/academic/activity signal onto the
@@ -29,9 +30,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastmcp import FastMCP
-from shadetree_ai_plugins_common import get_logger
+from shadetree_ai_plugins_common import data_dir, get_logger, home_status, state_dir
 
-from .home import HOME, LOGGER_NAME
+from .home import LOGGER_NAME, PLUGIN, migrate_legacy_layout
 from .matching import rank_occupations, riasec_labels, validate_riasec_codes
 from .onet_data import RIASEC_CODES, find_by_soc_code, load_occupations
 from .preferences_store import (
@@ -40,6 +41,7 @@ from .preferences_store import (
     append_general_note,
     disliked_top_code_pairs,
     load_preferences,
+    preferences_path,
 )
 from .profile_store import (
     CONFIDENCE_LEVELS,
@@ -52,7 +54,11 @@ from .profile_store import (
     save_profile,
 )
 
-logger = get_logger(LOGGER_NAME, home=HOME)
+# Before get_logger opens the log, so a pre-0.2.0 log moves under the same name.
+_migrated = migrate_legacy_layout()
+logger = get_logger(LOGGER_NAME, home=PLUGIN)
+for _line in _migrated:
+    logger.info("migrated %s", _line)
 
 mcp = FastMCP(
     name="shadetree-ai-plugins-career-navigator",
@@ -61,7 +67,8 @@ mcp = FastMCP(
         "accounts, no hosting, no network calls. Two local JSON files hold the student's "
         "state (RIASEC/academic/activity profile, and freeform preferences/career "
         "reactions); a bundled O*NET 30.3-derived dataset (923 occupations) is searched "
-        "and ranked in-process. Call career_status first each session. The RIASEC "
+        "and ranked in-process. Start with check_setup (plugin home and config status), "
+        "then call career_status each session before asking anything. The RIASEC "
         "profile itself is Claude's own conversational inference, not a scored "
         "psychometric instrument — see the career-navigator skill for the interview "
         "technique before asking questions."
@@ -92,6 +99,22 @@ def _now_iso() -> str:
 
 
 @mcp.tool(annotations=_READ_ONLY)
+def check_setup() -> dict:
+    """Report where this plugin keeps its data: the home, config.json status
+    (not used by this plugin; `valid: false` means the file is unreadable and is
+    left alone), the state and logs directories, whether the profile and
+    preferences files exist, and the bundled O*NET dataset size."""
+    return {
+        **home_status(PLUGIN),
+        "state": str(data_dir(PLUGIN, "state")),
+        "logs": str(data_dir(PLUGIN, "logs")),
+        "profile_exists": profile_path().exists(),
+        "preferences_exist": preferences_path().exists(),
+        "occupation_dataset_count": len(load_occupations()),
+    }
+
+
+@mcp.tool(annotations=_READ_ONLY)
 def career_status() -> dict:
     """Call this first in a session. Loads (or reports as not-yet-started) the
     student's profile and preferences, reports the local O*NET dataset size,
@@ -101,6 +124,7 @@ def career_status() -> dict:
     profile["profile_completeness"] = compute_completeness(profile)
     prefs = load_preferences()
     return {
+        "home": str(state_dir(PLUGIN)),
         "profile": profile,
         "profile_exists_on_disk": profile_path().exists(),
         "career_explorations_count": len(prefs["career_explorations"]),

@@ -7,7 +7,8 @@ description: Set up Inbox Zero, scan a mailbox for retention labels, flag and ar
 
 Choose one mode by command or intent. For a bare or ambiguous request, show these choices and stop.
 
-- `/zero-inbox setup` configures retention. `setup --doctor` or “doctor” checks readiness read-only. [Setup](references/setup.md)
+- `/zero-inbox setup` configures retention. [Setup](references/setup.md)
+- `/zero-inbox doctor` checks readiness read-only; `setup --doctor` is an alias. [Setup](references/setup.md#doctor)
 - `/zero-inbox scan` checks the whole mailbox for missing or multiple retention labels in read-only mode. [Scan](references/scan.md)
 - `/zero-inbox process` flags inbox mail for action or archives it with retention. [Process](references/process.md)
 - `/zero-inbox cleanup` moves expired archive mail to recoverable trash. [Cleanup](references/cleanup.md)

@@ -35,6 +35,8 @@ test('every kind parses, and bad files read as null', () => {
 
 test('files are applied in the order they were written', () => {
   expect(orderedNames(['20-b.json', '3-a.json', 'notes.txt', '100-c.json'])).toEqual(['3-a.json', '20-b.json', '100-c.json'])
+  // A message still being written (its temp file) is never picked up.
+  expect(orderedNames(['.5-d.json.tmp-x1y2', '5-e.json'])).toEqual(['5-e.json'])
 })
 
 test('an answer must match the waitingOn it was shown for', () => {

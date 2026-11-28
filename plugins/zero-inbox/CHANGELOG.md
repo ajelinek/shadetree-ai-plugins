@@ -7,7 +7,8 @@
 - Saves are atomic (temp file plus rename) and the home is owner-only.
 - Removed the caller-supplied config path; the plugin home is the only location.
 - `assets/example-config.yaml` is now `assets/example-config.json`.
-- README: data location and uninstall note.
+- README: "Your data" section in the shared shape, and slash commands in the short `/zero-inbox <mode>` form.
+- Doctor is its own mode, `/zero-inbox doctor` (`setup --doctor` remains an alias). It reports the `config.json` path, whether it exists and parses with a matching `accounts` entry, and whether a legacy YAML is still waiting to be converted.
 
 ## 0.1.0 — 2026-11-25
 

@@ -24,12 +24,15 @@ cache age, and explain the result. Everything is read-only against Firebase.
 
 ## First: check setup
 
-Call `check_setup` (no network). It shows whether gcloud Application Default
-Credentials exist, the registered projects, and each cache's age.
+Call `check_setup` (no network). It shows the plugin `home`, whether its
+`config.json` exists and is valid, whether gcloud Application Default
+Credentials exist, the registered projects, and each cache's age. If
+`config.valid` is false, tell the user to fix or remove that file; the plugin
+never overwrites it.
 
 - No credentials: tell the user to run `gcloud auth application-default login`
-  **in their own terminal** (offer the `! gcloud auth application-default login`
-  form). Never ask for keys or tokens in chat; this plugin stores none.
+  **in their own terminal** (the result's `setup_command`; offer the
+  `! gcloud auth application-default login` form). Never ask for keys or tokens in chat; this plugin stores none.
 - Then `check_setup_verify` (one small live request per project) names the
   signed-in account and says which projects it can read. On a failure, relay
   its `fix`: grant that account *Firebase Authentication Viewer* on the project.

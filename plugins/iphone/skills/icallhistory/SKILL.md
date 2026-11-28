@@ -42,9 +42,10 @@ ever. This is a **separate database from iMessage** (`chat.db`); see
 Call this plugin's `calls_*` MCP tools directly (no Bash, no subprocess) — each
 returns structured data, not a JSON string to parse.
 
-### First time in a session: call `calls_doctor`
+### First time in a session: call `check_setup`, then `calls_doctor`
 
-Reports whether CallHistory.storedata and the AddressBook are readable, the total
+`check_setup` reports the plugin home and whether `config.json` is valid.
+`calls_doctor` reports whether CallHistory.storedata and the AddressBook are readable, the total
 call count, the local date range, and how many of those calls were real cellular
 phone calls (as opposed to FaceTime). If `call_history_db_access` is `"denied"`,
 call `iphone_setup` and relay its `steps` to the user (they drag the **Shadetree

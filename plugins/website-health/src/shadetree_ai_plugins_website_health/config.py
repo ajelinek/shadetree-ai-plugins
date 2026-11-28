@@ -16,9 +16,15 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from shadetree_ai_plugins_common import paths
-from shadetree_ai_plugins_common.storage import load_project_config, read_json, write_json_atomic
+from shadetree_ai_plugins_common.storage import (
+    ConfigError,
+    load_project_config,
+    read_json,
+    write_json_atomic,
+)
 
-PLUGIN = "website-health"
+from .home import PLUGIN
+
 SITE_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 
 AI_REFERRERS = [
@@ -101,10 +107,6 @@ BOOL_FIELDS = {"safeBrowsing", "blocklists"}
 DICT_FIELDS = {"contentMarkers", "correlation", "anomalyThresholds"}
 
 
-class ConfigError(ValueError):
-    pass
-
-
 def config_path() -> Path:
     return paths.config_path(PLUGIN)
 
@@ -116,7 +118,9 @@ def load() -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as exc:
-        raise ConfigError(f"{path} is not valid JSON: {exc}") from None
+        raise ConfigError(f"{path} is not valid JSON ({exc}); fix or remove it") from None
+    if not isinstance(data, dict):
+        raise ConfigError(f"{path} must contain a JSON object; fix or remove it")
     data.setdefault("sites", {})
     return data
 

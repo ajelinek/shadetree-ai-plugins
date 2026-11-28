@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from shadetree_ai_plugins_common.secrets import SecretStoreError, get_secret
 
-NAMESPACE = "website-health"
+from .home import PLUGIN
 
 
 @dataclass(frozen=True)
@@ -58,7 +58,7 @@ BY_SOURCE = {source: c for c in CREDENTIALS for source in c.sources}
 def read(key: str, site: str | None = None) -> str | None:
     """Return a stored credential or None. Raises SecretStoreError if the store fails."""
     cred = BY_KEY[key]
-    return get_secret(NAMESPACE, cred.keychain_key(site))
+    return get_secret(PLUGIN, cred.keychain_key(site))
 
 
 def read_json(key: str) -> dict | None:

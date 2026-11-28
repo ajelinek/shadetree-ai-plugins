@@ -77,11 +77,11 @@ def adc_info() -> dict:
     """Non-secret facts about the ADC file: no network, never the token or secret fields."""
     path = adc_path()
     if not path:
-        return {"found": False, "loginCommand": LOGIN_COMMAND}
+        return {"found": False, "setup_command": LOGIN_COMMAND}
     try:
         data = json.loads(path.read_text())
     except (OSError, ValueError):
-        return {"found": True, "path": str(path), "readable": False, "loginCommand": LOGIN_COMMAND}
+        return {"found": True, "path": str(path), "readable": False, "setup_command": LOGIN_COMMAND}
     return {"found": True, "path": str(path), "type": data.get("type"),
             "serviceAccountEmail": data.get("client_email"),
             "quotaProjectId": data.get("quota_project_id")}

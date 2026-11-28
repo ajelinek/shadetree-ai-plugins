@@ -1,5 +1,7 @@
 # pilot-light 0.4.0 — the hub
 
+> **Storage moved in 0.5.0:** everything is under `~/.shadetree-ai-plugins/pilot-light/` — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `CLAUDE_PLUGIN_DATA`, `userConfig` or `$.store`). See the [README](../plugins/pilot-light/README.md#your-data).
+
 A pane that shows every Claude Code session on this Mac, sorted by what
 needs you: who is waiting on you and why, who is stuck, who is working, and
 who is finished. It lets you answer, nudge, jump, snooze or archive without

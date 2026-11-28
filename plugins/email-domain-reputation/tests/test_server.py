@@ -29,6 +29,28 @@ async def test_mcp_tools_never_accept_or_return_api_keys(monkeypatch):
     assert "credentials set" in report["setup_command"]
 
 
+async def test_check_setup_reports_plugin_home_and_config(plugins_home):
+    module = server_module()
+    async with Client(module.mcp) as client:
+        report = (await client.call_tool("check_setup", {})).data
+    home = plugins_home / "email-domain-reputation"
+    assert report["home"] == str(home)
+    assert report["config"] == {"path": str(home / "config.json"), "exists": False,
+                                "valid": True}
+    assert not (home / "config.json").exists()
+
+
+async def test_check_setup_flags_invalid_config_without_rewriting_it(plugins_home):
+    module = server_module()
+    config = plugins_home / "email-domain-reputation" / "config.json"
+    config.parent.mkdir(parents=True)
+    config.write_text("{not json")
+    async with Client(module.mcp) as client:
+        report = (await client.call_tool("check_setup", {})).data
+    assert report["config"] == {"path": str(config), "exists": True, "valid": False}
+    assert config.read_text() == "{not json"
+
+
 async def test_missing_key_prevents_address_network_calls(monkeypatch):
     module = server_module()
     async with Client(module.mcp) as client:

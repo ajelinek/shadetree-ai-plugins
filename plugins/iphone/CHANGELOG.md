@@ -6,14 +6,21 @@
   `~/.shadetree-ai-plugins/iphone/` (`SHADETREE_AI_PLUGINS_HOME` moves the root):
   - `~/.shadetree-ai-plugins/iphone/trusted_contacts.json` -> the `trusted_contacts`
     key of `~/.shadetree-ai-plugins/iphone/config.json`, written atomically. Converted
-    once on first use, only when that key is absent; the old file is renamed
-    `trusted_contacts.json.migrated`, never deleted.
+    once at server startup, only when that key is absent; the old file moves to
+    `state/legacy/trusted_contacts.json.migrated` (or `state/legacy/trusted_contacts.json`
+    when not converted), never deleted.
   - Server log `~/.shadetree-ai-plugins/shadetree-ai-plugins-iphone/shadetree-ai-plugins-iphone.log`
     -> `~/.shadetree-ai-plugins/iphone/logs/shadetree-ai-plugins-iphone.log`. The old
     folder is moved once to `~/.shadetree-ai-plugins/iphone/logs/legacy-shadetree-ai-plugins-iphone/`.
 - Removed the `SHADETREE_AI_PLUGINS_IPHONE_TRUSTED_CONTACTS_PATH` override; use
   `SHADETREE_AI_PLUGINS_HOME` instead.
 - `imessage_trusted_list` now reports `config.json` as its `path`.
+- New `check_setup` tool, the first call in a session: reports the plugin home,
+  whether `config.json` exists and is valid, and the trusted-contact count, and
+  points to `imessage_doctor` / `calls_doctor` for database access.
+- An invalid `config.json` is never overwritten: `imessage_trusted_add` /
+  `imessage_trusted_remove` refuse with an error naming the file.
+- `pyproject.toml` version now matches the plugin version.
 - The home survives uninstall; the README says what to delete for a clean removal.
 
 ## 0.2.3 — 2026-11-26

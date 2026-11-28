@@ -2,6 +2,7 @@
 
 import sys
 
+from .home import migrate_legacy_layout
 from .server import mcp
 
 
@@ -12,6 +13,7 @@ def main() -> None:
         raise SystemExit(doctor_main(sys.argv[2:]))
     if len(sys.argv) != 1:
         raise SystemExit("Use no arguments for the MCP server, or 'doctor' for credential setup.")
+    migrate_legacy_layout()
     mcp.run()
 
 

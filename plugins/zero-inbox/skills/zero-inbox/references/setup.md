@@ -4,9 +4,17 @@ Keep the mailbox read-only throughout setup and doctor.
 
 ## Check the mailbox
 
-1. Resolve the mailbox and check its policy at the active config path. Verify marker lookup and Inbox and Archive access using metadata or minimal listings. An empty mailbox can pass. Check advertised write capabilities and whether any missing markers can be created on apply.
+1. Resolve the mailbox and check its policy in `config.json` (see [configuration rules](configuration.md)). Verify marker lookup and Inbox and Archive access using metadata or minimal listings. An empty mailbox can pass. Check advertised write capabilities and whether any missing markers can be created on apply.
 2. For schedules, check config access in the scheduled runtime when accessible. Report unverified access.
 3. In doctor mode, report process and cleanup readiness separately. Distinguish verified reads from advertised writes and stop before editing.
+
+## Doctor
+
+`/zero-inbox doctor` (alias `setup --doctor`) runs the mailbox checks above and changes nothing. It also reports:
+
+- The config path, `<home>/config.json` (`~/.shadetree-ai-plugins/zero-inbox/config.json` unless `SHADETREE_AI_PLUGINS_HOME` moves the root).
+- Whether that file exists, whether it parses, and whether `accounts` has an entry matching the resolved mailbox.
+- Whether a legacy `~/.config/inbox-zero/config.yaml` is still waiting to be converted. Doctor reads it in place and never converts it.
 
 ## Gather the policy and save
 

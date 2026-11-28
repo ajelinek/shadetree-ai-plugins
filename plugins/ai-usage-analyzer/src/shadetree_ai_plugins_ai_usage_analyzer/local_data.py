@@ -2354,7 +2354,7 @@ def build_instructions_inventory(
             "time_window": time_window.apply(window, [], "created_at", "last_activity_at")[1],
             "notes": [
                 "No Claude Desktop app-data directory is visible to this session, so "
-                "no standing instructions could be read. See check_data_access."
+                "no standing instructions could be read. See check_setup."
             ],
         }
 
@@ -2570,7 +2570,7 @@ def _account_file_availability(base_dir: Path | None) -> dict[str, Any]:
     account-level lenses can run this session. Existence/readability only --
     nothing here reads content.
 
-    Reported by `check_data_access` so a caller learns up front that (say)
+    Reported by the `check_setup` tool so a caller learns up front that (say)
     plan usage history isn't available on this machine, instead of finding
     out from an empty `get_plan_usage_history` response later."""
     filenames = {
@@ -3138,7 +3138,7 @@ def _build_plan_usage_history(since: Any = None, until: Any = None) -> dict[str,
             window_summary=empty_summary,
             notes=[
                 "No Claude Desktop app-data directory is visible to this session, so "
-                "there is no plan usage history to read. See check_data_access -- "
+                "there is no plan usage history to read. See check_setup -- "
                 "this is usually a folder-access problem, not an absent file."
             ],
         )
@@ -3922,7 +3922,7 @@ def build_desktop_settings() -> dict[str, Any]:
             "app_config": {"available": False},
             "notes": [
                 "No Claude Desktop app-data directory is visible to this session, so "
-                "no account-level settings could be read. See check_data_access -- "
+                "no account-level settings could be read. See check_setup -- "
                 "this is usually a folder-access problem, not an absent install."
             ],
         }

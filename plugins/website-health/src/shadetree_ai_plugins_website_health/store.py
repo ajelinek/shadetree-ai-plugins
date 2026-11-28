@@ -10,6 +10,7 @@ corrected on later runs.
 from __future__ import annotations
 
 import json
+import secrets
 import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -17,10 +18,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from shadetree_ai_plugins_common.paths import data_dir, state_dir
-from shadetree_ai_plugins_common.storage import connect_sqlite, migrate_legacy
+from shadetree_ai_plugins_common.paths import data_dir
+from shadetree_ai_plugins_common.storage import connect_sqlite, write_text_atomic
 
-from .config import PLUGIN
+from .home import PLUGIN
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS metrics (
@@ -75,19 +76,9 @@ def now_iso() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat()
 
 
-def migrate_layout() -> list[str]:
-    """Move pre-0.2 history from the top of the plugin home into ``state/`` (once)."""
-    home = state_dir(PLUGIN)
-    state = data_dir(PLUGIN, "state")
-    return migrate_legacy((home / name, state / name) for name in ("history.sqlite3", "raw"))
-
-
 class Store:
     def __init__(self, root: Path | None = None):
-        if root is None:
-            migrate_layout()
-            root = data_dir(PLUGIN, "state")
-        self.root = root
+        self.root = root or data_dir(PLUGIN, "state")
         self.root.mkdir(parents=True, exist_ok=True)
         self.db = connect_sqlite(self.root / "history.sqlite3")
         self.db.row_factory = sqlite3.Row
@@ -179,6 +170,7 @@ class Store:
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
         folder = self.root / "raw" / site / source
         folder.mkdir(parents=True, exist_ok=True)
-        path = folder / f"{stamp}-{name}.json"
-        path.write_text(json.dumps(payload, indent=1, default=str), encoding="utf-8")
+        # A random suffix keeps two hosts writing in the same second on separate files.
+        path = folder / f"{stamp}-{secrets.token_hex(3)}-{name}.json"
+        write_text_atomic(path, json.dumps(payload, indent=1, default=str))
         return path

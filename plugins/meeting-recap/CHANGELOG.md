@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3 — 2026-11-27
+
+- README: data and install sections. The transcript-saving offer names the location as the user's choice; the plugin keeps nothing in `~/.shadetree-ai-plugins/meeting-recap/`.
+
 ## 0.2.2 — 2026-11-20
 
 - Shortened the plugin description to 500 characters and the skill `description` to under 1024; trigger phrases moved to `when_to_use`.

@@ -32,22 +32,22 @@ Two modes:
   never use.
 - **Python 3.12 or 3.13.** `kokoro-onnx` has no 3.14 support yet.
 
-## Where data lives
+## Your data
 
-Everything this plugin writes sits in one plugin home,
-`~/.shadetree-ai-plugins/audiobook-creator/` (or
-`$SHADETREE_AI_PLUGINS_HOME/audiobook-creator/` when that variable is set):
+Everything this plugin keeps is in `~/.shadetree-ai-plugins/audiobook-creator/` (set
+`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
 
-- `cache/models/` — the Kokoro weights (~120MB). Safe to delete; `check_setup`
-  downloads them again.
-- `logs/` — the server log.
+- `config.json` — not used
+- `cache/` — the Kokoro weights in `cache/models/` (~120MB), safe to delete;
+  `check_setup` downloads them again
+- `logs/` — `shadetree-ai-plugins-audiobook-creator.log`
+
+Uninstalling the plugin keeps this folder. For a clean removal, delete
+`~/.shadetree-ai-plugins/audiobook-creator/`.
 
 Finished `.m4b` files go to the `output_dir` you choose, not the home.
-Upgrading from 0.1.x moves `~/.cache/audiobook-creator/models/` here once, so
-nothing is downloaded again.
-
-The home survives uninstall; delete `~/.shadetree-ai-plugins/audiobook-creator/`
-for a clean removal.
+Upgrading from 0.1.x moves the weights from `~/.cache/audiobook-creator/models/`
+here once, so nothing is downloaded again.
 
 ## How to use it
 

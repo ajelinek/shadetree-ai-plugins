@@ -115,9 +115,11 @@ plugins/code-guard/
   pyproject.toml                  # deps: lizard (pinned via uv.lock)
   uv.lock                         # standalone, resolved with --locked
   src/shadetree_ai_plugins_code_guard/
-    __main__.py                   # entry point: `python -m code_guard <event>`
+    __main__.py                   # entry point: `python -m shadetree_ai_plugins_code_guard <event>`
     runner.py                     # stdin parsing, fail-open, output formatting
+    commands.py                   # user commands: `doctor`, `set`
     config.py                     # layering, validation
+    home.py                       # plugin home, atomic writes, crash log
     session.py                    # per-session touched-file state
     report.py                     # finding formatting and caps
     checks/
@@ -136,7 +138,7 @@ two-interpreter `python3`/`py` trick isn't needed here):
 ```json
 { "type": "command", "command": "uv",
   "args": ["run", "--project", "${CLAUDE_PLUGIN_ROOT}", "--locked", "--quiet",
-           "python", "-m", "code_guard", "post-edit"] }
+           "python", "-m", "shadetree_ai_plugins_code_guard", "post-edit"] }
 ```
 
 with `"stop"` as the argument for the Stop hook.
@@ -185,16 +187,23 @@ documented contract as I understand it.*
 ### 5.3 Fail open
 
 Lizard missing, bad config, unreadable or binary file, or a crash must never
-block Claude. Catch everything, emit at most one warning line per session, exit
-0. Findings may block; the tool failing may not.
+block Claude. Catch everything, print one `code-guard: skipped (...)` line on
+stderr, append the same line to `<home>/logs/code-guard.log` (kept under
+256 KB by dropping its oldest half), and exit 0. Config problems (unknown keys,
+an invalid layer, the one-time TOML conversion note) are not failures: each hook
+run that loads the config shows them as a user-visible `systemMessage`, next to
+any findings, at PostToolUse and at Stop. Findings may block; the tool failing
+may not.
 
 ### 5.4 Session state
 
-PostToolUse appends touched file paths to a state file keyed by `session_id`
-under `<home>/state/sessions/` (`<home>` is
-`${SHADETREE_AI_PLUGINS_HOME:-~/.shadetree-ai-plugins}/code-guard`), not
-inside the plugin directory (which is wiped on update). Stop reads it, runs the
-turn checks, and clears it. Stale session files are pruned on SessionStart.
+PostToolUse records each touched file as its own small file,
+`<home>/state/sessions/<session_id>/<sha1 of path>.json`, written atomically
+(`<home>` is `${SHADETREE_AI_PLUGINS_HOME:-~/.shadetree-ai-plugins}/code-guard`),
+not inside the plugin directory (which is wiped on update). Records are
+append-only, so parallel hooks never read-modify-write a shared file. Stop
+reads the session's records, runs the turn checks, and deletes them. Session
+folders untouched for a week are pruned at Stop.
 
 ## 6. Check interface
 
@@ -230,6 +239,19 @@ JSON, per the repo-wide storage pattern (CLAUDE.md). Pre-0.2 `.toml` layers are
 converted to JSON once (only when the `.json` target is absent) and the old file
 is renamed to `<old>.migrated`; a legacy `<home>/sessions/` dir moves to
 `<home>/state/sessions/`.
+
+Two user commands back the skill, run from the project directory with the
+same `uv run --project <plugin> --locked` invocation as the hooks:
+
+- `doctor` prints the home, each layer (`user`, `project`, `local`) as `ok`,
+  `missing` or `invalid` with its path, `CODE_GUARD_LEVEL` if set, the
+  effective level and any config warnings; exit 1 when a layer is invalid.
+  Its only writes are the one-time legacy conversions above (a `.toml` layer
+  to JSON, the old file renamed to `<old>.migrated`; the old sessions dir).
+- `set <user|project|local> <dotted.key> <json-value>` changes one key, keeps
+  the rest, and writes atomically. It writes nothing when the value is not
+  JSON, the key is unknown, `level` is not one of the four, or the existing
+  file is invalid.
 
 ### 7.2 Schema (defaults shown)
 

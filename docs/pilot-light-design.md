@@ -3,6 +3,8 @@
 > **Later versions:** [0.3.0 — session tracker and handoffs](pilot-light-0.3.0-design.md) ·
 > [0.4.0 — the hub](pilot-light-0.4.0-hub-design.md). This file covers the
 > original band and cache modes (0.1–0.2).
+>
+> **Storage moved in 0.5.0:** everything is under `~/.shadetree-ai-plugins/pilot-light/` — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `CLAUDE_PLUGIN_DATA`, `userConfig` or `$.store`). See the [README](../plugins/pilot-light/README.md#your-data).
 
 *Working name. See §1 for the shortlist.*
 
@@ -157,8 +159,9 @@ full 2× rewrite.
   decisions, next step, Suggested skills, reference-don't-copy, redact
   secrets, mark unverified claims. The mod writes the reply with `$.fs.write`
   to `$TMPDIR/handoff-YYYYMMDD-HHMMSS-<slug>.md`, which is the same name
-  pattern the skill uses.
-- **Result:** `/handoff list` and `/handoff resume latest` from the existing
+  pattern the skill uses (0.1–0.2 only; 0.3.0 moved handoffs into the
+  plugin's own folder).
+- **Result (0.1–0.2 only):** `/handoff list` and `/handoff resume latest` from the existing
   **handoff** plugin pick it up unchanged. The mod reuses the skill's format
   and storage. It doesn't depend on the plugin being installed to *write*
   one, only to resume.
@@ -201,7 +204,7 @@ session persistence (mode and timers are per session), and auto-arming.
 3. Cache clock from `turn.step` / `lastRequest`, plus resume seeding.
 4. `warm` scheduler and stop rules, tested with the mocked clock.
 5. `handoff` fork, slug, write to `$TMPDIR`. Verify `/handoff resume latest`
-   reads it.
+   reads it. (0.1–0.2 only; superseded in 0.3.0.)
 6. `both`, the mode and hours pickers, and the `/pilot` command.
 7. Run `claude plugin validate`, `tsc`, and `claude plugin test` on terminal +
    desktop. Then copy into `plugins/<name>/`, add the marketplace entry, the

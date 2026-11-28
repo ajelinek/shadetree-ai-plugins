@@ -23,7 +23,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from shadetree_ai_plugins_common import write_json_atomic
+from shadetree_ai_plugins_common import write_json_atomic, write_text_atomic
 
 from . import time_window
 
@@ -374,9 +374,10 @@ def parse_export(
     ]
 
     conversations_path = out_path / "conversations.jsonl"
-    with conversations_path.open("w", encoding="utf-8") as f:
-        for c in conversations:
-            f.write(json.dumps(c, ensure_ascii=False) + "\n")
+    write_text_atomic(
+        conversations_path,
+        "".join(json.dumps(c, ensure_ascii=False) + "\n" for c in conversations),
+    )
 
     project_conversation_counts = Counter(
         c["project_uuid"] for c in conversations if c.get("project_uuid")
@@ -389,7 +390,7 @@ def parse_export(
     write_json_atomic(projects_index_path, projects_index)
 
     memory_context_path = out_path / "memory_context.md"
-    memory_context_path.write_text(memory_md, encoding="utf-8")
+    write_text_atomic(memory_context_path, memory_md)
 
     dated = [c["created_at"] for c in conversations if c.get("created_at")]
     conversations_with_project = sum(1 for c in conversations if c.get("project_uuid"))

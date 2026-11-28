@@ -132,11 +132,10 @@ class TestCoreDataTimestamp:
 # --------------------------------------------------------------------------------
 
 @pytest.fixture
-def fixtures(tmp_path, monkeypatch):
+def fixtures(tmp_path, monkeypatch, plugins_home):
     chat_db_path = tmp_path / "chat.db"
     callhistory_db_path = tmp_path / "CallHistory.storedata"
     addressbook_dir = tmp_path / "AddressBook" / "Sources"
-    plugins_home = tmp_path / "plugins-home"
     attachments_root = tmp_path / "Attachments"
     (addressbook_dir / "SOURCE1").mkdir(parents=True)
     attachments_root.mkdir()
@@ -148,7 +147,6 @@ def fixtures(tmp_path, monkeypatch):
     monkeypatch.setenv("SHADETREE_AI_PLUGINS_IPHONE_CHAT_DB_PATH", str(chat_db_path))
     monkeypatch.setenv("SHADETREE_AI_PLUGINS_IPHONE_CALLHISTORY_DB_PATH", str(callhistory_db_path))
     monkeypatch.setenv("SHADETREE_AI_PLUGINS_IPHONE_ADDRESSBOOK_DIR", str(addressbook_dir))
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(plugins_home))
     monkeypatch.setenv("SHADETREE_AI_PLUGINS_IPHONE_ATTACHMENTS_ROOT", str(attachments_root))
     srv._handle_cache.clear()
 
@@ -537,6 +535,43 @@ async def test_trusted_add_list_remove_roundtrip(fixtures):
         assert listed_after.data["count"] == 0
 
 
+async def test_trusted_writes_refuse_to_overwrite_invalid_config(fixtures):
+    config = fixtures["config_path"]
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text("{not json")
+    async with Client(srv.mcp) as client:
+        for tool, args in (
+            ("imessage_trusted_add", {"handle": "+15551234567"}),
+            ("imessage_trusted_remove", {"handle": "+15551234567"}),
+        ):
+            with pytest.raises(Exception, match="config.json"):
+                await client.call_tool(tool, args)
+    assert config.read_text() == "{not json"
+
+
+async def test_check_setup_reports_home_config_and_trusted_count(fixtures):
+    async with Client(srv.mcp) as client:
+        await client.call_tool("imessage_trusted_add", {"handle": "+15551234567"})
+        r = (await client.call_tool("check_setup", {})).data
+    assert r["home"] == str(fixtures["plugins_home"] / "iphone")
+    assert r["config"] == {
+        "path": str(fixtures["config_path"]), "exists": True, "valid": True,
+    }
+    assert r["trusted_contact_count"] == 1
+    assert r["ok"] is True
+    assert "imessage_doctor" in r["next"] and "calls_doctor" in r["next"]
+
+
+async def test_check_setup_flags_invalid_config(fixtures):
+    fixtures["config_path"].parent.mkdir(parents=True, exist_ok=True)
+    fixtures["config_path"].write_text("[]")
+    async with Client(srv.mcp) as client:
+        r = (await client.call_tool("check_setup", {})).data
+    assert r["config"]["valid"] is False
+    assert r["ok"] is False
+    assert any("config.json" in e for e in r["errors"])
+
+
 async def test_trusted_add_duplicate_raises(fixtures):
     async with Client(srv.mcp) as client:
         await client.call_tool("imessage_trusted_add", {"handle": "+15551234567"})
@@ -743,7 +778,7 @@ def test_mcp_json_launches_the_committed_bridge():
 
 
 # --------------------------------------------------------------------------------
-# Legacy storage migration (0.3.0): trusted_contacts.json -> config.json key
+# Legacy layout migration (0.3.0), run once at server startup
 # --------------------------------------------------------------------------------
 
 LEGACY_ENTRY = {"handle": "+15551234567", "name": "Jane Doe"}
@@ -756,20 +791,25 @@ def _write_legacy_trusted(home: Path, contacts: list[dict]) -> Path:
     return legacy
 
 
-async def test_legacy_trusted_contacts_convert_once_into_config(fixtures):
+def _legacy_dir(fixtures) -> Path:
+    return fixtures["plugins_home"] / "iphone" / "state" / "legacy"
+
+
+def test_legacy_trusted_contacts_convert_once_into_config(fixtures):
     legacy = _write_legacy_trusted(fixtures["plugins_home"], [LEGACY_ENTRY])
 
-    async with Client(srv.mcp) as client:
-        listed = await client.call_tool("imessage_trusted_list", {})
-    assert listed.data["trusted_contacts"] == [LEGACY_ENTRY]
+    srv.migrate_legacy_layout()
+    assert srv.load_trusted_contacts() == [LEGACY_ENTRY]
     assert json.loads(fixtures["config_path"].read_text())["trusted_contacts"] == [LEGACY_ENTRY]
     assert not legacy.exists()
-    assert legacy.with_name("trusted_contacts.json.migrated").exists()
+    assert (_legacy_dir(fixtures) / "trusted_contacts.json.migrated").exists()
 
-    # Second run is a no-op: a new legacy file is not merged into config.json.
+    # Second run never merges: a new legacy file is set aside unconverted.
     _write_legacy_trusted(fixtures["plugins_home"], [{"handle": "+15550000000"}])
+    srv.migrate_legacy_layout()
     assert srv.load_trusted_contacts() == [LEGACY_ENTRY]
-    assert legacy.exists()
+    assert not legacy.exists()
+    assert (_legacy_dir(fixtures) / "trusted_contacts.json").exists()
 
 
 def test_legacy_trusted_contacts_never_overwrite_existing_config_key(fixtures):
@@ -777,7 +817,37 @@ def test_legacy_trusted_contacts_never_overwrite_existing_config_key(fixtures):
     fixtures["config_path"].write_text(json.dumps({"trusted_contacts": []}))
     legacy = _write_legacy_trusted(fixtures["plugins_home"], [LEGACY_ENTRY])
 
+    srv.migrate_legacy_layout()
     assert srv.load_trusted_contacts() == []
+    assert not legacy.exists()
+    assert (_legacy_dir(fixtures) / "trusted_contacts.json").exists()
+
+
+def test_top_level_migrated_file_moves_under_state_legacy(fixtures):
+    old = fixtures["plugins_home"] / "iphone" / "trusted_contacts.json.migrated"
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_text("{}")
+
+    srv.migrate_legacy_layout()
+    assert not old.exists()
+    assert (_legacy_dir(fixtures) / "trusted_contacts.json.migrated").read_text() == "{}"
+
+
+def test_legacy_migration_leaves_invalid_config_and_legacy_file_alone(fixtures):
+    fixtures["config_path"].parent.mkdir(parents=True, exist_ok=True)
+    fixtures["config_path"].write_text("{not json")
+    legacy = _write_legacy_trusted(fixtures["plugins_home"], [LEGACY_ENTRY])
+
+    srv.migrate_legacy_layout()
+    assert fixtures["config_path"].read_text() == "{not json"
+    assert legacy.exists()
+
+
+async def test_tool_calls_do_not_run_migration(fixtures):
+    legacy = _write_legacy_trusted(fixtures["plugins_home"], [LEGACY_ENTRY])
+    async with Client(srv.mcp) as client:
+        listed = await client.call_tool("imessage_trusted_list", {})
+    assert listed.data["trusted_contacts"] == []
     assert legacy.exists()
 
 
@@ -786,7 +856,7 @@ def test_legacy_log_dir_moves_into_plugin_logs(fixtures):
     old.mkdir(parents=True)
     (old / "shadetree-ai-plugins-iphone.log").write_text("old log\n")
 
-    srv.load_trusted_contacts()
+    srv.migrate_legacy_layout()
     moved = fixtures["plugins_home"] / "iphone" / "logs" / "legacy-shadetree-ai-plugins-iphone"
     assert (moved / "shadetree-ai-plugins-iphone.log").read_text() == "old log\n"
     assert not old.exists()

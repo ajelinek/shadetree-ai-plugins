@@ -16,14 +16,18 @@ None.
 
 ## Install
 
-In Claude Desktop: **Customize → Plugins → (+) → Add marketplace**, enter
-`ajelinek/shadetree-ai-plugins`, then install `grilling` from the list.
-(Equivalent commands also work in a Desktop or Cowork chat window:
-`/plugin marketplace add ajelinek/shadetree-ai-plugins` then
-`/plugin install grilling@shadetree-ai-plugins`.)
+In Claude Desktop, open **Customize → Plugins → (+) → Add marketplace**, enter `ajelinek/shadetree-ai-plugins`, then install `grilling`. In Claude Code, use this command.
+
+```text
+/plugin install grilling --marketplace ajelinek/shadetree-ai-plugins
+```
 
 Once installed, say "grill me on this plan" — or any other *grill* phrasing —
 to start an interview.
+
+## Your data
+
+This plugin stores nothing; there is no `~/.shadetree-ai-plugins/grilling/` folder.
 
 ## What it does
 

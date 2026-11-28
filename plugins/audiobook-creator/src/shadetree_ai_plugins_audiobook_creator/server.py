@@ -32,41 +32,25 @@ from pathlib import Path
 from typing import Any
 
 from fastmcp import FastMCP
-from shadetree_ai_plugins_common import data_dir, get_logger, home_root, migrate_legacy
+from shadetree_ai_plugins_common import get_logger
 
+from .home import LOGGER_NAME, PLUGIN
 from .jobs import JobRegistry
 from .script_schema import ScriptError, total_lines, validate_script
 from .setup_check import models_present, setup_report
 from .synthesis import slugify
 from .voices import MAX_SPEED, MIN_SPEED
 
-PLUGIN_HOME = "audiobook-creator"
-LOGGER_NAME = "shadetree-ai-plugins-audiobook-creator"
-
-
-def migrate_legacy_log() -> list[str]:
-    """Fold the pre-0.2.0 `<root>/<logger name>/` log dir into `<home>/logs/`, once."""
-    old_dir = home_root() / LOGGER_NAME
-    log_name = f"{LOGGER_NAME}.log"
-    moved = migrate_legacy([(old_dir / log_name, data_dir(PLUGIN_HOME, "logs") / log_name)])
-    try:
-        old_dir.rmdir()  # only succeeds when nothing else was left behind
-    except OSError:
-        pass
-    return moved
-
-
-_moved_log = migrate_legacy_log()
-logger = get_logger(LOGGER_NAME, home=PLUGIN_HOME)
-for _line in _moved_log:
-    logger.info("log: %s", _line)
+# The one-time legacy move runs in __main__ before this module is imported, so
+# importing the server (tests, fastmcp dev) never touches files under HOME.
+logger = get_logger(LOGGER_NAME, home=PLUGIN)
 
 mcp = FastMCP(
     name="shadetree-ai-plugins-audiobook-creator",
     instructions=(
         "Local, offline text-to-audiobook synthesis. Claude writes the script "
         "(chapters, per-line voice and speed); these tools turn it into a "
-        "chaptered .m4b. Call check_setup first, then start_synthesis, then poll "
+        "chaptered .m4b. Start with check_setup, then start_synthesis, then poll "
         "synthesis_status. Synthesis takes roughly half the finished audio's own "
         "duration, so a long document is minutes of real time — never wait on it "
         "in a single call."
@@ -95,6 +79,9 @@ def check_setup(download: bool = True) -> dict[str, Any]:
     With download=true (the default) this call blocks until the fetch
     finishes, which on a slow connection can take a while. If it dies partway,
     the partial file is cleaned up — just call it again.
+
+    The result also names the plugin home and whether its config.json exists
+    and is valid (this plugin has no settings, so a missing file is normal).
 
     Args:
         download: Fetch the model if it isn't cached. Set false to report

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastmcp import FastMCP
 from shadetree_ai_plugins_common.secrets import SecretStoreError, get_secret
+from shadetree_ai_plugins_common.storage import home_status
 
 from . import _dns, blocklists, headers, registration
 from . import reputation as _reputation
@@ -14,7 +15,7 @@ from .audit import guard_secret, run_audit, validate_inputs
 from .dns_auth import audit_dns, domain_from_arg, normalize_email, validate_selectors
 from .reputation import check_reputation
 
-NAMESPACE = "email-domain-reputation"
+PLUGIN = "email-domain-reputation"
 CREDENTIAL_KEY = "abstractapi-api-key"
 READ_ONLY = {"readOnlyHint": True, "destructiveHint": False,
              "idempotentHint": False, "openWorldHint": True}
@@ -22,10 +23,11 @@ READ_ONLY = {"readOnlyHint": True, "destructiveHint": False,
 mcp = FastMCP(
     "shadetree-ai-plugins-email-domain-reputation",
     instructions=(
-        "audit_client_domain is the primary client email-domain health audit: it needs the "
-        "AbstractAPI key and the client's email address, and works best when the user pastes "
-        "the original headers of a message the client sent (raw_headers). audit_domain is a "
-        "keyless DNS-only audit of a domain. investigate_email triages one inbound address. "
+        "Start with check_setup. audit_client_domain is the primary client email-domain "
+        "health audit: it needs the AbstractAPI key and the client's email address, and "
+        "works best when the user pastes the original headers of a message the client "
+        "sent (raw_headers). audit_domain is a keyless DNS-only audit of a domain. "
+        "investigate_email triages one inbound address. "
         "For troubleshooting a single symptom without a key: analyze_headers parses a pasted "
         "message locally (why it bounced, went to spam, or failed DMARC), check_blocklists "
         "checks a domain and its sending IPs on DNSBLs, check_registration reads RDAP expiry "
@@ -48,25 +50,29 @@ def _setup_command() -> str:
 
 def _get_api_key() -> str | None:
     try:
-        return get_secret(NAMESPACE, CREDENTIAL_KEY) or None
+        return get_secret(PLUGIN, CREDENTIAL_KEY) or None
     except SecretStoreError:
         return None
 
 
 @mcp.tool(annotations={**READ_ONLY, "idempotentHint": True, "openWorldHint": False})
 def check_setup() -> dict:
-    """Report keychain readiness without a network request or exposing the key.
+    """Report keychain readiness and the plugin home without a network request.
+
+    Includes the plugin home and whether its config.json exists and is valid (the
+    plugin uses no settings today). Never exposes the key or writes a file.
 
     A stored key is not proof of API access or remaining credits. Show the local
     setup_command to the user; never execute an interactive key prompt in a tool.
     """
     try:
-        configured = bool(get_secret(NAMESPACE, CREDENTIAL_KEY))
+        configured = bool(get_secret(PLUGIN, CREDENTIAL_KEY))
         error = None if configured else "API key not configured."
     except SecretStoreError as exc:
         configured, error = False, str(exc)
     return {"ready": configured, "configured": configured, "error": error,
-            "setup_command": _setup_command(), "api_access_verified": False}
+            "setup_command": _setup_command(), "api_access_verified": False,
+            **home_status(PLUGIN)}
 
 
 @mcp.tool(annotations=READ_ONLY)

@@ -98,9 +98,14 @@ when the list is empty.
 Call this plugin's `imessage_*` MCP tools directly (no Bash, no subprocess) —
 each returns structured data, not a JSON string to parse.
 
-### First time in a session: call `imessage_doctor`
+### First time in a session: call `check_setup`, then `imessage_doctor`
 
-Reports whether chat.db and the AddressBook are readable, the total message
+`check_setup` reports the plugin home, whether `config.json` exists and is valid,
+and `trusted_contact_count`. If `config.valid` is `false`, tell the user the file
+named in `errors` needs fixing or removing; trusted-contact changes are refused
+until then.
+
+`imessage_doctor` reports whether chat.db and the AddressBook are readable, the total message
 count, the local date range, and `trusted_contact_count` (see
 [Trusted contacts](#trusted-contacts)). If `chat_db_access` is `"denied"`, call
 `iphone_setup` and relay its `steps` to the user: it opens System Settings at

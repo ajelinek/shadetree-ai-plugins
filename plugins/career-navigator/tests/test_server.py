@@ -11,7 +11,9 @@ from pathlib import Path
 
 import pytest
 from fastmcp import Client
+from shadetree_ai_plugins_career_navigator import onet_data
 from shadetree_ai_plugins_career_navigator import server as srv
+from shadetree_ai_plugins_career_navigator.home import migrate_legacy_layout
 from shadetree_ai_plugins_career_navigator.matching import (
     keyword_score,
     riasec_overlap_score,
@@ -264,13 +266,12 @@ SYNTHETIC_OCCUPATIONS = [
 
 
 @pytest.fixture
-def fixtures(tmp_path, monkeypatch):
+def fixtures(tmp_path, monkeypatch, plugins_home):
     dataset_path = tmp_path / "onet_occupations.json"
     dataset_path.write_text(json.dumps(SYNTHETIC_OCCUPATIONS))
 
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_CAREER_NAVIGATOR_ONET_PATH", str(dataset_path))
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(tmp_path / "home"))
-    return {"tmp_path": tmp_path, "home": tmp_path / "home" / "career-navigator"}
+    monkeypatch.setattr(onet_data, "onet_data_path", lambda: dataset_path)
+    return {"tmp_path": tmp_path, "home": plugins_home / "career-navigator"}
 
 
 def _riasec_complete_scores() -> dict:
@@ -288,6 +289,40 @@ async def test_career_status_before_any_profile_exists(fixtures):
         assert r.data["profile_exists_on_disk"] is False
         assert r.data["occupation_dataset_count"] == len(SYNTHETIC_OCCUPATIONS)
         assert "riasec" in r.data["next_step"].lower()
+        assert r.data["home"] == str(fixtures["home"])
+
+
+# --------------------------------------------------------------------------------
+# check_setup
+# --------------------------------------------------------------------------------
+
+
+async def test_check_setup_reports_home_state_and_config(fixtures):
+    home = fixtures["home"]
+    async with Client(srv.mcp) as client:
+        r = await client.call_tool("check_setup", {})
+    assert r.data["home"] == str(home)
+    assert r.data["state"] == str(home / "state")
+    assert r.data["logs"] == str(home / "logs")
+    assert r.data["config"] == {
+        "path": str(home / "config.json"),
+        "exists": False,
+        "valid": True,
+    }
+    assert r.data["profile_exists"] is False
+    assert r.data["preferences_exist"] is False
+    assert r.data["occupation_dataset_count"] == len(SYNTHETIC_OCCUPATIONS)
+
+
+async def test_check_setup_flags_invalid_config_without_touching_it(fixtures):
+    home = fixtures["home"]
+    home.mkdir(parents=True)
+    (home / "config.json").write_text("{not json")
+    async with Client(srv.mcp) as client:
+        r = await client.call_tool("check_setup", {})
+    assert r.data["config"]["exists"] is True
+    assert r.data["config"]["valid"] is False
+    assert (home / "config.json").read_text() == "{not json"
 
 
 async def test_career_status_after_profile_update(fixtures):
@@ -618,6 +653,7 @@ async def test_legacy_flat_files_are_migrated_once(fixtures):
     old_log_dir.mkdir()
     (old_log_dir / "shadetree-ai-plugins-career-navigator.log").write_text("old log\n")
 
+    migrate_legacy_layout()
     async with Client(srv.mcp) as client:
         r = await client.call_tool("career_status", {})
         assert r.data["profile_exists_on_disk"] is True
@@ -629,11 +665,12 @@ async def test_legacy_flat_files_are_migrated_once(fixtures):
         assert not (home / "student_preferences.json").exists()
         prefs = json.loads((home / "state" / "student_preferences.json").read_text())
         assert prefs["general_notes"] == ["old note"]
-        moved_log = home / "logs" / "shadetree-ai-plugins-career-navigator.pre-0.2.0.log"
+        moved_log = home / "logs" / "shadetree-ai-plugins-career-navigator.log"
         assert moved_log.read_text() == "old log\n"
         assert not old_log_dir.exists()
 
         # Second run is a no-op: nothing moves or converts again.
+        assert migrate_legacy_layout() == []
         await client.call_tool("career_update_preferences", {"note": "new note"})
         r = await client.call_tool("career_status", {})
         assert r.data["general_notes_count"] == 2
@@ -659,6 +696,7 @@ async def test_legacy_migration_never_overwrites_new_data(fixtures):
         json.dumps({"career_explorations": [], "general_notes": ["old"]})
     )
 
+    assert migrate_legacy_layout() == []
     async with Client(srv.mcp) as client:
         r = await client.call_tool("career_status", {})
     assert r.data["profile"]["academics"]["favorite_subjects"] == ["new"]
@@ -675,6 +713,7 @@ async def test_pre_release_config_preferences_move_back_to_state_once(fixtures):
     prefs = {"career_explorations": [], "general_notes": ["from config"]}
     (home / "config.json").write_text(json.dumps({"preferences": prefs, "other": 1}))
 
+    migrate_legacy_layout()
     async with Client(srv.mcp) as client:
         r = await client.call_tool("career_status", {})
         assert r.data["general_notes_count"] == 1
@@ -682,7 +721,28 @@ async def test_pre_release_config_preferences_move_back_to_state_once(fixtures):
         assert json.loads((home / "config.json").read_text()) == {"other": 1}
 
         # Second run is a no-op: the state file is the only source from now on.
+        assert migrate_legacy_layout() == []
         await client.call_tool("career_update_preferences", {"note": "new note"})
         r = await client.call_tool("career_status", {})
         assert r.data["general_notes_count"] == 2
         assert json.loads((home / "config.json").read_text()) == {"other": 1}
+
+
+async def test_pre_release_config_is_removed_when_preferences_were_its_only_key(fixtures):
+    home = fixtures["home"]
+    home.mkdir(parents=True)
+    prefs = {"career_explorations": [], "general_notes": ["from config"]}
+    (home / "config.json").write_text(json.dumps({"preferences": prefs}))
+
+    migrate_legacy_layout()
+    assert json.loads((home / "state" / "student_preferences.json").read_text()) == prefs
+    assert not (home / "config.json").exists()
+
+
+async def test_invalid_config_is_left_alone_by_migration(fixtures):
+    home = fixtures["home"]
+    home.mkdir(parents=True)
+    (home / "config.json").write_text("{not json")
+
+    assert migrate_legacy_layout() == []
+    assert (home / "config.json").read_text() == "{not json"

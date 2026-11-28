@@ -29,9 +29,13 @@ changes, and write a fix a coding agent can apply.
 
 Call `check_setup`. It makes no network calls and shows, per site, which
 sources are `ready`, `not_configured` (an ID is missing from the site config)
-or `setup_required` (a keychain credential is missing).
+or `setup_required` (a keychain credential is missing). It also reports the
+plugin `home` and whether its `config.json` exists and is `valid`.
 
-- **Credentials:** show the user `doctor_command` and ask them to run it in
+- **Invalid config:** if `config.valid` is false, `check_setup` returns
+  `error: config` naming the file. Nothing will overwrite it; ask the user to
+  fix or remove that file before configuring sites.
+- **Credentials:** show the user `setup_command` and ask them to run it in
   **their own terminal**. Doctor prompts for every key with hidden input
   (the Google service account takes a JSON file path), saves to the keychain,
   and validates each one. Never ask for a key in chat, never pass one as a

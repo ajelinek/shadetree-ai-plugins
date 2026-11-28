@@ -104,10 +104,10 @@ async def test_missing_adc_is_setup_required(monkeypatch):
     monkeypatch.setattr(firebase, "fetch_users", nope)
     await call("configure_project", {"alias": "acme", "project_id": "acme-prod"})
     out = await call("refresh_users", {})
-    assert out["error"] == "setup_required" and "login_command" in out
+    assert out["error"] == "setup_required" and "setup_command" in out
 
 
-def test_registry_resolution(isolated):
+def test_registry_resolution():
     registry.upsert("one", "one-project-1")
     assert registry.resolve(None) == ("one", "one-project-1")
     registry.upsert("two", "two-project-2", make_default=True)
@@ -138,3 +138,23 @@ def test_config_written_atomically_to_plugin_home(home):
     assert json.loads(path.read_text())["projects"] == {"one": {"projectId": "one-project-1"}}
     assert path.read_text().endswith("\n")
     assert [p.name for p in home.iterdir() if p.name.startswith(".") or p.suffix == ".tmp"] == []
+
+
+async def test_check_setup_reports_home_and_config_status(home):
+    out = await call("check_setup")
+    assert out["home"] == str(home) and "configPath" not in out
+    assert out["config"] == {"path": str(home / "config.json"), "exists": False, "valid": True}
+    await call("configure_project", {"alias": "acme", "project_id": "acme-prod"})
+    assert (await call("check_setup"))["config"]["exists"] is True
+
+
+async def test_invalid_config_is_reported_and_never_overwritten(home):
+    home.mkdir(parents=True)
+    (home / "config.json").write_text("{not json")
+    out = await call("check_setup")
+    assert out["ok"] is False and out["config"]["valid"] is False and out["home"] == str(home)
+    for bad in ("[1, 2]", "{not json"):
+        (home / "config.json").write_text(bad)
+        out = await call("configure_project", {"alias": "acme", "project_id": "acme-prod"})
+        assert out["ok"] is False and str(home / "config.json") in out["detail"]
+        assert (home / "config.json").read_text() == bad

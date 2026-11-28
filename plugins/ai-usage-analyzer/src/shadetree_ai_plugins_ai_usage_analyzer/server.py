@@ -9,10 +9,10 @@ user a report about a product they don't use.
 
 Nine tools, each thin over one of this package's modules:
 
-- `check_data_access` -- read-only access check across the Desktop app-data
-  and user-visible output locations (see local_data.py), plus which of the
-  account-level data files are present this run. Call this first in a
-  session.
+- `check_setup` -- the plugin home and config status, plus a read-only
+  access check across the Desktop app-data and user-visible output
+  locations (see local_data.py) and which of the account-level data files
+  are present this run. Call this first in a session.
 - `list_local_workspace` -- redacted inventory of local Desktop/Cowork
   usage: Spaces, cached cloud Projects, Chat/Cowork sessions, and the
   chat->Project/Space membership. Optional filter/projection params
@@ -61,43 +61,52 @@ from pathlib import Path
 from typing import Any
 
 from fastmcp import FastMCP
-from shadetree_ai_plugins_common import data_dir, get_logger, home_root, migrate_legacy
+from shadetree_ai_plugins_common import (
+    data_dir,
+    get_logger,
+    home_root,
+    home_status,
+    migrate_legacy,
+)
 
 from . import dashboard, export_data, local_data
 
-_HOME = "ai-usage-analyzer"
-_LOGGER_NAME = "shadetree-ai-plugins-ai-usage-analyzer"
+PLUGIN = "ai-usage-analyzer"
+LOGGER_NAME = f"shadetree-ai-plugins-{PLUGIN}"
 # Everything the plugin writes (dashboard, history, export downloads and parsed
 # exports) lives in <home>/state/: history accumulates, and the export zip and
 # the dashboard are user-facing results that can't be rebuilt without the user.
 _STATE_ENTRIES = ("history.jsonl", "dashboard.html", "export-downloads", "export-parsed")
 
 
-def _migrate_legacy_layout() -> list[str]:
-    """Move older layouts into <home>/state/ and <home>/logs/, once.
+def migrate_legacy_layout() -> list[str]:
+    """Move older layouts into <home>/state/ and <home>/logs/.
 
-    Covers the pre-0.7.0 plugin name (claude-usage-analyzer), the pre-0.8.0 flat
-    files at the top of the home, and the old log dir. Runs before the logger
-    opens its file, so the renamed home isn't created first. Never overwrites.
+    Covers the pre-0.7.0 plugin name (claude-usage-analyzer) and its log dir,
+    the pre-0.8.0 flat files at the top of the home, and the 0.7.0 log dir.
+    Called once at server startup, before the logger opens its file, so the
+    renamed home isn't created first. Never overwrites: when both old log
+    dirs exist the newer (0.7.0) log wins and the older one stays put.
     """
     root = home_root()
-    home = root / _HOME
-    old_log_dir = root / _LOGGER_NAME
+    home = root / PLUGIN
+    new_log = home / "logs" / f"{LOGGER_NAME}.log"
+    # Old log dirs at the root, each holding <name>/<name>.log; 0.7.0 first so it wins.
+    old_log_names = [LOGGER_NAME, "shadetree-ai-plugins-claude-usage-analyzer"]
     moves = [(root / "claude-usage-analyzer", home)]
     moves += [(home / entry, home / "state" / entry) for entry in _STATE_ENTRIES]
-    moves.append(
-        (old_log_dir / f"{_LOGGER_NAME}.log", home / "logs" / f"{_LOGGER_NAME}.log")
-    )
+    moves += [(root / name / f"{name}.log", new_log) for name in old_log_names]
     report = migrate_legacy(moves)
-    try:
-        old_log_dir.rmdir()  # only when the move left it empty
-    except OSError:
-        pass
+    for name in old_log_names:
+        try:
+            (root / name).rmdir()  # only when the move left it empty
+        except OSError:
+            pass
     return report
 
 
-_startup_migration = _migrate_legacy_layout()
-logger = get_logger(_LOGGER_NAME, home=_HOME)
+_startup_migration = migrate_legacy_layout()
+logger = get_logger(LOGGER_NAME, home=PLUGIN)
 
 mcp = FastMCP(
     name="shadetree-ai-plugins-ai-usage-analyzer",
@@ -105,8 +114,8 @@ mcp = FastMCP(
         "Read-only analysis of local Claude Desktop/Cowork usage plus an optional "
         "claude.ai account data export, rendered as a self-updating HTML dashboard. "
         "Claude Code CLI data is out of scope and never read. Never moves, renames, "
-        "or deletes a chat or Project -- it only reads and proposes. Call "
-        "check_data_access first each session."
+        "or deletes a chat or Project -- it only reads and proposes. Start with "
+        "check_setup each session."
     ),
     mask_error_details=False,
 )
@@ -137,13 +146,15 @@ _log_migration(_startup_migration)
 
 
 def _default_state_dir() -> str:
-    _log_migration(_migrate_legacy_layout())
-    return str(data_dir(_HOME, "state"))
+    return str(data_dir(PLUGIN, "state"))
 
 
 @mcp.tool(annotations=_READ_ONLY)
-def check_data_access() -> dict:
-    """Preflight check: which local Claude Desktop/Cowork data locations
+def check_setup() -> dict:
+    """Preflight check. Reports this plugin's own home (`home`, `config` --
+    the path of config.json, whether it exists and is valid -- and `state`,
+    where dashboards, history and exports go), then which local Claude
+    Desktop/Cowork data locations
     (the Desktop app-data directory, the user-visible ~/Claude output
     folder) are visible to this session, per-platform. Call this first --
     if nothing is visible, this is almost always a Cowork Space/Project
@@ -162,9 +173,11 @@ def check_data_access() -> dict:
     beside the raw `modified` epoch-seconds float. Quote a local one; the
     raw float is a number, not a date, and reading it as milliseconds is
     how a real file's date comes out as 1970."""
-    result = local_data.check_data_access()
-    result["state_dir"] = _default_state_dir()
-    return result
+    return {
+        **home_status(PLUGIN),
+        "state": _default_state_dir(),
+        **local_data.check_data_access(),
+    }
 
 
 @mcp.tool(annotations=_READ_ONLY)
@@ -663,7 +676,7 @@ def get_desktop_settings() -> dict:
     Every section degrades to `available: false` with a note when its file
     is missing -- a fresh install, a non-macOS layout, or a session without
     access to the app-data folder is normal, not an error. Check
-    `check_data_access`'s `data_files` first if this comes back empty."""
+    `check_setup`'s `data_files` first if this comes back empty."""
     return local_data.build_desktop_settings()
 
 

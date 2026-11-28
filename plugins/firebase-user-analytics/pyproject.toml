@@ -1,6 +1,6 @@
 [project]
 name = "shadetree-ai-plugins-firebase-user-analytics"
-version = "0.1.0"
+version = "0.2.0"
 description = "Read-only Firebase Auth user analytics across projects, using gcloud Application Default Credentials and a local SQLite cache."
 requires-python = ">=3.12"
 dependencies = ["fastmcp>=3.4", "keyring>=25.5.0", "google-auth>=2.30"]

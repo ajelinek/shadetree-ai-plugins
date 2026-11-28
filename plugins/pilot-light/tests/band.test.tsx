@@ -94,9 +94,11 @@ test('handoff writes the handoff file before the cache expires', async ($, on) =
   const clock = mock.clock(on)
   engine(on)
   const written: string[] = []
-  on('fs.write', (_, e) => {
-    if (e.path.includes('/handoffs/')) written.push(e.path)
-    return { value: undefined }
+  on('fs.write', () => ({ value: undefined }))
+  on('process.run', (_: unknown, e: any) => {
+    const to = e.argv[e.argv.length - 1]
+    if (e.argv[0] === 'mv' && to.includes('/handoffs/')) written.push(to)
+    return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('model.fork', () => ({
     value: {
@@ -249,10 +251,12 @@ const HOUR = 60 * MINUTE
 const SESSION = 'session-1'
 
 /** A reopened session after an app restart: a fresh engine over the store and transcript the last process left. */
+const CLOCKS = `${DATA}/clocks.json`
+
 function reopened(on: any, past: { clocks?: Record<string, unknown>; messages?: unknown[]; mtimeMs?: number }) {
-  engine(on)
-  mock.store(on, past.clocks ? { clocks: past.clocks } : {})
-  on('session.id', () => ({ value: SESSION }))
+  const { logs } = engine(on, { fs: false })
+  const disk = files(on, { id: SESSION })
+  if (past.clocks) disk.set(CLOCKS, JSON.stringify(past.clocks))
   on('session.messages', () => ({ value: past.messages ?? [] }))
   on('session.info', () => ({ value: { transcriptPath: '/projects/x/session-1.jsonl' } as any }))
   const stats: string[] = []
@@ -260,7 +264,7 @@ function reopened(on: any, past: { clocks?: Record<string, unknown>; messages?: 
     stats.push(e.path)
     return { value: { mtimeMs: past.mtimeMs ?? 0 } as any }
   })
-  return { stats }
+  return { stats, disk, logs }
 }
 
 async function cacheText($: any): Promise<string | undefined> {
@@ -304,30 +308,24 @@ test('a brand-new session shows no cache gauge', async ($, on) => {
 
 test('a reply remembers the cache clock under the session id', async ($, on) => {
   mock.clock(on, { now: 7 * MINUTE })
-  engine(on)
-  const data: Record<string, unknown> = {}
-  on('store.get', (_: unknown, e: any) => ({ value: data[e.key] }))
-  on('store.set', (_: unknown, e: any) => {
-    data[e.key] = e.value
-    return { value: undefined }
-  })
-  on('session.id', () => ({ value: SESSION }))
-  on('session.messages', () => ({ value: [] }))
+  const { disk } = reopened(on, {})
   await startWith($, on, WRITE_1H)
-  expect(data.clocks).toEqual({ [SESSION]: { at: 7 * MINUTE, ttlMs: HOUR, isGuess: false } })
+  expect(JSON.parse(disk.get(CLOCKS)!)).toEqual({ [SESSION]: { at: 7 * MINUTE, ttlMs: HOUR, isGuess: false } })
+})
+
+test('a corrupt clocks.json is never written over, and says so once', async ($, on) => {
+  mock.clock(on, { now: 7 * MINUTE })
+  const { disk, logs } = reopened(on, {})
+  disk.set(CLOCKS, '{"session-1": {"at": 0, ')
+  await startWith($, on, WRITE_1H)
+  await $.turn.complete({ reason: 'answer', answer: 'hi', durationMs: 1000, isAborted: false, turnId: 't2' })
+  expect(disk.get(CLOCKS)).toBe('{"session-1": {"at": 0, ')
+  expect(logs.filter(l => l.includes('clocks.json')).length).toBe(1)
 })
 
 test('a keep-warm ping remembers the renewed cache clock', async ($, on) => {
   const clock = mock.clock(on, { now: 0 })
-  engine(on)
-  const data: Record<string, unknown> = { clocks: { [SESSION]: { at: 0, ttlMs: HOUR, isGuess: false } } }
-  on('store.get', (_: unknown, e: any) => ({ value: data[e.key] }))
-  on('store.set', (_: unknown, e: any) => {
-    data[e.key] = e.value
-    return { value: undefined }
-  })
-  on('session.id', () => ({ value: SESSION }))
-  on('session.messages', () => ({ value: [] }))
+  const { disk } = reopened(on, { clocks: { [SESSION]: { at: 0, ttlMs: HOUR, isGuess: false } } })
   on('model.fork', () => ({
     value: {
       isAnswered: true,
@@ -339,7 +337,7 @@ test('a keep-warm ping remembers the renewed cache clock', async ($, on) => {
   await pilot($, 'warm 2')
 
   await clock.advance(56 * MINUTE)
-  expect((data.clocks as any)[SESSION]).toEqual({ at: 55 * MINUTE, ttlMs: HOUR, isGuess: false })
+  expect(JSON.parse(disk.get(CLOCKS)!)[SESSION]).toEqual({ at: 55 * MINUTE, ttlMs: HOUR, isGuess: false })
 })
 
 test('the first send after a restart on a cold cache asks first', async ($, on) => {

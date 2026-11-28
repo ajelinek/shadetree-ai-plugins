@@ -33,7 +33,7 @@ unless you pick a mode. The `defaultMode` setting changes that.
 |---|---|
 | **Off** | Nothing. |
 | **Keep warm** | About 5 minutes before the cache expires, it sends a tiny hidden request ("reply: ok") over your conversation. That renews the cache for another hour. A second dropdown sets how long to keep this up, from 1h to 8h, with 2½h as the default. |
-| **Handoff** | About 5 minutes before the cache expires, it writes a handoff document from the still-cached conversation to pilot-light's home (see **Where it keeps data**). Resume it from the band chip or `/where`. |
+| **Handoff** | About 5 minutes before the cache expires, it writes a handoff document from the still-cached conversation to pilot-light's home (see **Your data**). Resume it from the band chip or `/where`. |
 | **Warm → handoff** | Keeps the cache warm for the chosen hours, then writes the handoff before letting it go. |
 
 The same controls are on the prompt: `/pilot off | warm [hours] | handoff |
@@ -68,11 +68,13 @@ is running are never held back. Closing the dialog counts as Cancel.
 ## Settings
 
 Settings live in the plugin home's `config.json`
-(`~/.shadetree-ai-plugins/pilot-light/config.json`, see **Where it keeps
-data**), the same file in Claude Code and any other host on this Mac. You don't
-need to open it:
+(`~/.shadetree-ai-plugins/pilot-light/config.json`, see **Your data**), the
+same file in Claude Code and any other host on this Mac. You don't need to
+open it:
 
-- `/pilot settings` lists every setting and its value.
+- `/pilot settings` lists every setting and its value, and whether
+  `config.json` is `missing`, `ok` or `invalid (defaults in use)`. An invalid
+  file is never written over: fix or remove it, then set again.
 - `/pilot set <setting> <value>` changes one, saves it, and applies it to this
   session (for example `/pilot set alerts all` or `/pilot set stuckMinutes 15`).
   Other sessions pick it up when they next start.
@@ -199,25 +201,22 @@ show. If one doesn't work, the row still offers **Jump**.
 | S3 | Jump on desktop | `open <session link>` focuses that session in the app (else the link is copied) |
 | S4 | Plain rows, Archive, Undo | `list_sessions`, `archive_session` and `unarchive_session` of `ccd_session_mgmt` answer a mod |
 
-## Where it keeps data
+## Your data
 
-Everything pilot-light writes lives in one home, shared by every host on this
-Mac:
+Everything this plugin keeps is in `~/.shadetree-ai-plugins/pilot-light/` (set
+`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
 
-```
-~/.shadetree-ai-plugins/pilot-light/
-  config.json   settings (/pilot settings, /pilot set)
-  state/        sessions/, handoffs/, inbox/
-```
+- `config.json` — the settings (`/pilot settings`, `/pilot set`)
+- `state/` — `sessions/` (one record per session), `handoffs/`, `inbox/` (hub messages for each session), `hidden.json` (sessions the hub archived) and `clocks.json` (each session's cache clock)
 
-`SHADETREE_AI_PLUGINS_HOME` moves the root (default `~/.shadetree-ai-plugins`).
-The home is private to you (`chmod 700`). Upgrading from 0.4.x, the first start
-moves `sessions/`, `handoffs/` and `inbox/` from the old plugin data folder
-(`CLAUDE_PLUGIN_DATA`) into `state/`, only where `state/` has none yet, and
-older records' handoff paths follow the move.
+`state/hidden.json` and `state/clocks.json` are shared by all sessions, and
+the last session to write one wins. A file that can't be read is never written
+over: pilot-light logs it once and leaves it for you to fix or remove.
 
-The home survives uninstall; delete `~/.shadetree-ai-plugins/pilot-light/` for
-a clean removal.
+Uninstalling the plugin keeps this folder. For a clean removal, delete
+`~/.shadetree-ai-plugins/pilot-light/`.
+
+Upgrading from 0.4.x, the first start moves `sessions/`, `handoffs/` and `inbox/` from the old plugin data folder (`CLAUDE_PLUGIN_DATA`) and the hidden sessions and cache clocks from Claude's plugin store into `state/`, only where `state/` has none yet.
 
 ## Why bother
 

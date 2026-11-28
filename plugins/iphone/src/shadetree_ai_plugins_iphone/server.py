@@ -36,10 +36,12 @@ from typing import Any
 
 from fastmcp import FastMCP
 from shadetree_ai_plugins_common import (
+    ConfigError,
     config_path,
     data_dir,
     get_logger,
     home_root,
+    home_status,
     load_config,
     migrate_legacy,
     read_json,
@@ -65,16 +67,16 @@ from .tcc import (
     fda_report,
 )
 
-PLUGIN_HOME = "iphone"
+PLUGIN = "iphone"
 LOGGER_NAME = "shadetree-ai-plugins-iphone"
-
-logger = get_logger(LOGGER_NAME, home=PLUGIN_HOME)
 
 mcp = FastMCP(
     name="shadetree-ai-plugins-iphone",
     instructions=(
-        "Local, read-only (and for imessage_send, send-capable) access to this Mac's "
-        "iMessage history, Mac/iPhone call history, and Contacts. All data stays local: "
+        "Start with check_setup (plugin home, config, trusted contacts), then "
+        "imessage_doctor or calls_doctor for database access. Local, read-only (and for "
+        "imessage_send, send-capable) access to this Mac's iMessage history, Mac/iPhone "
+        "call history, and Contacts. All data stays local: "
         "no network calls except imessage_send, which delivers through Messages.app via "
         "AppleScript, never over the network directly. imessage_send is a real, "
         "irreversible action — call it with confirmed=false first to preview the "
@@ -103,7 +105,7 @@ def callhistory_db_path() -> str:
 
 def trusted_contacts_path() -> str:
     """Trusted contacts live under the `trusted_contacts` key of config.json."""
-    return str(config_path(PLUGIN_HOME))
+    return str(config_path(PLUGIN))
 
 
 def attachments_root() -> Path:
@@ -432,43 +434,66 @@ def _chat_dict(
 # skills/imessage/references/trusted-contacts.md.
 # --------------------------------------------------------------------------------
 
-def migrate_legacy_storage() -> list[str]:
-    """Move pre-0.3.0 data into the plugin-home layout; cheap and idempotent.
+def migrate_legacy_layout() -> list[str]:
+    """Move pre-0.3.0 data into the plugin-home layout once, at server startup.
 
     - `<home>/trusted_contacts.json` becomes the `trusted_contacts` key of
-      config.json (only when that key is absent), then is renamed `.migrated`.
+      config.json (only when that key is absent and config.json is valid), and
+      the old file moves to `<home>/state/legacy/trusted_contacts.json.migrated`.
+      Otherwise it is set aside unconverted as `state/legacy/trusted_contacts.json`;
+      an invalid config.json leaves it in place for the next start.
+    - A `<home>/trusted_contacts.json.migrated` left by an earlier build moves to
+      `state/legacy/` too.
     - The old logger-named dir `<root>/shadetree-ai-plugins-iphone/` moves to
       `<home>/logs/legacy-shadetree-ai-plugins-iphone/`.
+
+    Never overwrites; returns what moved (logged once the logger exists).
     """
-    report: list[str] = []
-    legacy = state_dir(PLUGIN_HOME) / "trusted_contacts.json"
-    if legacy.exists():
-        config = load_config(PLUGIN_HOME, {})
-        if "trusted_contacts" not in config:
-            data = read_json(legacy, None)
-            contacts = data.get("trusted_contacts") if isinstance(data, dict) else None
-            if isinstance(contacts, list):
-                update_config(PLUGIN_HOME, trusted_contacts=contacts)
-                migrated = legacy.with_name(legacy.name + ".migrated")
-                report += migrate_legacy([(legacy, migrated)])
+    home = state_dir(PLUGIN)
+    legacy = home / "trusted_contacts.json"
+    migrated = home / "trusted_contacts.json.migrated"
+    legacy_dir = home / "state" / "legacy"
+    report = migrate_legacy([(migrated, legacy_dir / migrated.name)])
+    if legacy.exists() and home_status(PLUGIN)["config"]["valid"]:
+        data = read_json(legacy, None)
+        contacts = data.get("trusted_contacts") if isinstance(data, dict) else None
+        target = legacy_dir / legacy.name
+        if isinstance(contacts, list) and "trusted_contacts" not in load_config(PLUGIN, {}):
+            update_config(PLUGIN, trusted_contacts=contacts)
+            target = legacy_dir / migrated.name
+        report += migrate_legacy([(legacy, target)])
     old_logs = home_root() / LOGGER_NAME
     if old_logs.is_dir():
         report += migrate_legacy(
-            [(old_logs, data_dir(PLUGIN_HOME, "logs") / f"legacy-{LOGGER_NAME}")]
+            [(old_logs, data_dir(PLUGIN, "logs") / f"legacy-{LOGGER_NAME}")]
         )
-    for line in report:
-        logger.info("migrated %s", line)
     return report
 
 
+_migration_report = migrate_legacy_layout()
+logger = get_logger(LOGGER_NAME, home=PLUGIN)
+for _line in _migration_report:
+    logger.info("migrated %s", _line)
+
+
 def load_trusted_contacts() -> list[dict[str, Any]]:
-    migrate_legacy_storage()
-    contacts = load_config(PLUGIN_HOME, {"trusted_contacts": []})["trusted_contacts"]
+    contacts = load_config(PLUGIN, {"trusted_contacts": []})["trusted_contacts"]
     return contacts if isinstance(contacts, list) else []
 
 
+def require_valid_config() -> None:
+    """Raise ConfigError before a trusted-contacts change when config.json is invalid,
+    so an unreadable file is reported instead of being treated as an empty list."""
+    config = home_status(PLUGIN)["config"]
+    if not config["valid"]:
+        raise ConfigError(
+            f"{config['path']} is not a valid JSON object; fix or remove it before "
+            "changing trusted contacts"
+        )
+
+
 def save_trusted_contacts(contacts: list[dict[str, Any]]) -> None:
-    update_config(PLUGIN_HOME, trusted_contacts=contacts)
+    update_config(PLUGIN, trusted_contacts=contacts)
 
 
 def _trusted_handle_keys(handle: str) -> set[str]:
@@ -511,8 +536,33 @@ _SEND_ANNOTATIONS = {
 
 
 # --------------------------------------------------------------------------------
-# Setup (Full Disk Access)
+# Setup: plugin home check, then Full Disk Access
 # --------------------------------------------------------------------------------
+
+@mcp.tool(annotations=_READ_ONLY)
+def check_setup() -> dict:
+    """Start here: report the plugin home, whether config.json exists and is
+    valid, and the trusted-contact count. Database access (Messages, call
+    history, Contacts) is checked by imessage_doctor and calls_doctor."""
+    status = home_status(PLUGIN)
+    errors: list[str] = []
+    if not status["config"]["valid"]:
+        errors.append(
+            f"{status['config']['path']} is not a valid JSON object; fix or remove it. "
+            "Trusted-contact changes are refused until then."
+        )
+    return {
+        **status,
+        "trusted_contact_count": len(load_trusted_contacts()),
+        "next": (
+            "Call imessage_doctor before imessage_* tools and calls_doctor before "
+            "calls_list to check database access; if either reports 'denied', call "
+            "iphone_setup."
+        ),
+        "errors": errors,
+        "ok": not errors,
+    }
+
 
 _SETUP_ANNOTATIONS = {
     "readOnlyHint": False,  # opens System Settings and a Finder window
@@ -577,7 +627,7 @@ def iphone_setup() -> dict:
 @mcp.tool(annotations=_READ_ONLY)
 def imessage_doctor() -> dict:
     """Preflight check for iMessage: chat.db/AddressBook access, message count,
-    local date range, and trusted-contact count. Call this first in a session
+    local date range, and trusted-contact count. Call it after check_setup and
     before any other imessage_* tool. If chat_db_access is 'denied', call
     iphone_setup to walk the user through granting Full Disk Access."""
     db_path = chat_db_path()
@@ -1225,6 +1275,7 @@ def imessage_trusted_add(handle: str, name: str | None = None, note: str | None 
     handle = handle.strip()
     if not handle:
         raise ValueError("handle must not be empty.")
+    require_valid_config()
     contacts = load_trusted_contacts()
     if is_trusted_handle(handle, contacts):
         raise ValueError(f"{handle!r} is already in the trusted contacts list.")
@@ -1238,6 +1289,7 @@ def imessage_trusted_add(handle: str, name: str | None = None, note: str | None 
 def imessage_trusted_remove(handle: str) -> dict:
     """Remove a handle from the trusted-contacts allow-list."""
     handle = handle.strip()
+    require_valid_config()
     contacts = load_trusted_contacts()
     handle_keys = _trusted_handle_keys(handle)
     remaining = [

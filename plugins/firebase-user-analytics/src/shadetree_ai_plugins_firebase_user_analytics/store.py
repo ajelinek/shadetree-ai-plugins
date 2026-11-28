@@ -1,4 +1,6 @@
-"""SQLite cache (mode 0600): users replaced per project on refresh, counts-only history appended.
+"""SQLite database ``state/users.sqlite3`` (mode 0600): cached users and their history.
+
+Users are replaced per project on refresh; counts-only history is appended.
 
 Tables: ``projects`` (cache age per alias), ``users`` + ``user_providers`` (replaced
 wholesale on each refresh so deleted users vanish), ``snapshots`` (append-only counts).
@@ -52,7 +54,7 @@ def parse_iso(value: str) -> datetime:
 
 class Store:
     def __init__(self, path: Path | None = None):
-        self.path = path or registry.cache_path()
+        self.path = path or registry.db_path()
         created = not self.path.exists()
         if created:
             os.close(os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600))

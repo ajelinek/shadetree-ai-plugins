@@ -302,19 +302,21 @@ Local state lives outside the skill folder, because installing or updating a ski
 ~/.shadetree-ai-plugins/clear-head/state/<owner>-<repo>/state.db
 ```
 
-Set `SHADETREE_AI_PLUGINS_HOME` to use another root. State from before 0.2.0 in `~/.local/state/gtd/` moves there once on first use, never overwriting an existing environment folder.
+Each environment folder also holds `env.json` with the environment's full `owner/repo`, written atomically when the folder's state is first created, so `gtd-state envs` can list environments exactly; an older folder without it is listed by folder name and marked `guessed`. Set `SHADETREE_AI_PLUGINS_HOME` to use another root. State from before 0.2.0 in `~/.local/state/gtd/` moves there once on first use, never overwriting an existing environment folder.
 
 GTD runs only on the Mac that holds this state. Scheduled capture uses local scheduled tasks there, which also keeps iMessage reachable.
 
 It uses SQLite through the `gtd-state` script. SQLite gives indexed lookups by source ID and one transaction for "record every item, then advance the checkpoint". SQLite alone does not stop two runs from clarifying the same item, so the script also holds a run lock per environment. The lock is a lease. It records a run token, the host, and an expiry. Every `gtd-state` call with the token renews the lease, and Clarify renews it per item and around long adapter or gh calls. A call whose token no longer holds the lease fails, and that run stops at once. A run releases it on every exit path, including errors. A lease that has expired without renewal, such as 30 minutes after a crash, is stale, and the next `lock take` clears it. `lock break` clears a lease right away from an interactive run. `sqlite3` ships with macOS.
 
 ```
+gtd-state envs                                        # every environment with local state, as JSON; read-only
+gtd-state path                                        # the state database in use
 gtd-state lock take | renew <token> | release <token> | break | status
 gtd-state checkpoint get <source> <scope>
 gtd-state checkpoint set <source> <scope> <timestamp> [cursor]
 gtd-state seen <source> <id> <rev>                    # exit 0 if already processed, 2 if intent only
 gtd-state intent <source> <id> <rev> < clarify.json   # before calling gh
-gtd-state record <source> <id> <rev> <disposition> [issue]
+gtd-state record <source> <id> <rev> <disposition> [issue[,issue]]
 gtd-state sent <source> <id> <rev>                    # a message GTD sent, recorded as gtd-sent
 gtd-state get <source> <id> [rev]
 gtd-state key get <key> | set <key> <issue> <rev> | list

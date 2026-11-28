@@ -9,8 +9,10 @@ from typing import Any, TextIO
 
 from . import session
 from .checks import CHECKS, Finding
+from .commands import COMMANDS
 from .config import find_root, load_config
 from .context import Context
+from .home import log_line, migrate_legacy_layout
 from .levels import action_for
 from .report import append_log, format_report
 
@@ -39,8 +41,12 @@ def _log(ctx: Context, buckets: dict[str, list[Finding]], phase: str) -> None:
         append_log(ctx.root / log_file, _report(ctx, everything, phase))
 
 
-def _warning_note(ctx: Context) -> str:
-    return "\n".join(f"code-guard: {w}" for w in ctx.warnings)
+def _with_notes(ctx: Context, out: dict[str, Any]) -> dict[str, Any]:
+    """Add config warnings as a user-visible `systemMessage`, next to any findings."""
+    if ctx.warnings:
+        notes = [f"code-guard: {w}" for w in ctx.warnings]
+        out["systemMessage"] = "\n".join(filter(None, [out.get("systemMessage"), *notes]))
+    return out
 
 
 def post_edit(payload: dict[str, Any]) -> dict[str, Any] | None:
@@ -66,13 +72,13 @@ def post_edit(payload: dict[str, Any]) -> dict[str, Any] | None:
     buckets = _decide(ctx, findings)
     _log(ctx, buckets, "edit")
     shown = buckets["context"] + buckets["block"]
-    notes = _warning_note(ctx)
     if not shown:
-        return {"systemMessage": notes} if notes else None
+        return _with_notes(ctx, {}) or None
     text = _report(ctx, shown, "edit")
     if buckets["block"]:
-        return {"decision": "block", "reason": text}
-    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
+        return _with_notes(ctx, {"decision": "block", "reason": text})
+    context = {"hookEventName": "PostToolUse", "additionalContext": text}
+    return _with_notes(ctx, {"hookSpecificOutput": context})
 
 
 def stop(payload: dict[str, Any]) -> dict[str, Any] | None:
@@ -92,11 +98,11 @@ def stop(payload: dict[str, Any]) -> dict[str, Any] | None:
     _log(ctx, buckets, "turn")
     shown = buckets["context"] + buckets["block"]
     if not shown:
-        return None
+        return _with_notes(ctx, {}) or None
     text = _report(ctx, shown, "turn")
     if buckets["block"] and not payload.get("stop_hook_active"):
-        return {"decision": "block", "reason": text}
-    return {"systemMessage": text}  # `context` at Stop is a user-visible notice
+        return _with_notes(ctx, {"decision": "block", "reason": text})
+    return _with_notes(ctx, {"systemMessage": text})  # `context` at Stop is a user-visible notice
 
 
 HANDLERS = {"post-edit": post_edit, "stop": stop}
@@ -110,16 +116,22 @@ def main(
 ) -> int:
     argv = sys.argv[1:] if argv is None else argv
     stdin, stdout, stderr = stdin or sys.stdin, stdout or sys.stdout, stderr or sys.stderr
+    migrate_legacy_layout()
+    if argv and argv[0] in COMMANDS:
+        return COMMANDS[argv[0]](argv[1:], Path.cwd(), stdout)
     handler = HANDLERS.get(argv[0]) if argv else None
     if handler is None:
-        print("usage: python -m shadetree_ai_plugins_code_guard post-edit|stop", file=stderr)
+        usage = f"post-edit|stop|{'|'.join(COMMANDS)}"
+        print(f"usage: python -m shadetree_ai_plugins_code_guard {usage}", file=stderr)
         return 0
     try:
         raw = stdin.read()
         payload = json.loads(raw) if raw.strip() else {}
         result = handler(payload)
     except Exception as exc:  # noqa: BLE001 - fail open by design
-        print(f"code-guard: skipped ({type(exc).__name__}: {exc})", file=stderr)
+        note = f"skipped ({type(exc).__name__}: {exc})"
+        print(f"code-guard: {note}", file=stderr)
+        log_line(f"{argv[0]}: {note}")
         return 0
     if result:
         print(json.dumps(result), file=stdout)

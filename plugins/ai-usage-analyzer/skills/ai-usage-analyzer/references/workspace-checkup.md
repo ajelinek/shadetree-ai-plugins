@@ -147,7 +147,7 @@ Same caveats as everywhere else: any block can come back
 platform, or a session without access to the app-data folder), and that is
 normal rather than an error. Read the `notes` and repeat the relevant ones.
 
-**Check the right thing when a block is empty.** `check_data_access`'s
+**Check the right thing when a block is empty.** `check_setup`'s
 `data_files` probes exactly four files -- `plan-usage-history.json`,
 `claude_desktop_config.json`, `extensions-installations.json` and
 `config.json` -- and rolls them into `plan_usage_history_available` and
@@ -167,7 +167,7 @@ The hook that warns when no Claude data directory is visible only fires
 where hooks run -- hooks and sub-agents are Cowork features, greyed out in
 the Chat tab -- so a user working in the Chat tab never sees it no matter
 how badly scoped their session is. Its silence proves nothing. Call
-`check_data_access` and read the result; don't treat "no warning appeared"
+`check_setup` and read the result; don't treat "no warning appeared"
 as confirmation that everything is visible.
 
 ## Step 2: The checks

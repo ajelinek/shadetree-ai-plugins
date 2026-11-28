@@ -1,10 +1,11 @@
 import json
+import sqlite3
 import stat
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from fua_helpers import raw
-from shadetree_ai_plugins_firebase_user_analytics import analytics, firebase
+from shadetree_ai_plugins_firebase_user_analytics import analytics, firebase, registry
 from shadetree_ai_plugins_firebase_user_analytics.store import Store
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
@@ -152,32 +153,61 @@ def test_export_neutralises_formula_cells(store):
 
 
 def test_data_lives_in_the_plugin_home_layout(store, home):
-    assert store.path == home / "cache" / "cache.db"
+    assert store.path == home / "state" / "users.sqlite3"
     assert store.db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
-    assert stat.S_IMODE((home / "cache").stat().st_mode) == 0o700
+    assert stat.S_IMODE((home / "state").stat().st_mode) == 0o700
+    assert not (home / "cache").exists()
     where, params = analytics.build_where({}, now=NOW)
     path, _ = analytics.export_csv(store.db, "acme", where, params, None, now=NOW)
     assert path.parent == home / "state" / "exports"
 
 
-def test_legacy_cache_and_exports_move_once(home):
-    import sqlite3
+def _legacy_db(path, marker):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path)
+    db.execute(f"CREATE TABLE {marker} (x)")
+    db.commit()
+    db.close()
 
-    home.mkdir(parents=True)
-    legacy = sqlite3.connect(home / "cache.db")
-    legacy.execute("CREATE TABLE marker (x)")
-    legacy.commit()
-    legacy.close()
+
+def _tables(path):
+    db = sqlite3.connect(path)
+    try:
+        return {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    finally:
+        db.close()
+
+
+def test_store_does_not_migrate_on_open(home):
+    _legacy_db(home / "cache" / "cache.db", "marker")
+    Store().close()
+    assert (home / "cache" / "cache.db").exists()
+
+
+def test_legacy_cache_db_moves_to_state_with_sidecars_once(home):
+    _legacy_db(home / "cache" / "cache.db", "v020")
+    (home / "cache" / "cache.db-wal").write_bytes(b"")
+    _legacy_db(home / "cache.db", "v01")  # older flat layout, also present
+    (home / "cache.db-wal").write_bytes(b"old")
     (home / "exports").mkdir()
     (home / "exports" / "old.csv").write_text("email\n")
+    report = registry.migrate_legacy_layout()
+    db = home / "state" / "users.sqlite3"
+    assert "v020" in _tables(db) and (home / "state" / "users.sqlite3-wal").read_bytes() == b""
+    assert not (home / "cache").exists()  # emptied cache/ is removed
+    # The older flat database never overwrites or mixes with the migrated one.
+    assert (home / "cache.db").exists() and (home / "cache.db-wal").read_bytes() == b"old"
+    assert (home / "state" / "exports" / "old.csv").read_text() == "email\n"
+    assert not (home / "exports").exists() and report
+    assert registry.migrate_legacy_layout() == []
+
+
+def test_pre_020_flat_cache_db_moves_to_state(home):
+    _legacy_db(home / "cache.db", "v01")
+    registry.migrate_legacy_layout()
+    assert not (home / "cache.db").exists()
     s = Store()
     try:
-        assert s.db.execute("SELECT name FROM sqlite_master WHERE name='marker'").fetchone()
+        assert s.path == home / "state" / "users.sqlite3" and "v01" in _tables(s.path)
     finally:
         s.close()
-    assert not (home / "cache.db").exists() and not (home / "exports").exists()
-    assert (home / "state" / "exports" / "old.csv").read_text() == "email\n"
-    # A second legacy file never overwrites the migrated one; it is left in place.
-    (home / "exports").mkdir()
-    Store().close()
-    assert (home / "exports").is_dir() and (home / "state" / "exports" / "old.csv").exists()

@@ -5,7 +5,7 @@ and site config. Only the live probe and blocklists work with none of it.
 
 ## 1. Credentials: `doctor`
 
-The user runs the `doctor_command` from `check_setup` in their own terminal.
+The user runs the `setup_command` from `check_setup` in their own terminal.
 Doctor walks every credential below. Enter skips one; a stored one can be
 kept, validated, replaced or deleted. `--only <key or source>` limits it to
 one. Values go only to the OS keychain under

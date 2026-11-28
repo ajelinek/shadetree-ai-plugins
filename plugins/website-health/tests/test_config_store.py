@@ -59,9 +59,10 @@ def test_store_defaults_to_state_dir_in_wal_mode(tmp_path):
         store.close()
 
 
-def test_store_moves_legacy_history_and_raw_once(tmp_path):
+def test_legacy_layout_moves_history_and_raw_once(tmp_path):
     import sqlite3
 
+    from shadetree_ai_plugins_website_health.home import migrate_legacy_layout
     from shadetree_ai_plugins_website_health.store import Store
 
     home = _home(tmp_path)
@@ -75,10 +76,10 @@ def test_store_moves_legacy_history_and_raw_once(tmp_path):
     (home / "raw" / "prod" / "ga4").mkdir(parents=True)
     (home / "raw" / "prod" / "ga4" / "snap.json").write_text("{}")
 
-    store = Store()
-    store.close()
+    assert len(migrate_legacy_layout()) == 2
     assert not (home / "history.sqlite3").exists()
     assert (home / "state" / "raw" / "prod" / "ga4" / "snap.json").exists()
+    assert migrate_legacy_layout() == []
     store = Store()
     try:
         assert store.get("prod", "k") == 1
@@ -86,15 +87,59 @@ def test_store_moves_legacy_history_and_raw_once(tmp_path):
         store.close()
 
 
-def test_store_never_overwrites_existing_state(tmp_path):
+def test_store_does_not_migrate_on_open(tmp_path):
     from shadetree_ai_plugins_website_health.store import Store
 
     home = _home(tmp_path)
-    (home / "state").mkdir(parents=True)
-    (home / "raw").mkdir()
-    (home / "state" / "raw").mkdir()
+    (home / "raw").mkdir(parents=True)
     Store().close()
+    assert (home / "raw").exists()  # migration runs once at server startup, not per Store
+
+
+def test_legacy_layout_never_overwrites_existing_state(tmp_path):
+    from shadetree_ai_plugins_website_health.home import migrate_legacy_layout
+
+    home = _home(tmp_path)
+    (home / "state" / "raw").mkdir(parents=True)
+    (home / "raw").mkdir()
+    assert migrate_legacy_layout() == []
     assert (home / "raw").exists()  # left in place: target already present
+
+
+def test_server_startup_migrates_before_serving(monkeypatch, tmp_path):
+    from shadetree_ai_plugins_website_health import __main__ as entry
+
+    home = _home(tmp_path)
+    (home / "raw").mkdir(parents=True)
+    seen = []
+    monkeypatch.setattr(entry.sys, "argv", ["website-health"])
+    monkeypatch.setattr(entry.mcp, "run", lambda: seen.append((home / "state" / "raw").exists()))
+    entry.main()
+    assert seen == [True]
+
+
+def test_snapshots_are_unique_atomic_json(store):
+    first = store.snapshot("prod", "ga4", "report", {"a": 1})
+    second = store.snapshot("prod", "ga4", "report", {"a": 2})
+    assert first != second
+    assert json.loads(first.read_text()) == {"a": 1}
+    assert json.loads(second.read_text()) == {"a": 2}
+    assert sorted(p.name for p in first.parent.iterdir()) == sorted([first.name, second.name])
+
+
+@pytest.mark.parametrize("text", ["{not json", "[1, 2]"])
+def test_invalid_config_is_never_overwritten(tmp_path, text):
+    from shadetree_ai_plugins_common.storage import ConfigError
+
+    path = _home(tmp_path) / "config.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(text)
+    assert config.ConfigError is ConfigError
+    with pytest.raises(ConfigError):
+        config.upsert_site("prod", {"url": "https://example.com"})
+    with pytest.raises(ConfigError):
+        config.remove_site("prod")
+    assert path.read_text() == text
 
 
 def test_config_save_is_atomic_under_plugin_home(tmp_path):

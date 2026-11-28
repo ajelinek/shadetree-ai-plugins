@@ -3,6 +3,9 @@
 ## 1.0.2 — 2026-11-27
 
 - Re-vendored the shared common helpers (0.2.0). The plugin home is now `~/.shadetree-ai-plugins/email-domain-reputation/`, and `SHADETREE_AI_PLUGINS_HOME` moves the root. Shared logs, when written, go to `<home>/logs/` instead of `<home>/<name>.log` at the top of the home. The plugin itself still writes no files, and the API key stays in the OS keychain (service `shadetree-ai-plugins:email-domain-reputation`).
+- `check_setup` now also returns the plugin `home` and `config` (`path`, `exists`, `valid`); `config.json` is not used. The server instructions and skill say to start with `check_setup`.
+- README: the data section is now `## Your data`, says the plugin stores nothing, and names the `credentials delete` command for removing the keychain entry. The version line and `pyproject.toml` version now match 1.0.2.
+- Internal: the plugin-name constant is `PLUGIN`; tests point `SHADETREE_AI_PLUGINS_HOME` at a temp directory before importing the plugin.
 
 ## 1.0.1 — 2026-11-26
 

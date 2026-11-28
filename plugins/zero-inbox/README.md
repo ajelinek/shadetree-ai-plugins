@@ -16,15 +16,22 @@ In Claude Desktop, open **Customize → Plugins → (+) → Add marketplace**, e
 
 ## Use
 
-- `/zero-inbox:zero-inbox setup` creates or updates the mailbox policy. Add `--doctor` to check readiness with read-only access. [Example policy](skills/zero-inbox/assets/example-config.json)
-- `/zero-inbox:zero-inbox scan` reports messages with missing or multiple retention labels. It can run before setup.
-- `/zero-inbox:zero-inbox process` flags mail that needs action and archives mail with a matching retention label.
-- `/zero-inbox:zero-inbox cleanup` moves expired archive mail to recoverable trash.
+- `/zero-inbox setup` creates or updates the mailbox policy. [Example policy](skills/zero-inbox/assets/example-config.json)
+- `/zero-inbox doctor` checks readiness with read-only access (`/zero-inbox setup --doctor` still works).
+- `/zero-inbox scan` reports messages with missing or multiple retention labels. It can run before setup.
+- `/zero-inbox process` flags mail that needs action and archives mail with a matching retention label.
+- `/zero-inbox cleanup` moves expired archive mail to recoverable trash.
 
 Add `--dry-run` to `process` or `cleanup` to preview changes.
 
-## Data location
+## Your data
 
-The retention policy is saved in `~/.shadetree-ai-plugins/zero-inbox/config.json` (set `SHADETREE_AI_PLUGINS_HOME` to move the root). Claude and Codex share it. A policy in the old `~/.config/inbox-zero/config.yaml` is converted on first use and the YAML is kept as `config.yaml.migrated`.
+Everything this plugin keeps is in `~/.shadetree-ai-plugins/zero-inbox/` (set
+`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
 
-The home survives uninstall; delete `~/.shadetree-ai-plugins/zero-inbox/` for a clean removal.
+- `config.json` — the retention policy (`accounts`). Nothing is kept in `state/`, `cache/`, or `logs/`.
+
+A policy in the old `~/.config/inbox-zero/config.yaml` is converted the first time setup, process, or cleanup runs for real; scan, doctor, and dry runs only read it. The YAML is kept as `config.yaml.migrated`.
+
+Uninstalling the plugin keeps this folder. For a clean removal, delete
+`~/.shadetree-ai-plugins/zero-inbox/`.

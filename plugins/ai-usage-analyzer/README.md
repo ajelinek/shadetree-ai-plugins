@@ -50,7 +50,7 @@ Full local-data analysis also needs this session to actually be able to
 see Claude Desktop's app-data directory. Installed as a Desktop/Cowork
 plugin inside a folder-scoped Space or Project, that folder has to be added
 to the Space/Project's file access scope explicitly -- the
-`check_data_access` tool (and a SessionStart hook) explain exactly which
+`check_setup` tool (and a SessionStart hook) explain exactly which
 folders and why on first run if they aren't visible yet.
 
 ## Install
@@ -65,20 +65,20 @@ Ask Claude something like "analyze my Claude usage" or "help me organize my
 Claude projects" to start once installed, or run `/analyze-usage`
 (optionally with a window: `/analyze-usage 90d`).
 
-## Where your data lives
+## Your data
 
-Everything the plugin writes stays in one folder,
-`~/.shadetree-ai-plugins/ai-usage-analyzer/` (set
-`SHADETREE_AI_PLUGINS_HOME` to move the `~/.shadetree-ai-plugins` root):
+Everything this plugin keeps is in `~/.shadetree-ai-plugins/ai-usage-analyzer/` (set
+`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
 
-- `state/` -- `dashboard.html`, the `history.jsonl` progress log, unpacked
-  export downloads (`export-downloads/`) and parsed exports
-  (`export-parsed/`).
-- `logs/` -- the server log.
+- `config.json` — not used
+- `state/` — `dashboard.html`, the `history.jsonl` progress log, unpacked
+  export downloads (`export-downloads/`) and parsed exports (`export-parsed/`)
+- `logs/` — `shadetree-ai-plugins-ai-usage-analyzer.log`
 
-The same folder is shared when the plugin runs in Claude and in Codex. The
-home survives uninstall; delete `~/.shadetree-ai-plugins/ai-usage-analyzer/`
-for a clean removal.
+Uninstalling the plugin keeps this folder. For a clean removal, delete
+`~/.shadetree-ai-plugins/ai-usage-analyzer/`.
+
+Moved from `~/.shadetree-ai-plugins/claude-usage-analyzer/` and the flat pre-0.8.0 layout on first start (see CHANGELOG 0.8.0).
 
 ## What's inside
 
@@ -91,8 +91,8 @@ for a clean removal.
   check that warns (with the folder-scope explanation above) if no known
   Claude data location is visible to this session at all. Note that hooks
   are a Cowork feature and are greyed out in the Chat tab, so a Chat-tab
-  user never sees either warning -- `check_data_access` is the check that
-  always runs.
+  user never sees either warning -- the `check_setup` tool is the check
+  that always runs.
 - `commands/analyze-usage.md` -- `/analyze-usage`, an optional slash
   command that runs the skill's workflow start to finish. Takes a time
   window (`/analyze-usage 90d`, `/analyze-usage all`); with no argument it
@@ -198,7 +198,7 @@ for a clean removal.
 
 | Tool | Purpose |
 |---|---|
-| `check_data_access` | Preflight: which local Desktop data locations are visible to this session, per-platform. Call first. Checks *visibility only* -- it is not a Desktop `/doctor`. |
+| `check_setup` | Preflight. Start here: the plugin home and `config.json` status, then which local Desktop data locations are visible to this session, per-platform. Checks *visibility only* -- it is not a Desktop `/doctor`. |
 | `list_local_workspace` | Redacted inventory of local Desktop/Cowork usage, including a per-session `models_used` tally (from each Cowork/Chat session's nested transcript), a `default_model`/`effort` fallback, `memory_enabled`/`skills_enabled`/`plugins_enabled`/`custom_instructions` per session, and chat->Project/Space membership taken from Claude's own record of where each chat was filed (with each attribution marked as recorded or inferred -- see `get_project_membership`). Optional `session_ids`/`project_uuid`/`folder_path`/`fields` params scope the response instead of always returning the full dump. Every timestamp comes back in this machine's own timezone alongside the UTC form. |
 | `get_project_membership` | Just the project/Space join key for local sessions (cloud Project uuid/name, Space id/name, local folder paths) -- meant to chain after the harness's own `session_info.list_sessions()` and before `read_transcript`, without pulling the full inventory. Space membership comes from the `spaceId` Claude Desktop writes on the session; only a chat with no recorded Space falls back to matching its working folder, and every row says which it was (`space_source`, `space_from_app_record`, `space_matched_folder`) so a guess is never presented as the user's own filing. Rows match `list_local_workspace` field for field -- both read the same join. |
 | `get_instructions_inventory` | All four layers of standing context (global custom instructions, Space `instructions`, cloud Project `prompt_template`, **and Claude's own local memory files**) in one place, with character counts, session reach, and line-level duplication both against the global text and across Projects/memory. This is also *the* place to get memory -- it's on disk, so a plain local run reads it with no export needed. Backs the workspace-checkup lens. |

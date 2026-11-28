@@ -1,7 +1,13 @@
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
+
+# Point the plugin home at a throwaway dir before any plugin import, so nothing
+# (not even import-time code) can touch the real ~/.shadetree-ai-plugins.
+os.environ["SHADETREE_AI_PLUGINS_HOME"] = tempfile.mkdtemp(prefix="website-health-tests-")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -11,10 +17,17 @@ PACKAGE = "shadetree_ai_plugins_website_health"
 
 
 @pytest.fixture(autouse=True)
-def isolated(monkeypatch, tmp_path):
-    """Fresh HOME and plugin home and an in-memory keychain for every test."""
+def plugins_home(monkeypatch, tmp_path):
+    """Fresh HOME and plugin-home root for every test; returns the root."""
+    root = tmp_path / ".shadetree-ai-plugins"
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(tmp_path / ".shadetree-ai-plugins"))
+    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(root))
+    return root
+
+
+@pytest.fixture(autouse=True)
+def isolated(plugins_home, monkeypatch):
+    """An in-memory keychain for every test; returns its dict."""
     ring: dict = {}
 
     class MemoryKeyring:

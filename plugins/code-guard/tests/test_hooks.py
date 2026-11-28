@@ -222,3 +222,44 @@ def test_end_to_end_subprocess(project):
         check=True,
     )
     assert "additionalContext" in json.loads(done.stdout)["hookSpecificOutput"]
+
+
+def test_config_notes_shown_alongside_edit_findings(project):
+    configure(project, {"bogus": 1, "checks": {"complexity": {"ccn": {"warn": 3, "error": 99}}}})
+    (project / "t.js").write_text(BRANCHY)
+    out = post_edit(edit_payload(project, "t.js"))
+    assert "tangled" in out["hookSpecificOutput"]["additionalContext"]
+    assert "unknown key 'bogus'" in out["systemMessage"]
+
+
+def test_config_notes_shown_alongside_block(project):
+    configure(
+        project,
+        {"bogus": 1, "level": "strict", "checks": {"complexity": {"ccn": {"warn": 2, "error": 4}}}},
+    )
+    (project / "t.js").write_text(BRANCHY)
+    out = post_edit(edit_payload(project, "t.js"))
+    assert out["decision"] == "block" and "unknown key 'bogus'" in out["systemMessage"]
+
+
+def test_config_notes_shown_with_stop_findings(project):
+    dup_project(project)
+    commit_all(project)
+    post_edit(edit_payload(project, "b.js"))
+    configure(project, {"bogus": 1})
+    out = stop({"session_id": "s", "cwd": str(project)})
+    assert "duplication" in out["systemMessage"] and "unknown key 'bogus'" in out["systemMessage"]
+
+
+def test_config_notes_shown_at_stop_without_findings(project):
+    (project / "t.js").write_text(SIMPLE)
+    post_edit(edit_payload(project, "t.js"))
+    configure(project, {"bogus": 1})
+    out = stop({"session_id": "s", "cwd": str(project)})
+    assert list(out) == ["systemMessage"] and "unknown key 'bogus'" in out["systemMessage"]
+
+
+def test_crash_is_logged_to_plugin_home(home):
+    main(["post-edit"], io.StringIO("{not json"), io.StringIO(), io.StringIO())
+    line = (home / "logs" / "code-guard.log").read_text().splitlines()[-1]
+    assert "post-edit" in line and "skipped" in line

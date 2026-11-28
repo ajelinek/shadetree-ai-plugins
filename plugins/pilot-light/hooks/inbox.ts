@@ -46,7 +46,10 @@ export function parseMessage(text: string): InboxMessage | null {
   return bodyOf(m, meta)
 }
 
-/** Message files in the order they were written (by their ms prefix); other files are left out. */
+/**
+ * Message files in the order they were written (by their ms prefix); other files are left out, among
+ * them a message still being written (its `.<name>.tmp-<rand>` temp file).
+ */
 export function orderedNames(names: readonly string[]): string[] {
   const ms = (name: string) => Number(name.split('-')[0])
   return names

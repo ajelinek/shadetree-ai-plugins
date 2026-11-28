@@ -1182,7 +1182,7 @@ wheels = [
 
 [[package]]
 name = "shadetree-ai-plugins-email-domain-reputation"
-version = "1.0.0"
+version = "1.0.2"
 source = { editable = "." }
 dependencies = [
     { name = "dnspython" },

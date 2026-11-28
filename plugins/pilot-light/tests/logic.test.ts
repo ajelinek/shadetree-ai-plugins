@@ -13,12 +13,14 @@ import {
   isMiss,
   isWarmEligible,
   homeOf,
+  jsonText,
   legacyOptions,
   parseCommand,
   parseHub,
   readOptions,
   rememberClock,
   storedClock,
+  tempPath,
   ttlFrom,
 } from '../hooks/logic'
 import { parseHandoff } from '../hooks/prompts'
@@ -181,6 +183,9 @@ test('the home is SHADETREE_AI_PLUGINS_HOME (or ~/.shadetree-ai-plugins), then p
   expect(homeOf({ HOME: '/home/u' })).toBe('/home/u/.shadetree-ai-plugins/pilot-light')
   expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '/tmp/x/' })).toBe('/tmp/x/pilot-light')
   expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '~/p' })).toBe('/home/u/p/pilot-light')
+  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '~' })).toBe('/home/u/pilot-light')
+  // Read as given, like common: no trimming.
+  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: ' /x' })).toBe(' /x/pilot-light')
   expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '' })).toBe('/home/u/.shadetree-ai-plugins/pilot-light')
   expect(() => homeOf({})).toThrow('HOME')
 })
@@ -199,4 +204,15 @@ test('/pilot settings and /pilot set <key> <value> parse, the key in any case', 
   expect(parseCommand('set alerts stuck-only')).toEqual({ kind: 'config', key: 'alerts', value: 'stuck-only' })
   expect(parseCommand('set nope 1').kind).toBe('error')
   expect(parseCommand('set alerts').kind).toBe('error')
+})
+
+test('an atomic write goes to a dot-named temp file beside its target', () => {
+  expect(tempPath('/h/state/inbox/s/1-a.json', 'r4nd')).toBe('/h/state/inbox/s/.1-a.json.tmp-r4nd')
+  expect(tempPath('/h/config.json', 'x')).toBe('/h/.config.json.tmp-x')
+})
+
+test('JSON is written as common writes it: keys sorted at every level, two-space indent, a final newline', () => {
+  expect(jsonText({ b: 1, a: { d: [{ z: 1, y: 2 }], c: null } })).toBe(
+    '{\n  "a": {\n    "c": null,\n    "d": [\n      {\n        "y": 2,\n        "z": 1\n      }\n    ]\n  },\n  "b": 1\n}\n',
+  )
 })

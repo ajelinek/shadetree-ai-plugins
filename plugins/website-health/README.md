@@ -41,18 +41,26 @@ Requires `uv` on `PATH`. Deploy correlation also needs the GitHub CLI
 
 Full detail: `skills/website-health/references/setup.md`.
 
-## Data and privacy
+## Your data
+
+Everything this plugin keeps is in `~/.shadetree-ai-plugins/website-health/` (set
+`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
+
+- `config.json` — your sites and their non-secret IDs, timezones and thresholds
+- `state/` — history: `history.sqlite3` plus raw JSON snapshots in `raw/`
+
+API keys are in the OS keychain
+(service `shadetree-ai-plugins:website-health`), never in a file.
+
+Uninstalling the plugin keeps this folder. For a clean removal, delete
+`~/.shadetree-ai-plugins/website-health/` and remove the keychain entries with the
+`setup_command` from `check_setup` (choose `d` for each stored credential).
+
+## Privacy
 
 - Runs locally. Requests go only to the APIs you configure and to your own
   site.
-- Everything lives in `~/.shadetree-ai-plugins/website-health/` (set
-  `SHADETREE_AI_PLUGINS_HOME` to move the root): site settings in
-  `config.json`, history in `state/` (SQLite plus raw JSON snapshots).
-  Credentials stay in the OS keychain. Firebase Auth exports are reduced to
-  daily counts; no user emails are stored.
-- The home survives uninstall; delete `~/.shadetree-ai-plugins/website-health/`
-  for a clean removal (and the `shadetree-ai-plugins:website-health` keychain
-  entries if you want those gone too).
+- Firebase Auth exports are reduced to daily counts; no user emails are stored.
 - The only external write is `indexnow_submit`, which Claude confirms with
   you first.
 

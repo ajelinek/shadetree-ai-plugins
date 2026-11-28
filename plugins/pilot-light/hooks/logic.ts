@@ -215,8 +215,25 @@ export function homeOf(env: Readonly<Record<string, string | undefined>>): strin
   const home = env.HOME
   const root = env.SHADETREE_AI_PLUGINS_HOME || (home ? join(home, '.shadetree-ai-plugins') : '')
   if (!root) throw new Error('pilot-light: no HOME to find the plugin home in')
-  const expanded = root.startsWith('~/') && home ? join(home, root.slice(2)) : root
+  const expanded = !home ? root : root === '~' ? home : root.startsWith('~/') ? join(home, root.slice(2)) : root
   return join(expanded, PLUGIN)
+}
+
+/** Where an atomic write puts `path`'s text first: a dot-named temp file beside it, which no reader picks up. */
+export function tempPath(path: string, rand: string): string {
+  const slash = path.lastIndexOf('/')
+  return `${path.slice(0, slash + 1)}.${path.slice(slash + 1)}.tmp-${rand}`
+}
+
+/** JSON as common's write_json_atomic writes it: keys sorted at every level, a two-space indent, a final newline. */
+export function jsonText(value: unknown): string {
+  return `${JSON.stringify(sortedKeys(value), null, 2)}\n`
+}
+
+function sortedKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortedKeys)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(Object.keys(value).sort().map(k => [k, sortedKeys((value as Record<string, unknown>)[k])]))
 }
 
 /** A JSON file's text as an object: missing, invalid or not an object is `{}`. */
@@ -243,10 +260,15 @@ export function changeSetting(current: Options, key: keyof Options, value: strin
   return changed[key] === value ? changed : `${key} doesn't take ${String(value)}.`
 }
 
+/** Whether config.json is there and readable: an invalid one is left alone and the defaults apply. */
+export type ConfigStatus = 'missing' | 'ok' | 'invalid'
+
+const STATUS_TEXT: Record<ConfigStatus, string> = { missing: 'missing', ok: 'ok', invalid: 'invalid (defaults in use)' }
+
 /** What /pilot settings shows. */
-export function settingsText(o: Options, path: string): string {
+export function settingsText(o: Options, path: string, status: ConfigStatus): string {
   const lines = SETTING_KEYS.map(k => `${k}: ${String(o[k])}`)
-  return ['pilot-light settings', ...lines, `Change one with /pilot set <setting> <value>. Saved in ${path}.`].join('\n')
+  return ['pilot-light settings', ...lines, `config.json: ${STATUS_TEXT[status]}`, `Change one with /pilot set <setting> <value>. Saved in ${path}.`].join('\n')
 }
 
 function parseSetting(keyText: string | undefined, valueText: string | undefined): Parsed {

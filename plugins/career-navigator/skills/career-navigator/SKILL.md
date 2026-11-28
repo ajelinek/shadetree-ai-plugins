@@ -50,9 +50,15 @@ static snapshot can't have; see "Filling gaps with web search" below.
   also has no wages, employment outlook, or program/licensing specifics —
   use web search for those (see "Filling gaps with web search" below).
 
-## Session start: call `career_status`
+## Session start: call `check_setup`, then `career_status`
 
-Reports the student's current profile, its completeness (`riasec` /
+Start with `check_setup`: it reports the plugin home, whether `config.json`
+exists and is valid (this plugin doesn't use one), the `state` and `logs`
+directories, and whether the profile and preferences files exist. If a save
+fails or the student's history seems missing, show the student its `home`
+path rather than guessing.
+
+`career_status` reports the student's current profile, its completeness (`riasec` /
 `academics` / `activities`, each `true`/`false`), counts of prior career
 reactions and freeform notes, and a `next_step` hint for what to do next.
 **Always call this first** — a returning student should never be re-asked
@@ -239,7 +245,8 @@ financial aid) or otherwise consequential.
 
 | Tool | Purpose |
 |---|---|
-| `career_status()` | **Start here every session.** Profile + completeness + counts + next-step hint. |
+| `check_setup()` | **Start here.** Plugin home, `config.json` status, state/log paths, which state files exist. |
+| `career_status()` | **Call before asking anything, every session.** Profile + completeness + counts + next-step hint. |
 | `career_update_profile(riasec_scores=, riasec_confidence=, academics=, activities=, activities_reviewed=)` | Merge new signal onto the stored profile. Call repeatedly, not once. |
 | `career_update_preferences(note)` | Append a freeform observation that isn't a specific career reaction. |
 | `career_search(query=, riasec_codes=, job_zone_max=, limit=10)` | Ad-hoc O*NET search — a specific question, not the main shortlist flow. |

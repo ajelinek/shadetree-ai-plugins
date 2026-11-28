@@ -27,8 +27,9 @@ enter `ajelinek/shadetree-ai-plugins`, then install `iphone` from the list.
 
 ## One-time setup: Full Disk Access
 
-Ask Claude to "check iMessage doctor". On a new Mac it reports access denied and
-runs `iphone_setup`, which opens System Settings at **Privacy & Security -> Full
+Ask Claude to "check iPhone setup". It starts with `check_setup` (plugin home and
+config), then `imessage_doctor` / `calls_doctor`. On a new Mac they report access
+denied and Claude runs `iphone_setup`, which opens System Settings at **Privacy & Security -> Full
 Disk Access** and shows **Shadetree iPhone Bridge** in Finder. Then:
 
 1. Drag **Shadetree iPhone Bridge** from Finder into the Full Disk Access list.
@@ -70,19 +71,23 @@ The first `imessage_send` also asks once for permission to control Messages.
 |---|---|
 | `imessage_*` | `imessage_doctor`, `imessage_chats`, `imessage_recent`, `imessage_messages`, `imessage_search`, `imessage_resolve_chat`, `imessage_send` (preview-then-confirm), `imessage_get_attachment`, `imessage_trusted_list`/`_add`/`_remove`/`_suggest` |
 | `calls_*` | `calls_doctor`, `calls_list` |
-| shared | `contacts`, `iphone_setup` (Full Disk Access walkthrough) |
+| shared | `check_setup` (start here: plugin home, config, trusted-contact count), `contacts`, `iphone_setup` (Full Disk Access walkthrough) |
 
 See the two SKILL.md files for full usage guidance, safety rules around
 `imessage_send`, and known platform caveats.
 
-## Data location
+## Your data
 
-The plugin keeps its own data in one folder, `~/.shadetree-ai-plugins/iphone/`
-(set `SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
+Everything this plugin keeps is in `~/.shadetree-ai-plugins/iphone/` (set
+`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
 
-- `config.json` — the trusted-contacts list, under the `trusted_contacts` key.
-- `logs/` — the server log.
+- `config.json` — the trusted-contacts list, under the `trusted_contacts` key
+- `state/legacy/` — the old `trusted_contacts.json`, set aside at startup
+  (converted or not)
+- `logs/` — `shadetree-ai-plugins-iphone.log`
 
-Your Messages, call history, and Contacts databases are only read, never
-copied there. The home survives uninstall; delete
-`~/.shadetree-ai-plugins/iphone/` for a clean removal.
+Your Messages, call history, and Contacts databases are only read, never copied
+there.
+
+Uninstalling the plugin keeps this folder. For a clean removal, delete
+`~/.shadetree-ai-plugins/iphone/`.

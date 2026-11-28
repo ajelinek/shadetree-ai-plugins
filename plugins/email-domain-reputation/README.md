@@ -1,6 +1,6 @@
 # Email/domain reputation
 
-Version 1.0.0.
+Version 1.0.2.
 
 A client email domain health audit for IT providers. Give Claude an address
 at a client's domain, and optionally paste a test message's original
@@ -26,8 +26,8 @@ From Claude Code:
 /plugin install email-domain-reputation@shadetree-ai-plugins
 ```
 
-Ask Claude to run `check_setup` and show its setup command. Run that command
-yourself in a local terminal. It prompts for your Email Reputation API key
+Start with `check_setup`: ask Claude to run it and show its setup command.
+Run that command yourself in a local terminal. It prompts for your Email Reputation API key
 twice without echoing, then saves and verifies it in the OS keychain.
 Get a product-specific key at https://www.abstractapi.com/api/email-reputation-api.
 
@@ -54,7 +54,7 @@ All tools are read-only.
 
 | Tool | Key | What it does |
 |---|---|---|
-| `check_setup()` | no | Reports whether a key is stored and readable, and returns the setup command. Makes no API request. |
+| `check_setup()` | no | Reports whether a key is stored and readable, the plugin home, and whether its `config.json` exists and is valid, and returns the setup command. Makes no API request. |
 | `audit_client_domain(target, raw_headers?, selectors?, sending_ips?)` | yes | The full health audit. `target` is an address at the client's domain. Returns `sections` (`dns`, `blocklists`, `registration`, `headers`, `reputation`), `section_errors`, `skipped`, and `cross_checks`. |
 | `audit_domain(target, selectors?)` | no | DNS only: MX, SPF, DMARC, DKIM, MTA-STS, TLS-RPT, BIMI, DNSSEC. No blocklist, registration, or header checks. |
 | `investigate_email(email, selectors?)` | yes | Inbound sender triage: AbstractAPI signals plus the domain's DNS checks. |
@@ -106,18 +106,20 @@ Breach counts in the result are PII; Claude shows them but shouldn't save
 them anywhere. Chat results remain subject to the client app's retention
 policy.
 
-## Data location
+## Your data
 
-The API key lives only in the OS keychain (service
-`shadetree-ai-plugins:email-domain-reputation`). The plugin writes no local
-files today; anything it stores later goes under
+This plugin stores nothing on disk: its home,
 `~/.shadetree-ai-plugins/email-domain-reputation/` (set
-`SHADETREE_AI_PLUGINS_HOME` to move the root), with logs in its `logs/`
-folder.
+`SHADETREE_AI_PLUGINS_HOME` to move the root), holds no files, and
+`config.json` is not used.
 
-The home and the keychain entry survive uninstall; delete
-`~/.shadetree-ai-plugins/email-domain-reputation/` and the keychain entry for
-a clean removal.
+API keys are in the OS keychain (service
+`shadetree-ai-plugins:email-domain-reputation`), never in a file.
+
+Uninstalling the plugin keeps this folder. For a clean removal, delete
+`~/.shadetree-ai-plugins/email-domain-reputation/` and remove the keychain
+entry by running the `setup_command` from `check_setup` with `delete` in place
+of `set` (`uv run --project "<plugin path>" --locked python -m shadetree_ai_plugins_email_domain_reputation credentials delete`).
 
 ## Limitations
 

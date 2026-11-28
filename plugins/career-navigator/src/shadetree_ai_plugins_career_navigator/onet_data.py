@@ -20,7 +20,6 @@ runtime dependency on onetcenter.org staying reachable or unchanged.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -39,9 +38,6 @@ _cache: dict[Path, list[dict[str, Any]]] = {}
 
 
 def onet_data_path() -> Path:
-    override = os.environ.get("SHADETREE_AI_PLUGINS_CAREER_NAVIGATOR_ONET_PATH")
-    if override:
-        return Path(override)
     return Path(__file__).parent / "data" / "onet_occupations.json"
 
 

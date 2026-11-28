@@ -77,11 +77,18 @@ export function engine(on: On, opts: EngineOpts = {}) {
   return { toasts, logs, submitted }
 }
 
-/** An in-memory disk for $.fs, keyed by path. */
-export function files(on: On) {
-  on('session.id', () => ({ value: 'sess-1' }))
+/**
+ * An in-memory disk for $.fs, keyed by path, with `rm` and `mv` answered over it. `writes` collects every
+ * path written; `runs` every command run; a command `fail` picks answers exit 1 and does nothing.
+ */
+export type FilesOpts = { id?: string; writes?: string[]; runs?: string[][]; fail?: (argv: readonly string[]) => boolean }
+
+export function files(on: On, opts: FilesOpts = {}) {
+  const id = opts.id ?? 'sess-1'
+  on('session.id', () => ({ value: id }))
   const disk = new Map<string, string>()
   on('fs.write', (_: unknown, e: any) => {
+    opts.writes?.push(e.path)
     disk.set(e.path, e.text)
     return { value: undefined }
   })
@@ -92,7 +99,29 @@ export function files(on: On) {
       .map(k => ({ name: k.slice(e.path.length + 1), kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false })),
   }))
   on('fs.read', (_: unknown, e: any) => ({ value: disk.get(e.path) ?? '' }))
+  on('process.run', (_: unknown, e: any) => {
+    const argv: string[] = [...e.argv]
+    opts.runs?.push(argv)
+    const failed = opts.fail?.(argv) ?? false
+    if (!failed && argv[0] === 'rm') disk.delete(argv[argv.length - 1]!)
+    if (!failed && argv[0] === 'mv') moveOnDisk(disk, argv[argv.length - 2]!, argv[argv.length - 1]!)
+    return { value: { exitCode: failed ? 1 : 0, stdout: '', stderr: failed ? 'mv: denied' : '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
   return disk
+}
+
+/** `mv from to` on the in-memory disk: the file, or every file under the folder. */
+function moveOnDisk(disk: Map<string, string>, from: string, to: string) {
+  for (const [k, v] of [...disk]) {
+    if (k !== from && !k.startsWith(`${from}/`)) continue
+    disk.delete(k)
+    disk.set(to + k.slice(from.length), v)
+  }
+}
+
+/** Whether a path's file name is a temp file of an atomic write (`.<name>.tmp-<rand>`). */
+export function isTemp(path: string): boolean {
+  return /\/\.[^/]+\.tmp-[^/]+$/.test(path)
 }
 
 /** Runs a slash command as the person would. */

@@ -24,6 +24,7 @@ pull fixes from
 [references/remediation-records.md](references/remediation-records.md).
 Read the JSON fields; don't eyeball a verdict. Choose the workflow and the
 checks yourself; don't ask the user to pick DNS checks or DKIM selectors.
+Start with `check_setup()`; see "Local setup".
 
 ## Pick the workflow
 
@@ -181,8 +182,10 @@ configuration only.
 
 ## Local setup
 
-`check_setup()` reports whether a key is stored and readable. It makes no
-API request, so it can't confirm validity or remaining credits. Show its
+`check_setup()` reports whether a key is stored and readable, plus the
+plugin `home` and whether its `config.json` exists and is valid (the plugin
+stores no files, so a missing config is normal). It makes no API request,
+so it can't confirm validity or remaining credits. Show its
 absolute `setup_command` for the user to run **in their own terminal**.
 Don't run it through your shell tool, and never ask for the key in chat,
 tool arguments, an environment variable, or a file. The command ends in

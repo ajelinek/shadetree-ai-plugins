@@ -7,7 +7,7 @@ the first; `export_data.py` reads the second. Don't conflate them.
 None of this is a documented public API -- it was reverse-engineered by
 direct filesystem inspection on macOS, plus docs/community reports for
 Windows (unverified -- treat as "probe for existence," which is exactly
-what `check_data_access`/`list_local_workspace` do, not as ground truth).
+what `check_setup`/`list_local_workspace` do, not as ground truth).
 Each section below separates what this plugin's code actually reads from
 what was found on disk but deliberately isn't read yet -- don't assume the
 latter is available data just because it's cataloged here.
@@ -121,7 +121,7 @@ If a user genuinely wants their CLI usage analyzed, point them at
 | `.../.project-cache/<project-uuid>/metadata.json` | Cached metadata for non-folder-bound **cloud** Projects opened recently from this device: `{uuid, name, description, synced_at, prompt_template}` -- `prompt_template` (confirmed present) is that Project's custom instructions text, the cloud-Project equivalent of a Space's `instructions` above. Only a subset of the account's real cloud Projects are cached here -- whichever were opened on this machine. The sibling **`memory.md` is read** (one of the three memory stores -- see section 1c); the sibling `docs/` and `files/` subfolders (cached project knowledge/files) are not. |
 | `.../local_<uuid>.json` | Cowork + Chat-tab session metadata (title, timestamps, **`spaceId`** and `spaceIdSetBy` -- the app's own record of which Space this chat was filed in, and the authoritative answer to that question (section 2) -- `userSelectedFolders`, `userSelectedProjectUuids`, a top-level `model`, and the effort level under **`effortOverride`** -- e.g. `claude-sonnet-5` / `high`/`xhigh`; both are the session's *configured default*, not necessarily what every message actually used if it was changed mid-session. See section 1b: there is no `effort` key, and reading one was a real bug). Roughly 34 keys in total -- section 1b is the full inventory of what's read and why. Also carries this session's stored environment/config fields (see section 6): `memoryEnabled`/`skillsEnabled`/`pluginsEnabled` (booleans) and `systemPromptRendererAppends`, one entry of which is a literal `<user_preferences>...</user_preferences>` block -- the account's global custom instructions text. `createdAt`/`lastActivityAt` are **epoch milliseconds as integers**, confirmed directly -- not ISO strings; `_activity_sort_key` handles both defensively. Excludes `claude-code-sessions/<uuid>.json` (Desktop's Code tab) and `cliSessionId` -- both are Claude Code, out of scope per section 0. |
 | `plan-usage-history.json` | Claude Desktop's own rolling record of how full the five-hour and seven-day usage windows were, sampled roughly every 15 minutes while the app runs. **The only ground truth this plugin has about real plan consumption** -- everything else it measures is a proxy. Read by `read_plan_usage_history`/`build_plan_usage_history`, behind `get_plan_usage_history`. Full field semantics in section 1c. |
-| `claude_desktop_config.json` | The app's own configured output folder (`coworkUserFilesPath`) plus a ~27-key `preferences` block: standing folder grants and app-wide toggles. Read by `read_desktop_preferences`/`read_configured_output_dir`, behind `get_desktop_settings` and `check_data_access`. Section 1c. **This file used to be cataloged here as "MCP server definitions the user configured manually," which is wrong on a current build -- see section 1c.** |
+| `claude_desktop_config.json` | The app's own configured output folder (`coworkUserFilesPath`) plus a ~27-key `preferences` block: standing folder grants and app-wide toggles. Read by `read_desktop_preferences`/`read_configured_output_dir`, behind `get_desktop_settings` and `check_setup`. Section 1c. **This file used to be cataloged here as "MCP server definitions the user configured manually," which is wrong on a current build -- see section 1c.** |
 | `extensions-installations.json` | What is *installed*, which no session file can answer. Read by `read_installed_extensions`, behind `get_desktop_settings`. Section 1c. |
 | `.../scheduled-tasks.json` | What this device records about scheduled tasks: `{scheduledTasks: [], recordedSkips: {}, sundayAliasBoundaryStamped, dayFieldsOrBoundaryStamped}`. Read by `read_scheduled_tasks`, behind `get_desktop_settings`. Empty on the verification machine -- which is not the same as absent, and used to be documented as absent. The identically named file under `claude-code-sessions/` is Claude Code and is out of scope (section 0). Section 1c. |
 | `.../remote-session-spaces.json` | `{"entries": [{sessionId, spaceId, folders, memoryEnabled}]}` -- the lookup that turns a `session_01...` folder grant into a Space a person recognizes. Read by `read_remote_session_spaces`, joined into `get_desktop_settings`. Section 1c. |
@@ -198,7 +198,7 @@ local **memory** stores. All three were added in 0.6.1, and two of them
 falsify a boundary this doc previously stated as confirmed. They are
 documented at the end of this section, under the same warning as the rest.
 
-##### What `check_data_access`'s `data_files` actually probes -- and what it doesn't
+##### What `check_setup`'s `data_files` actually probes -- and what it doesn't
 
 `data_files` exists so a caller learns up front that a lens has nothing to
 read, rather than finding out from an empty response later. It probes
@@ -388,7 +388,7 @@ stale unnoticed, which is why the fix went in the code.
 - **`coworkUserFilesPath`** -- the user-visible Claude output folder, as
   *Claude itself* has it configured (`/Users/<user>/Claude` on the
   verification machine). This is authoritative, and it replaces guessing
-  from the candidate list in section 1a. `check_data_access` probes it
+  from the candidate list in section 1a. `check_setup` probes it
   first and reports `output_dir_source` as either
   `"claude_desktop_config.json"` (configured -- confirmed) or
   `"candidate_probe"` (guessed). Say which: "Claude is configured to write
@@ -874,7 +874,7 @@ believing it is what kept anyone from opening the file.
 **Ask Claude's own settings first.** `coworkUserFilesPath` in
 `claude_desktop_config.json` (section 1c) is the configured answer; the
 candidate list below is the fallback for when that file is missing or
-unreadable. `check_data_access`'s `output_dir_source` says which was used
+unreadable. `check_setup`'s `output_dir_source` says which was used
 -- `"claude_desktop_config.json"` or `"candidate_probe"` -- and that
 distinction belongs in anything reported to the user.
 
@@ -1221,7 +1221,7 @@ them here:
 - **Anything about Claude Code** -- see section 0. `/doctor`, `/usage`, and
   `/context` cover installation health, billing-period cost, and
   context-window pressure for that surface. This plugin's
-  `check_data_access` is *not* a Desktop `/doctor`: it only reports whether
+  `check_setup` is *not* a Desktop `/doctor`: it only reports whether
   this session can see the data files. The Desktop-side equivalent of
   `/doctor`'s actual recommendations is the analysis in
   [workspace-checkup.md](workspace-checkup.md), driven by
@@ -1312,7 +1312,7 @@ field named `<x>` you get:
 computed in UTC is a wrong answer for someone reading their own calendar,
 not a caveated right one -- on the verification machine the account's first
 launch is Sunday 2026-06-28 in UTC and **Saturday 2026-06-27** locally.
-`check_data_access`, `list_local_workspace`, `get_instructions_inventory`
+`check_setup`, `list_local_workspace`, `get_instructions_inventory`
 and `get_desktop_settings` each carry a `timezone` block naming the zone
 those fields are in; `list_local_workspace` also carries a
 `local_time_note` saying it in a sentence.
@@ -1320,7 +1320,7 @@ those fields are in; `list_local_workspace` also carries a
 Where 0.6.2 found the convention missing, and fixed it: session
 `created_at`/`last_activity_at`, cloud-Project `synced_at`,
 `get_desktop_settings`' `first_launch_at`/`installed_at`, every probed
-path's `modified` in `check_data_access` (a raw epoch-**seconds** float
+path's `modified` in `check_setup` (a raw epoch-**seconds** float
 before, in all three blocks), memory owners' `newest`/`oldest_modified_at`,
 and instruction variants' `latest_activity_at` (raw epoch ms, rendered
 nowhere at all).
@@ -1493,7 +1493,7 @@ explicitly unverified -- rather than nothing at all.
 One partial signal worth knowing: scheduled-task *output* lands in the
 user-visible Claude output folder (section 1a). If that folder isn't in the
 session's file-access scope, anything a scheduled task produced is missing
-from the analysis entirely -- `check_data_access` already warns about this.
+from the analysis entirely -- `check_setup` already warns about this.
 
 ## Sources
 

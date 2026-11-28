@@ -1,7 +1,8 @@
 """Project registry and plugin home layout (non-secret).
 
-The plugin home is ``~/.shadetree-ai-plugins/firebase-user-analytics/``:
-``config.json`` (this registry), ``cache/cache.db`` and ``state/exports/``::
+The plugin home is ``~/.shadetree-ai-plugins/firebase-user-analytics/``: ``config.json``
+(this registry), ``state/users.sqlite3`` (cached users and their history) and
+``state/exports/``::
 
     {"projects": {"acme": {"projectId": "acme-prod"}}, "default": "acme"}
 """
@@ -13,40 +14,57 @@ import re
 from pathlib import Path
 from typing import Any
 
+from shadetree_ai_plugins_common.paths import config_path as _config_path
 from shadetree_ai_plugins_common.paths import data_dir, state_dir
-from shadetree_ai_plugins_common.storage import migrate_legacy, write_json_atomic
+from shadetree_ai_plugins_common.storage import ConfigError, migrate_legacy, update_config
+
+__all__ = ["ConfigError", "PLUGIN"]
 
 PLUGIN = "firebase-user-analytics"
 ALIAS = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 PROJECT_ID = re.compile(r"[a-z][a-z0-9.:-]{3,63}")
+DB_NAME = "users.sqlite3"
+_SQLITE_SIDECARS = ("", "-wal", "-shm")
 
 
-class ConfigError(ValueError):
-    pass
+def migrate_legacy_layout() -> list[str]:
+    """Move older layouts into the current one; never overwrites. Run once at startup.
+
+    The database moves from ``cache/cache.db`` (0.2.0 pre-release) or, failing that, the
+    pre-0.2.0 top-level ``cache.db``, with its -wal/-shm files; ``exports/`` moves under
+    ``state/``. An emptied ``cache/`` is removed.
+    """
+    home = state_dir(PLUGIN)
+    db = home / "state" / DB_NAME
+    report: list[str] = []
+    for old in (home / "cache" / "cache.db", home / "cache.db"):
+        if old.exists() and not db.exists():
+            report += migrate_legacy(
+                (Path(f"{old}{s}"), Path(f"{db}{s}")) for s in _SQLITE_SIDECARS)
+    report += migrate_legacy([(home / "exports", home / "state" / "exports")])
+    try:
+        (home / "cache").rmdir()
+    except OSError:
+        pass  # missing or not empty
+    return report
 
 
-def root() -> Path:
-    """Return the plugin home, moving pre-0.2.0 flat files into the layout first (once)."""
-    d = state_dir(PLUGIN)
-    migrate_legacy([(d / "cache.db", d / "cache" / "cache.db"),
-                    (d / "exports", d / "state" / "exports")])
+def _state() -> Path:
+    d = data_dir(PLUGIN, "state")
+    d.chmod(0o700)
     return d
 
 
 def config_path() -> Path:
-    return root() / "config.json"
+    return _config_path(PLUGIN)
 
 
-def cache_path() -> Path:
-    root()
-    d = data_dir(PLUGIN, "cache")
-    d.chmod(0o700)
-    return d / "cache.db"
+def db_path() -> Path:
+    return _state() / DB_NAME
 
 
 def exports_dir() -> Path:
-    root()
-    d = data_dir(PLUGIN, "state") / "exports"
+    d = _state() / "exports"
     d.mkdir(exist_ok=True)
     d.chmod(0o700)
     return d
@@ -57,16 +75,19 @@ def load() -> dict[str, Any]:
     if not path.exists():
         return {"projects": {}, "default": None}
     try:
-        data = json.loads(path.read_text())
-    except ValueError:
-        raise ConfigError(f"{path} is not valid JSON.") from None
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ConfigError(f"{path} is not valid JSON ({exc}); fix or remove it") from None
+    if not isinstance(data, dict):
+        raise ConfigError(f"{path} must contain a JSON object; fix or remove it")
     data.setdefault("projects", {})
     data.setdefault("default", None)
     return data
 
 
 def _save(data: dict[str, Any]) -> None:
-    write_json_atomic(config_path(), data)
+    """Write the registry keys atomically; an invalid file raises ConfigError, untouched."""
+    update_config(PLUGIN, projects=data["projects"], default=data["default"])
 
 
 def upsert(alias: str, project_id: str, make_default: bool = False) -> dict[str, Any]:

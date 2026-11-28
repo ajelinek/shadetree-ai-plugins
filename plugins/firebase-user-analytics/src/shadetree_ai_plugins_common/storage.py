@@ -1,4 +1,4 @@
-"""Shared storage helpers: atomic JSON, plugin config, SQLite, and legacy migration.
+"""Shared storage helpers: atomic JSON and text, plugin config, SQLite, and legacy migration.
 
 Claude and Codex can run the same plugin at once against the same home, so
 JSON is written atomically and SQLite opens in WAL mode with a busy timeout.
@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from .paths import config_path
+from .paths import config_path, home_root
 
 
 def read_json(path: Path, default: Any) -> Any:
@@ -26,11 +26,14 @@ def read_json(path: Path, default: Any) -> Any:
         return default
 
 
-def write_json_atomic(path: Path, data: Any) -> None:
-    """Write `data` as pretty, sorted JSON via a same-dir temp file and `os.replace`."""
+class ConfigError(ValueError):
+    """`config.json` exists but is not a valid JSON object; it is left untouched."""
+
+
+def write_text_atomic(path: Path, text: str) -> None:
+    """Write `text` (jsonl, md, html, ...) via a same-dir temp file and `os.replace`."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(data, indent=2, sort_keys=True) + "\n"
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -43,9 +46,29 @@ def write_json_atomic(path: Path, data: Any) -> None:
         raise
 
 
+def write_json_atomic(path: Path, data: Any) -> None:
+    """Write `data` as pretty, sorted JSON via a same-dir temp file and `os.replace`."""
+    write_text_atomic(path, json.dumps(data, indent=2, sort_keys=True) + "\n")
+
+
 def _read_dict(path: Path) -> dict[str, Any]:
     data = read_json(path, {})
     return data if isinstance(data, dict) else {}
+
+
+def _read_existing_config(path: Path) -> dict[str, Any]:
+    """Return the config object at `path` ({} when missing); raise ConfigError if invalid."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        raise ConfigError(f"{path} is not valid JSON ({exc}); fix or remove it") from exc
+    if not isinstance(data, dict):
+        raise ConfigError(f"{path} must contain a JSON object; fix or remove it")
+    return data
 
 
 def load_config(name: str, defaults: dict[str, Any]) -> dict[str, Any]:
@@ -62,10 +85,33 @@ def save_config(name: str, data: dict[str, Any]) -> None:
 
 
 def update_config(name: str, **changes: Any) -> dict[str, Any]:
-    """Merge `changes` into `config.json`, save, and return the result (last writer wins)."""
-    merged = {**_read_dict(config_path(name)), **changes}
+    """Merge `changes` into `config.json`, save, and return the result (last writer wins).
+
+    Raises ConfigError, without writing, when the existing file is not a valid JSON object.
+    """
+    merged = {**_read_existing_config(config_path(name)), **changes}
     save_config(name, merged)
     return merged
+
+
+def home_status(name: str) -> dict[str, Any]:
+    """Describe the plugin home and its `config.json` for a `check_setup` result.
+
+    `valid` is False only when the file exists but is not a JSON object; a missing
+    file is valid (defaults apply). Never writes or creates anything.
+    """
+    path = home_root() / name / "config.json"  # read-only: never creates the home
+    exists = path.exists()
+    valid = True
+    if exists:
+        try:
+            _read_existing_config(path)
+        except (ConfigError, OSError):
+            valid = False
+    return {
+        "home": str(path.parent),
+        "config": {"path": str(path), "exists": exists, "valid": valid},
+    }
 
 
 def load_project_config(name: str, project_root: Path) -> dict[str, Any]:

@@ -293,9 +293,10 @@ async def test_exactly_three_tools_are_exposed():
 
 async def test_check_setup_does_not_download_when_asked_not_to():
     report = await call("check_setup", download=False)
-    assert set(report) == {"ready", "ffmpeg", "model", "blockers"}
+    assert set(report) == {"home", "config", "ready", "ffmpeg", "model", "blockers"}
+    assert report["home"].endswith("audiobook-creator")
     assert report["model"]["downloaded_just_now"] is False
-    assert report["model"]["cache_dir"].endswith("audiobook-creator/cache/models")
+    assert report["model"]["dir"].endswith("audiobook-creator/cache/models")
 
 
 async def test_start_synthesis_rejects_a_bad_script_before_touching_the_model():

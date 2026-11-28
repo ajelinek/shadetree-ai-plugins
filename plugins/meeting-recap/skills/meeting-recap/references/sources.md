@@ -199,9 +199,10 @@ fine for the session — the parser needs a path, and Step 4 follow-ups need
 the source to go back to.
 
 After presenting the recap, **offer** to save the raw transcript somewhere
-durable. Don't do it unasked, and don't write meeting transcripts into the
-user's working directory, where they're one `git add -A` away from being
-committed.
+durable. Don't do it unasked. The location is the user's choice: ask where,
+and don't write meeting transcripts into the user's working directory, where
+they're one `git add -A` away from being committed. The plugin keeps nothing
+in `~/.shadetree-ai-plugins/meeting-recap/`; there is no such folder.
 
 ## What this doesn't cover
 

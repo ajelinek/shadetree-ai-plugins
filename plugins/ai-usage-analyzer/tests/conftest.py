@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-os.environ["SHADETREE_AI_PLUGINS_HOME"] = tempfile.mkdtemp(prefix="ai-usage-analyzer-home-")
+os.environ["SHADETREE_AI_PLUGINS_HOME"] = tempfile.mkdtemp(prefix="ai-usage-analyzer-tests-")
 
 
 @pytest.fixture(autouse=True)

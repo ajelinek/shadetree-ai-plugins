@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from .glob import matches
+from .home import config_path, write_text_atomic
 
-PLUGIN = "code-guard"
 DEFAULTS_PATH = Path(__file__).with_name("defaults.json")
 LEVELS = ("off", "info", "warn", "strict")
 # Sections whose keys are free-form (validated elsewhere), so unknown-key checks skip them.
@@ -82,22 +82,38 @@ def _unknown(layer: dict[str, Any], schema: dict[str, Any], prefix: str = "") ->
     return bad
 
 
-def plugin_home() -> Path:
-    """`$SHADETREE_AI_PLUGINS_HOME/code-guard`, default `~/.shadetree-ai-plugins/code-guard`.
-
-    Same lookup as the shared common package's `home_root`, kept inline so the hook needs no
-    vendored package. Does not create anything.
-    """
-    root = os.environ.get("SHADETREE_AI_PLUGINS_HOME", "").strip()
-    base = Path(root).expanduser() if root else Path.home() / ".shadetree-ai-plugins"
-    return base / PLUGIN
+def load_defaults() -> dict[str, Any]:
+    return json.loads(DEFAULTS_PATH.read_text())
 
 
-def user_config_path() -> Path:
-    return plugin_home() / "config.json"
+def unknown_keys(layer: dict[str, Any]) -> list[str]:
+    """Dotted keys in `layer` that the defaults don't define (free-form sections excepted)."""
+    return _unknown(layer, load_defaults())
 
 
-def _convert_legacy_toml(new: Path) -> str | None:
+def layer_paths(root: Path) -> dict[str, Path]:
+    """The config files, lowest precedence first, by layer name."""
+    return {
+        "user": config_path(),
+        "project": root / ".claude" / "code-guard.json",
+        "local": root / ".claude" / "code-guard.local.json",
+    }
+
+
+def read_layer(path: Path) -> tuple[dict[str, Any] | None, str | None]:
+    """`(layer, None)` if valid, `(None, problem)` if unusable, `(None, None)` if missing."""
+    if not path.is_file():
+        return None, None
+    try:
+        layer = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        return None, str(exc)
+    if not isinstance(layer, dict):
+        return None, "not a JSON object"
+    return layer, None
+
+
+def convert_legacy_toml(new: Path) -> str | None:
     """Convert the pre-0.2 `.toml` sibling of `new` to JSON once; return a note if acted on.
 
     Runs only when `new` is absent; the old file is renamed to `<old>.migrated`, never deleted.
@@ -107,15 +123,12 @@ def _convert_legacy_toml(new: Path) -> str | None:
         return None
     import tomllib  # legacy conversion only
 
-    tmp = new.with_name(new.name + ".tmp")
     try:
         with old.open("rb") as fh:
             data = tomllib.load(fh)
-        tmp.write_text(json.dumps(data, indent=2, sort_keys=True, default=str) + "\n")
-        tmp.replace(new)
+        write_text_atomic(new, json.dumps(data, indent=2, sort_keys=True, default=str) + "\n")
         old.rename(old.with_name(old.name + ".migrated"))
     except (ValueError, OSError) as exc:  # TOMLDecodeError and UnicodeDecodeError are ValueErrors
-        tmp.unlink(missing_ok=True)
         return f"could not convert {old} to JSON: {exc}"
     return f"converted {old} -> {new} (old file kept as {old.name}.migrated)"
 
@@ -132,26 +145,16 @@ def find_root(cwd: str | Path) -> Path:
 def load_config(root: Path, env: dict[str, str] | None = None) -> tuple[dict[str, Any], list[str]]:
     """Return (merged config, warnings). Never raises on bad user files."""
     env = os.environ if env is None else env
-    defaults = json.loads(DEFAULTS_PATH.read_text())
+    defaults = load_defaults()
     cfg, warnings = copy.deepcopy(defaults), []
-    layers = [
-        user_config_path(),
-        root / ".claude" / "code-guard.json",
-        root / ".claude" / "code-guard.local.json",
-    ]
-    for path in layers:
-        note = _convert_legacy_toml(path)
+    for path in layer_paths(root).values():
+        note = convert_legacy_toml(path)
         if note:
             warnings.append(note)
-        if not path.is_file():
-            continue
-        try:
-            layer = json.loads(path.read_text())
-        except (ValueError, OSError) as exc:
-            warnings.append(f"ignored {path}: {exc}")
-            continue
-        if not isinstance(layer, dict):
-            warnings.append(f"ignored {path}: not a JSON object")
+        layer, problem = read_layer(path)
+        if problem:
+            warnings.append(f"ignored {path}: {problem}")
+        if layer is None:
             continue
         for key in _unknown(layer, defaults):
             warnings.append(f"{path.name}: unknown key '{key}' (ignored)")

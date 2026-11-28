@@ -97,9 +97,11 @@ deliberately does not (yet):
 
 Say so plainly if the user asks for either -- don't half-build them.
 
-## Step 1: Check data access
+## Step 1: Check setup
 
-Call `check_data_access` first, every session. It reports which local data
+Start with `check_setup`, every session. It reports the plugin home
+(`home`, `state`, and whether `config.json` exists and is valid -- this
+plugin has no settings, so a missing file is normal) and which local data
 locations (Claude Desktop's app-data directory, the user-visible `~/Claude`
 output folder) are visible right now, per-platform.
 
@@ -107,7 +109,7 @@ This is a *visibility* check, not a health check -- don't present it to the
 user as the Desktop equivalent of `/doctor`. The actual config review is
 Step 6.
 
-**If `check_data_access` finds nothing:** this is not proof the user has no
+**If `check_setup` finds nothing:** this is not proof the user has no
 Claude history. Read `references/data-sources.md` before saying anything
 further -- the short version: this MCP server only sees what the current
 session can see. If the session is inside a folder-scoped Cowork Space or
@@ -180,7 +182,7 @@ account total is simply wrong.
 
 Two independent sources, not mutually exclusive:
 
-1. **Local data** (`list_local_workspace`) -- whatever `check_data_access`
+1. **Local data** (`list_local_workspace`) -- whatever `check_setup`
    found readable. Always available if Step 1 succeeded; no user action
    needed beyond the folder-scope fix above.
 2. **A claude.ai account export** (`conversations.json` etc.) -- covers
@@ -248,7 +250,7 @@ mistake -- after Step 7 it's baked into a dashboard the user reads as fact.
 comes back five ways: `<x>_iso` in UTC for comparing and joining, and
 `<x>_local_iso` / `<x>_local_date` / `<x>_local_weekday` / `<x>_utc_offset`
 on this machine's clock. Build every sentence from the local fields;
-`check_data_access`, `list_local_workspace`, `get_instructions_inventory`
+`check_setup`, `list_local_workspace`, `get_instructions_inventory`
 and `get_desktop_settings` each carry a `timezone` block naming the zone.
 A weekday computed in UTC is a wrong answer for someone reading their own
 calendar, not a caveat on a right one -- on the verification machine the

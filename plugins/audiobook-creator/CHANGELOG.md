@@ -11,7 +11,17 @@
 - Server log moved: `~/.shadetree-ai-plugins/shadetree-ai-plugins-audiobook-creator/shadetree-ai-plugins-audiobook-creator.log`
   -> `~/.shadetree-ai-plugins/audiobook-creator/logs/shadetree-ai-plugins-audiobook-creator.log`.
   Moved once at startup; the emptied old directory is removed.
+- Both moves run once at server startup, before the log opens, instead of the
+  model move running on every model-path lookup.
+- `check_setup` now also reports the plugin `home` and its `config` status
+  (`path`, `exists`, `valid`). The model cache path moved from
+  `model.cache_dir` to `model.dir`.
+- The README's data section is now "Your data" and names the log file.
+- `pyproject.toml` version now matches the plugin (0.2.0).
 - Re-bundled the shared helpers (common 0.2.0).
+- The moves run from the server entry point (`python -m ...`), not when the
+  server module is imported, so tests and dev tooling can never move the real
+  `~/.cache/audiobook-creator/models/`.
 
 ## 0.1.5 — 2026-11-26
 

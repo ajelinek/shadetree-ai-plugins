@@ -11,7 +11,7 @@ from typing import Any
 
 from shadetree_ai_plugins_common import data_dir, read_json, write_json_atomic
 
-from .home import HOME, migrate
+from .home import PLUGIN
 
 REACTIONS = ("liked", "disliked", "neutral", "unspecified")
 
@@ -21,8 +21,7 @@ def default_preferences() -> dict[str, Any]:
 
 
 def preferences_path() -> Path:
-    migrate()
-    return data_dir(HOME, "state") / "student_preferences.json"
+    return data_dir(PLUGIN, "state") / "student_preferences.json"
 
 
 def load_preferences() -> dict[str, Any]:

@@ -1,16 +1,16 @@
-"""Import the server under a temp plugin home so its import-time logger never
-writes to the real ~/.shadetree-ai-plugins; the variable is restored afterwards
-so other plugins' tests in the same session are unaffected."""
+"""Point the plugin home at a temp dir before the server is imported, so its
+import-time migration and logger never touch the real ~/.shadetree-ai-plugins,
+and give every test its own home under tmp_path."""
 
 import os
 import tempfile
 
-_saved = os.environ.get("SHADETREE_AI_PLUGINS_HOME")
+import pytest
+
 os.environ["SHADETREE_AI_PLUGINS_HOME"] = tempfile.mkdtemp(prefix="iphone-tests-")
-try:
-    import shadetree_ai_plugins_iphone.server  # noqa: F401
-finally:
-    if _saved is None:
-        del os.environ["SHADETREE_AI_PLUGINS_HOME"]
-    else:
-        os.environ["SHADETREE_AI_PLUGINS_HOME"] = _saved
+
+
+@pytest.fixture(autouse=True)
+def plugins_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(tmp_path))
+    return tmp_path

@@ -7,7 +7,7 @@
 #                     (pending set approved|skipped|kept, pending edit), and each call renews the lease
 #   SHADETREE_AI_PLUGINS_HOME  plugin-home root, default ~/.shadetree-ai-plugins; state lives in
 #                     <root>/clear-head/state/<owner>-<repo>/state.db
-#   GTD_LEASE_MINUTES lease length, default 30
+#   GTD_LEASE_MINUTES test/debug override for the lease length in minutes, default 30 (not a user setting)
 #
 # Exit codes: 0 ok, 1 not found / no, 2 seen as intent only, 3 lock held, 4 lease lost or no token, 64 usage.
 
@@ -17,7 +17,8 @@ usage() {
   cat <<'EOF'
 gtd-state <command> [args]
 
-  path                                         print the state database path
+  envs                                         print every environment with local state as JSON; needs no GTD_REPO
+  path                                         print the state database path (opens it, creating it if missing)
   lock take                                    print a run token, or exit 3 with the holder
   lock renew <token> | release <token>         renew or release the lease
   lock break                                   clear the lease now (interactive only)
@@ -48,11 +49,40 @@ die() { echo "gtd-state: $1" >&2; exit "${2:-64}"; }
 [ $# -ge 1 ] || { usage; exit 64; }
 case "$1" in help|-h|--help) usage; exit 0 ;; esac
 
+HOME_ROOT="${SHADETREE_AI_PLUGINS_HOME:-$HOME/.shadetree-ai-plugins}"
+# A literal leading ~ (bare or ~/...) expands to $HOME, as the shared Python helpers do.
+case "$HOME_ROOT" in
+  "~") HOME_ROOT="$HOME" ;;
+  "~/"*) HOME_ROOT="$HOME/${HOME_ROOT#"~/"}" ;;
+esac
+PLUGIN_HOME="$HOME_ROOT/clear-head"
+ROOT="$PLUGIN_HOME/state"
+
+# Quote a value as an SQL string literal.
+q() { printf "'%s'" "$(printf %s "$1" | sed "s/'/''/g")"; }
+
+# envs is read-only: it creates, moves, and opens nothing. Each environment folder records its full
+# owner/repo in env.json; an older folder without one falls back to its name, marked guessed.
+if [ "$1" = envs ]; then
+  rows=""
+  for d in "$ROOT"/*/; do
+    [ -d "$d" ] || continue
+    d="${d%/}"; name="${d##*/}"
+    if [ -f "$d/env.json" ]; then
+      row="json_object('repo', json_extract($(q "$(cat "$d/env.json")"), '\$.repo'), 'dir', $(q "$name"))"
+    else
+      row="json_object('repo', $(q "$name"), 'dir', $(q "$name"), 'guessed', json('true'))"
+    fi
+    rows="${rows:+$rows UNION ALL }SELECT $row AS r"
+  done
+  [ -n "$rows" ] || { echo "[]"; exit 0; }
+  /usr/bin/sqlite3 :memory: "SELECT json_group_array(json(r)) FROM ($rows);" || die "cannot list environments" 1
+  exit 0
+fi
+
 [ -n "${GTD_REPO:-}" ] || die "set GTD_REPO=<owner>/<repo>"
 case "$GTD_REPO" in */*) ;; *) die "GTD_REPO must be <owner>/<repo>" ;; esac
 
-PLUGIN_HOME="${SHADETREE_AI_PLUGINS_HOME:-$HOME/.shadetree-ai-plugins}/clear-head"
-ROOT="$PLUGIN_HOME/state"
 mkdir -p "$ROOT" && chmod 700 "$PLUGIN_HOME" || die "cannot create $ROOT" 1
 
 # One-time move of the pre-0.2.0 state root, whichever home root is in use (tests and sandboxes set
@@ -72,8 +102,12 @@ LEASE=$(( ${GTD_LEASE_MINUTES:-30} * 60 ))
 ENVKEY="$GTD_REPO"
 mkdir -p "$DIR" || die "cannot create $DIR" 1
 
-# Quote a value as an SQL string literal.
-q() { printf "'%s'" "$(printf %s "$1" | sed "s/'/''/g")"; }
+# Record the full owner/repo beside the database so `envs` can name it exactly. Written atomically.
+if [ ! -f "$DIR/env.json" ]; then
+  tmp="$DIR/.env.json.$$"
+  printf '{"repo":"%s"}\n' "$(printf %s "$GTD_REPO" | sed 's/[\\"]/\\&/g')" > "$tmp" && mv -f "$tmp" "$DIR/env.json" \
+    || { rm -f "$tmp"; die "cannot write $DIR/env.json" 1; }
+fi
 
 sql() { /usr/bin/sqlite3 -cmd ".timeout 10000" "$DB" "$@"; }
 sqljson() { /usr/bin/sqlite3 -cmd ".timeout 10000" -json "$DB" "$@"; }

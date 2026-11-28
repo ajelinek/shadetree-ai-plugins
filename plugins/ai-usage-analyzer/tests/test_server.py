@@ -108,7 +108,7 @@ class TestNormalizeFolders:
 
 
 # --------------------------------------------------------------------------------
-# check_data_access
+# check_setup
 # --------------------------------------------------------------------------------
 
 
@@ -121,34 +121,34 @@ def no_data_paths(tmp_path, monkeypatch):
     return tmp_path
 
 
-async def test_check_data_access_warns_when_nothing_visible(no_data_paths):
+async def test_check_setup_warns_when_nothing_visible(no_data_paths):
     async with Client(srv.mcp) as client:
-        r = await client.call_tool("check_data_access", {})
+        r = await client.call_tool("check_setup", {})
         assert r.data["ok"] is False
         assert any("No Claude Desktop app-data directory" in w for w in r.data["warnings"])
 
 
-async def test_check_data_access_never_probes_the_cli(no_data_paths):
+async def test_check_setup_never_probes_the_cli(no_data_paths):
     """The CLI is out of scope -- `~/.claude` must not appear anywhere in
     the result, and its absence must never be reported as a problem."""
     async with Client(srv.mcp) as client:
-        r = await client.call_tool("check_data_access", {})
+        r = await client.call_tool("check_setup", {})
         assert "cli" not in r.data
         assert ".claude" not in json.dumps(r.data)
 
 
-async def test_check_data_access_warns_when_only_output_folder_missing(tmp_path, monkeypatch):
+async def test_check_setup_warns_when_only_output_folder_missing(tmp_path, monkeypatch):
     desktop = tmp_path / "Claude"
     desktop.mkdir()
     monkeypatch.setattr(local_data, "desktop_dir_candidates", lambda: [desktop])
     monkeypatch.setattr(local_data, "output_dir_candidates", lambda: [tmp_path / "NoOutput"])
     async with Client(srv.mcp) as client:
-        r = await client.call_tool("check_data_access", {})
+        r = await client.call_tool("check_setup", {})
         assert r.data["ok"] is True
         assert any("output folder isn't visible" in w for w in r.data["warnings"])
 
 
-async def test_check_data_access_no_warnings_when_both_present(tmp_path, monkeypatch):
+async def test_check_setup_no_warnings_when_both_present(tmp_path, monkeypatch):
     desktop = tmp_path / "Claude"
     desktop.mkdir()
     output = tmp_path / "ClaudeOutput"
@@ -156,7 +156,7 @@ async def test_check_data_access_no_warnings_when_both_present(tmp_path, monkeyp
     monkeypatch.setattr(local_data, "desktop_dir_candidates", lambda: [desktop])
     monkeypatch.setattr(local_data, "output_dir_candidates", lambda: [output])
     async with Client(srv.mcp) as client:
-        r = await client.call_tool("check_data_access", {})
+        r = await client.call_tool("check_setup", {})
         assert r.data["ok"] is True
         assert r.data["warnings"] == []
 
@@ -1051,7 +1051,7 @@ async def test_get_instructions_inventory_memory_survives_a_missing_desktop_dir(
 # It shipped applied to exactly one tool. `get_desktop_settings` emitted UTC
 # only, which on a machine west of UTC reported a first-launch date wrong by
 # a calendar day and a weekday -- in the one figure the docs tell an analyst
-# to quote back. `check_data_access` emitted a raw epoch-**seconds** float
+# to quote back. `check_data_access` (now `check_setup`) emitted a raw epoch-**seconds** float
 # with no rendering at all, and `get_instructions_inventory`'s variant
 # `latest_activity_at` was raw epoch milliseconds.
 #
@@ -1201,7 +1201,7 @@ async def test_get_instructions_inventory_renders_every_date_in_local_time(
     assert _missing_local_companions(r.data) == []
 
 
-async def test_check_data_access_renders_every_probed_timestamp(
+async def test_check_setup_renders_every_probed_timestamp(
     tmp_path, monkeypatch, straddling_instant
 ):
     """`check_path` hands back `modified` as a raw epoch-**seconds** float:
@@ -1220,7 +1220,7 @@ async def test_check_data_access_renders_every_probed_timestamp(
     monkeypatch.setattr(local_data, "output_dir_candidates", lambda: [output])
 
     async with Client(srv.mcp) as client:
-        r = await client.call_tool("check_data_access", {})
+        r = await client.call_tool("check_setup", {})
 
     probes = [
         *r.data["desktop_candidates"],
@@ -3145,7 +3145,7 @@ async def test_get_plan_usage_history_without_desktop_dir(no_data_paths):
         r = await client.call_tool("get_plan_usage_history", {})
         assert r.data["available"] is False
         assert r.data["source_file"] is None
-        assert any("check_data_access" in n for n in r.data["notes"])
+        assert any("check_setup" in n for n in r.data["notes"])
 
 
 # --------------------------------------------------------------------------------
@@ -4763,7 +4763,7 @@ async def test_get_desktop_settings_without_desktop_dir(no_data_paths):
         assert r.data["available"] is False
         assert r.data["settings"] == {}
         assert r.data["extensions"]["available"] is False
-        assert any("check_data_access" in n for n in r.data["notes"])
+        assert any("check_setup" in n for n in r.data["notes"])
 
 
 async def test_get_desktop_settings_takes_no_time_window():
@@ -4777,11 +4777,11 @@ async def test_get_desktop_settings_takes_no_time_window():
 
 
 # --------------------------------------------------------------------------------
-# check_data_access -- configured output folder, and the account-level files
+# check_setup -- configured output folder, and the account-level files
 # --------------------------------------------------------------------------------
 
 
-async def test_check_data_access_prefers_the_configured_output_folder(
+async def test_check_setup_prefers_the_configured_output_folder(
     tmp_path, monkeypatch
 ):
     """Claude's own `coworkUserFilesPath` beats the hardcoded candidate list,
@@ -4802,7 +4802,7 @@ async def test_check_data_access_prefers_the_configured_output_folder(
     monkeypatch.setattr(local_data, "output_dir_candidates", lambda: [guessed])
 
     async with Client(srv.mcp) as client:
-        r = await client.call_tool("check_data_access", {})
+        r = await client.call_tool("check_setup", {})
         assert r.data["output_dir"] == str(configured)
         assert r.data["output_dir_source"] == "claude_desktop_config.json"
         # The configured path is probed first, and the guess stays behind it
@@ -4812,7 +4812,7 @@ async def test_check_data_access_prefers_the_configured_output_folder(
         assert r.data["warnings"] == []
 
 
-async def test_check_data_access_falls_back_when_no_configured_path(tmp_path, monkeypatch):
+async def test_check_setup_falls_back_when_no_configured_path(tmp_path, monkeypatch):
     desktop = tmp_path / "Claude"
     desktop.mkdir()
     guessed = tmp_path / "GuessedOutput"
@@ -4821,13 +4821,13 @@ async def test_check_data_access_falls_back_when_no_configured_path(tmp_path, mo
     monkeypatch.setattr(local_data, "output_dir_candidates", lambda: [guessed])
 
     async with Client(srv.mcp) as client:
-        r = await client.call_tool("check_data_access", {})
+        r = await client.call_tool("check_setup", {})
         assert r.data["output_dir"] == str(guessed)
         assert r.data["output_dir_source"] == "candidate_probe"
         assert r.data["warnings"] == []
 
 
-async def test_check_data_access_says_a_configured_folder_is_unreachable(
+async def test_check_setup_says_a_configured_folder_is_unreachable(
     tmp_path, monkeypatch
 ):
     """A configured path this session can't reach is a file-access problem,
@@ -4843,14 +4843,14 @@ async def test_check_data_access_says_a_configured_folder_is_unreachable(
     monkeypatch.setattr(local_data, "output_dir_candidates", lambda: [tmp_path / "NoOutput"])
 
     async with Client(srv.mcp) as client:
-        r = await client.call_tool("check_data_access", {})
+        r = await client.call_tool("check_setup", {})
         assert r.data["output_dir"] == str(unreachable)
         assert r.data["output_dir_source"] == "claude_desktop_config.json"
         warning = next(w for w in r.data["warnings"] if "output folder isn't visible" in w)
         assert "not a guess" in warning
 
 
-async def test_check_data_access_reports_which_account_files_are_present(
+async def test_check_setup_reports_which_account_files_are_present(
     desktop_settings_fixture,
 ):
     """A caller learns here that (say) plan usage history is unavailable,
@@ -4860,7 +4860,7 @@ async def test_check_data_access_reports_which_account_files_are_present(
         {"version": 2, "samples": USAGE_SAMPLES},
     )
     async with Client(srv.mcp) as client:
-        r = await client.call_tool("check_data_access", {})
+        r = await client.call_tool("check_setup", {})
         data_files = r.data["data_files"]
         assert data_files["plan_usage_history_available"] is True
         assert data_files["desktop_settings_available"] is True
@@ -4868,12 +4868,12 @@ async def test_check_data_access_reports_which_account_files_are_present(
         assert data_files["notes"] == []
 
 
-async def test_check_data_access_reports_missing_account_files(desktop_settings_dir):
+async def test_check_setup_reports_missing_account_files(desktop_settings_dir):
     """The settings files are there but the usage history is not -- one lens
     can run this session and the other can't."""
     desktop_settings_dir()
     async with Client(srv.mcp) as client:
-        r = await client.call_tool("check_data_access", {})
+        r = await client.call_tool("check_setup", {})
         data_files = r.data["data_files"]
         assert data_files["plan_usage_history_available"] is False
         assert data_files["desktop_settings_available"] is True
@@ -4885,9 +4885,9 @@ async def test_check_data_access_reports_missing_account_files(desktop_settings_
         assert not any("plan usage history" in w for w in r.data["warnings"])
 
 
-async def test_check_data_access_reports_no_account_files_at_all(no_data_paths):
+async def test_check_setup_reports_no_account_files_at_all(no_data_paths):
     async with Client(srv.mcp) as client:
-        r = await client.call_tool("check_data_access", {})
+        r = await client.call_tool("check_setup", {})
         data_files = r.data["data_files"]
         assert data_files["plan_usage_history_available"] is False
         assert data_files["desktop_settings_available"] is False
@@ -5259,7 +5259,8 @@ def test_flat_legacy_files_move_into_state_once(plugins_home):
     (home / "history.jsonl").write_text("{}\n")
     (home / "dashboard.html").write_text("<html></html>")
 
-    state = Path(srv._default_state_dir())
+    srv.migrate_legacy_layout()
+    state = home / "state"
 
     assert (state / "history.jsonl").read_text() == "{}\n"
     assert (state / "dashboard.html").read_text() == "<html></html>"
@@ -5269,7 +5270,7 @@ def test_flat_legacy_files_move_into_state_once(plugins_home):
         assert not (home / name).exists()
 
     # Second run is a no-op.
-    assert srv._migrate_legacy_layout() == []
+    assert srv.migrate_legacy_layout() == []
 
 
 def test_flat_legacy_files_never_overwrite_new_state(plugins_home):
@@ -5278,7 +5279,7 @@ def test_flat_legacy_files_never_overwrite_new_state(plugins_home):
     (home / "state" / "history.jsonl").write_text("new\n")
     (home / "history.jsonl").write_text("old\n")
 
-    srv._default_state_dir()
+    srv.migrate_legacy_layout()
 
     assert (home / "state" / "history.jsonl").read_text() == "new\n"
     assert (home / "history.jsonl").read_text() == "old\n"
@@ -5290,7 +5291,7 @@ def test_old_log_moves_into_logs(plugins_home):
     old_dir.mkdir(parents=True)
     (old_dir / f"{name}.log").write_text("old log\n")
 
-    srv._migrate_legacy_layout()
+    srv.migrate_legacy_layout()
 
     new_log = plugins_home / "ai-usage-analyzer" / "logs" / f"{name}.log"
     assert new_log.read_text() == "old log\n"
@@ -5302,9 +5303,9 @@ def test_legacy_state_dir_is_moved_once_on_rename(plugins_home):
     legacy.mkdir(parents=True)
     (legacy / "history.jsonl").write_text("{}\n")
 
-    resolved = Path(srv._default_state_dir())
+    srv.migrate_legacy_layout()
+    resolved = plugins_home / "ai-usage-analyzer" / "state"
 
-    assert resolved == plugins_home / "ai-usage-analyzer" / "state"
     assert (resolved / "history.jsonl").read_text() == "{}\n"
     assert not legacy.exists()
 
@@ -5315,7 +5316,109 @@ def test_legacy_state_dir_never_overwrites_existing_state(plugins_home):
     (root / "ai-usage-analyzer" / "state").mkdir(parents=True)
     (root / "ai-usage-analyzer" / "state" / "history.jsonl").write_text("new\n")
 
-    srv._default_state_dir()
+    srv.migrate_legacy_layout()
 
     assert (root / "ai-usage-analyzer" / "state" / "history.jsonl").read_text() == "new\n"
     assert (root / "claude-usage-analyzer").is_dir()
+
+
+def test_pre_070_log_dir_moves_into_logs_under_the_current_name(plugins_home):
+    old_name = "shadetree-ai-plugins-claude-usage-analyzer"
+    old_dir = plugins_home / old_name
+    old_dir.mkdir(parents=True)
+    (old_dir / f"{old_name}.log").write_text("pre-0.7.0 log\n")
+
+    srv.migrate_legacy_layout()
+
+    new_log = plugins_home / "ai-usage-analyzer" / "logs" / f"{srv.LOGGER_NAME}.log"
+    assert new_log.read_text() == "pre-0.7.0 log\n"
+    assert not old_dir.exists()
+
+
+def test_pre_070_log_never_overwrites_the_newer_log(plugins_home):
+    for name, text in (
+        ("shadetree-ai-plugins-ai-usage-analyzer", "0.7.0 log\n"),
+        ("shadetree-ai-plugins-claude-usage-analyzer", "pre-0.7.0 log\n"),
+    ):
+        (plugins_home / name).mkdir(parents=True)
+        (plugins_home / name / f"{name}.log").write_text(text)
+
+    srv.migrate_legacy_layout()
+
+    new_log = plugins_home / "ai-usage-analyzer" / "logs" / f"{srv.LOGGER_NAME}.log"
+    assert new_log.read_text() == "0.7.0 log\n"
+    assert (plugins_home / "shadetree-ai-plugins-claude-usage-analyzer").is_dir()
+
+
+def test_resolving_state_does_not_rerun_the_migration(plugins_home):
+    """The migration runs once at server startup, not on every tool call."""
+    legacy = plugins_home / "ai-usage-analyzer" / "history.jsonl"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text("{}\n")
+
+    srv._default_state_dir()
+
+    assert legacy.read_text() == "{}\n"
+    assert not (plugins_home / "ai-usage-analyzer" / "state" / "history.jsonl").exists()
+
+
+async def test_check_setup_reports_home_config_and_state(no_data_paths, plugins_home):
+    async with Client(srv.mcp) as client:
+        r = await client.call_tool("check_setup", {})
+    home = plugins_home / "ai-usage-analyzer"
+    assert r.data["home"] == str(home)
+    assert r.data["config"] == {
+        "path": str(home / "config.json"),
+        "exists": False,
+        "valid": True,
+    }
+    assert r.data["state"] == str(home / "state")
+    assert "state_dir" not in r.data
+
+
+async def test_check_setup_reports_an_unreadable_config(no_data_paths, plugins_home):
+    config = plugins_home / "ai-usage-analyzer" / "config.json"
+    config.parent.mkdir(parents=True)
+    config.write_text("{not json")
+    async with Client(srv.mcp) as client:
+        r = await client.call_tool("check_setup", {})
+    assert r.data["config"]["exists"] is True
+    assert r.data["config"]["valid"] is False
+    assert config.read_text() == "{not json"
+
+
+async def test_check_setup_replaces_check_data_access():
+    async with Client(srv.mcp) as client:
+        names = {t.name for t in await client.list_tools()}
+    assert "check_setup" in names
+    assert "check_data_access" not in names
+
+
+def _record_atomic_writes(monkeypatch, module) -> list[Path]:
+    written: list[Path] = []
+    real = module.write_text_atomic
+
+    def recorder(path, text):
+        written.append(Path(path))
+        real(path, text)
+
+    monkeypatch.setattr(module, "write_text_atomic", recorder)
+    return written
+
+
+async def test_render_dashboard_writes_the_html_atomically(plugins_home, monkeypatch):
+    written = _record_atomic_writes(monkeypatch, dashboard)
+    async with Client(srv.mcp) as client:
+        r = await client.call_tool("render_dashboard", {"plan": _sample_plan("1")})
+    assert Path(r.data["path"]) in written
+
+
+async def test_parse_export_writes_its_text_files_atomically(tmp_path, export_fixture, monkeypatch):
+    written = _record_atomic_writes(monkeypatch, export_data)
+    out_dir = tmp_path / "parsed"
+    async with Client(srv.mcp) as client:
+        await client.call_tool(
+            "parse_export", {"export_dir": str(export_fixture), "out_dir": str(out_dir)}
+        )
+    assert out_dir / "conversations.jsonl" in written
+    assert out_dir / "memory_context.md" in written

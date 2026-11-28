@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from fastmcp import FastMCP
+from shadetree_ai_plugins_common.storage import home_status
 
 from . import analytics, firebase, google_auth, http, registry
 from .store import STALE_DAYS, Store
@@ -20,6 +21,8 @@ WRITE_LOCAL = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint"
                "openWorldHint": False}
 REFRESH = {**WRITE_LOCAL, "openWorldHint": True}
 REMOVE = {**WRITE_LOCAL, "destructiveHint": True}
+
+registry.migrate_legacy_layout()  # once per server process, before any tool runs
 
 mcp = FastMCP(
     "shadetree-ai-plugins-firebase-user-analytics",
@@ -57,7 +60,7 @@ def _guard(fn):
         except google_auth.GoogleAuthError as exc:
             detail = str(exc)
             return {"ok": False, "error": "setup_required" if detail.startswith("setup_required")
-                    else "auth", "detail": detail, "login_command": google_auth.LOGIN_COMMAND}
+                    else "auth", "detail": detail, "setup_command": google_auth.LOGIN_COMMAND}
         except http.HttpError as exc:
             out = {"ok": False, "error": "api", "detail": str(exc)}
             if hint := firebase.grant_hint(exc):
@@ -102,19 +105,21 @@ def _wrap(result: dict, meta: dict) -> dict:
 def check_setup() -> dict:
     """Report credential and cache readiness without any network call.
 
-    Shows whether gcloud Application Default Credentials are present, the registered
-    projects, and each project's cache age. Use check_setup_verify for a live check.
+    Shows the plugin home and whether its config.json exists and is valid, whether gcloud
+    Application Default Credentials are present, the registered projects, and each
+    project's cache age. Use check_setup_verify for a live check.
     """
+    status = home_status(registry.PLUGIN)
     try:
         cfg = registry.load()
         with _store() as db:
             projects = [{"alias": a, "projectId": p["projectId"],
                          "cache": db.meta(a)} for a, p in sorted(cfg["projects"].items())]
     except registry.ConfigError as exc:
-        return {"ok": False, "error": "config", "detail": str(exc)}
+        return {"ok": False, "error": "config", "detail": str(exc), **status}
     adc = google_auth.adc_info()
-    out: dict[str, Any] = {"ok": True, "adc": adc, "projects": projects,
-                           "default": cfg["default"], "configPath": str(registry.config_path())}
+    out: dict[str, Any] = {"ok": True, **status, "adc": adc, "projects": projects,
+                           "default": cfg["default"]}
     if not adc["found"]:
         out["next"] = (f"Run `{google_auth.LOGIN_COMMAND}` in your own terminal, then "
                        "call check_setup_verify.")

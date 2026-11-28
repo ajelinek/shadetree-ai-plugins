@@ -23,7 +23,7 @@ A direct request such as "add a task to renew my passport" is a capture with onl
 
 A run is **scheduled** when it is invoked with `--scheduled`. It never prompts and never confirms. Every other run is interactive.
 
-**Which environment.** A scheduled run names its repo. Otherwise the environments are the directories under `~/.shadetree-ai-plugins/clear-head/state/`, or the repos from `gh repo list --json nameWithOwner` that end in `-gtd`. Ask which one when there are several and the request doesn't say.
+**Which environment.** A scheduled run names its repo. Otherwise the environments are the ones `gtd-state envs` lists (each entry's `repo` is the full `owner/repo`; an entry marked `guessed` is an older folder name, so confirm it against `gh`), or the repos from `gh repo list --json nameWithOwner` that end in `-gtd`. Ask which one when there are several and the request doesn't say.
 
 Every interactive run except engage opens with the count of pending proposals, from `gtd-state pending list`. There is no other notification.
 
@@ -42,7 +42,7 @@ For `--dry-run`, "dry run", or "preview", use only reads. Report the issues and 
 
 ## Environment and state
 
-The environment repo holds `gtd.yml`, `sources/`, and `context/` (`focus.md`, `roles.md`, `contacts.yml`). Read `gtd.yml` and the context files before clarifying. Local state lives in `~/.shadetree-ai-plugins/clear-head/state/<owner>-<repo>/state.db` and is reached only through the [gtd-state](scripts/gtd-state) script in this skill's `scripts/` folder. Run it with `help` for its commands. Each shell call starts fresh, so prefix every call with `GTD_REPO=<owner>/<repo>`, plus `GTD_RUN_TOKEN=<token>` while you hold the lock. Writes need the token.
+The environment repo holds `gtd.yml`, `sources/`, and `context/` (`focus.md`, `roles.md`, `contacts.yml`). Read `gtd.yml` and the context files before clarifying. Local state lives in `~/.shadetree-ai-plugins/clear-head/state/<owner>-<repo>/state.db` and is reached only through the [gtd-state](scripts/gtd-state) script in this skill's `scripts/` folder. Run it with `help` for its commands; `envs` lists the environments and `path` prints the state database in use. Each shell call starts fresh, so prefix every call with `GTD_REPO=<owner>/<repo>`, plus `GTD_RUN_TOKEN=<token>` while you hold the lock. Writes need the token.
 
 Names used in state and in issue keys:
 

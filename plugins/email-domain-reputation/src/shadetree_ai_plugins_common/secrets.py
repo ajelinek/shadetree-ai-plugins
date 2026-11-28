@@ -51,7 +51,7 @@ class _MacSecurityCli:
             ["find-generic-password", "-s", service, "-a", username, "-g", *self._keychain])
         if result.returncode == _ERR_NOT_FOUND:
             return None
-        line = next((l for l in result.stderr.splitlines() if l.startswith("password: ")), None)
+        line = next((s for s in result.stderr.splitlines() if s.startswith("password: ")), None)
         if result.returncode != 0 or line is None:
             raise RuntimeError("security find-generic-password failed")
         value = line.removeprefix("password: ")

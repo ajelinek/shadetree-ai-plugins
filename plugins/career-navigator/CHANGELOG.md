@@ -15,13 +15,23 @@
 - The server log moved from
   `~/.shadetree-ai-plugins/shadetree-ai-plugins-career-navigator/shadetree-ai-plugins-career-navigator.log` to
   `~/.shadetree-ai-plugins/career-navigator/logs/shadetree-ai-plugins-career-navigator.log`.
-  The old log moves once to `logs/shadetree-ai-plugins-career-navigator.pre-0.2.0.log`
-  and its emptied directory is removed.
+  The old log moves once, under the same name, at server startup before the new
+  log opens, and its emptied directory is removed.
+- The legacy move runs once at server startup instead of on every profile or
+  preferences access. When the `"preferences"` key was the only thing in
+  `config.json`, the emptied `config.json` is deleted (the plugin has no
+  settings). An invalid `config.json` is never rewritten.
+- New `check_setup` tool: the plugin home, `config.json` status (`exists`,
+  `valid`), the `state` and `logs` directories, and which state files exist.
+  Start with it; `career_status` now also returns `home`.
 - JSON files are now written atomically.
 - Removed the `SHADETREE_AI_PLUGINS_CAREER_NAVIGATOR_PROFILE_PATH` and
   `SHADETREE_AI_PLUGINS_CAREER_NAVIGATOR_PREFERENCES_PATH` overrides; set
-  `SHADETREE_AI_PLUGINS_HOME` to relocate all plugin data instead.
-- README documents the data location; the home survives uninstall.
+  `SHADETREE_AI_PLUGINS_HOME` to relocate all plugin data instead. The
+  test-only `SHADETREE_AI_PLUGINS_CAREER_NAVIGATOR_ONET_PATH` override is gone too.
+- Tests run against a temporary plugin home (`tests/conftest.py`) and never
+  write to the real one.
+- README "Your data" section documents the layout; the home survives uninstall.
 
 ## 0.1.3 — 2026-11-26
 

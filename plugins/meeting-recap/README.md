@@ -26,11 +26,17 @@ or a paste — that path is unchanged and fully supported.
 
 ## Install
 
-In Claude Desktop: **Customize → Plugins → (+) → Add marketplace**, enter
-`ajelinek/shadetree-ai-plugins`, then install `meeting-recap` from the list.
-(Equivalent commands also work in a Desktop or Cowork chat window:
-`/plugin marketplace add ajelinek/shadetree-ai-plugins` then
-`/plugin install meeting-recap@shadetree-ai-plugins`.)
+In Claude Desktop, open **Customize → Plugins → (+) → Add marketplace**, enter `ajelinek/shadetree-ai-plugins`, then install `meeting-recap`. In Claude Code, use this command.
+
+```text
+/plugin install meeting-recap --marketplace ajelinek/shadetree-ai-plugins
+```
+
+## Your data
+
+This plugin stores nothing in `~/.shadetree-ai-plugins/`. Fetched transcripts
+and chat are temporary files in `$TMPDIR`, and they are saved somewhere
+lasting only when you ask, at a place you choose.
 
 ## What it does
 

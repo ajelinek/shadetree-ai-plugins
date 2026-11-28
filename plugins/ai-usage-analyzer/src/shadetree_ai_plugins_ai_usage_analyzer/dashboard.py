@@ -23,6 +23,8 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
+from shadetree_ai_plugins_common import write_text_atomic
+
 _STATUS_ICON = {
     "good": "\U0001f7e2",
     "warning": "\U0001f7e1",
@@ -455,8 +457,7 @@ def render_dashboard(
     html = render_dashboard_html(plan, history)
 
     out_file = Path(out_path).expanduser()
-    out_file.parent.mkdir(parents=True, exist_ok=True)
-    out_file.write_text(html, encoding="utf-8")
+    write_text_atomic(out_file, html)
 
     if history_file:
         history_file.parent.mkdir(parents=True, exist_ok=True)

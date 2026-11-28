@@ -7,7 +7,7 @@ plugin's bundled FastMCP server validates and persists what's inferred, then
 searches/ranks a local O*NET 30.3-derived occupation dataset (923
 occupations). Everything the plugin itself stores and runs stays on this
 machine: two local JSON files under `~/.shadetree-ai-plugins/career-navigator/`
-(see [Data location](#data-location)), plus
+(see [Your data](#your-data)), plus
 the bundled read-only dataset. No accounts, no hosting, no network calls
 from the plugin's own tools/data. Claude may still use its own web search
 mid-conversation for time-sensitive facts (current wages, program/licensing
@@ -39,26 +39,22 @@ enter `ajelinek/shadetree-ai-plugins`, then install `career-navigator` from the 
 Ask Claude something like "help me figure out what career might fit me" to
 start the conversation once installed.
 
-## Data location
+## Your data
 
-Everything the plugin writes lives in its home,
-`~/.shadetree-ai-plugins/career-navigator/` (or
-`$SHADETREE_AI_PLUGINS_HOME/career-navigator/` when that variable is set):
+Everything this plugin keeps is in `~/.shadetree-ai-plugins/career-navigator/` (set
+`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
 
-- `state/student_profile.json` — the structured profile (RIASEC, academics,
-  activities).
-- `state/student_preferences.json` — the append-only career reactions and
-  general notes.
-- `logs/shadetree-ai-plugins-career-navigator.log` — the server log.
+- `config.json` — not used
+- `state/` — the student's profile (`student_profile.json`: RIASEC, academics,
+  activities) and preferences (`student_preferences.json`: career reactions
+  and general notes)
+- `logs/` — `shadetree-ai-plugins-career-navigator.log`
 
-Version 0.2.0 moves the older flat files into this layout once, on first
-use: `student_profile.json` and `student_preferences.json` move to `state/`.
-A `"preferences"` key left in `config.json` by a pre-release build moves to
-`state/student_preferences.json` when that file is absent. Nothing that already
-exists is overwritten.
+Uninstalling the plugin keeps this folder. For a clean removal, delete
+`~/.shadetree-ai-plugins/career-navigator/`.
 
-The home survives uninstall; delete `~/.shadetree-ai-plugins/career-navigator/`
-for a clean removal.
+Version 0.2.0 moved the older flat files (and a pre-release `config.json`
+`"preferences"` key) into `state/` once, never overwriting existing data.
 
 ## What's inside
 
@@ -72,8 +68,8 @@ for a clean removal.
   question bank (tagged by RIASEC dimension) and tone examples.
 - `skills/career-navigator/references/onet-data.md` — dataset provenance,
   build process, field schema, and required attribution text.
-- `src/shadetree_ai_plugins_career_navigator/server.py` — the FastMCP server: the six
-  `career_*` tools.
+- `src/shadetree_ai_plugins_career_navigator/server.py` — the FastMCP server:
+  `check_setup` and the six `career_*` tools.
 - `src/shadetree_ai_plugins_career_navigator/onet_data.py` / `matching.py` — dataset
   loading and RIASEC-overlap/keyword ranking logic.
 - `src/shadetree_ai_plugins_career_navigator/profile_store.py` /
@@ -86,6 +82,8 @@ for a clean removal.
   `top_work_styles` fields); see onet-data.md for how to re-run it.
 - `src/shadetree_ai_plugins_common` — bundled copy of the repo's shared helpers (logging,
   plugin home, JSON storage and migration helpers).
+- `tests/conftest.py` — points `SHADETREE_AI_PLUGINS_HOME` at a temp dir so
+  no test touches the real home.
 - `tests/test_server.py` — in-memory tests against a small synthetic
   occupation dataset (`uv run pytest` from repo root — no dependency on the
   real bundled dataset's exact contents).
@@ -94,6 +92,7 @@ for a clean removal.
 
 | Tool | Purpose |
 |---|---|
+| `check_setup` | Plugin home, `config.json` status, state/log paths, which state files exist. Start here. |
 | `career_status` | Session-start preflight: profile + completeness + next-step hint. |
 | `career_update_profile` | Merge new RIASEC/academic/activity signal onto the stored profile. |
 | `career_update_preferences` | Append a freeform note. |

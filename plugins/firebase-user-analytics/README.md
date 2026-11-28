@@ -23,7 +23,7 @@ then install **firebase-user-analytics**. Requires [`uv`](https://docs.astral.sh
 
 | Tool | Purpose |
 |---|---|
-| `check_setup`, `check_setup_verify` | ADC / project / cache status (offline), and a live access probe |
+| `check_setup`, `check_setup_verify` | Home, config, ADC, project and cache status (offline), and a live access probe |
 | `discover_projects`, `configure_project`, `remove_project`, `list_projects` | Project registry with aliases |
 | `refresh_users` | Re-pull a project (or `all`) into the cache |
 | `users_by_domain`, `users_by_provider`, `activity_summary`, `account_state` | Server-side aggregates with shared filters |
@@ -38,16 +38,16 @@ then install **firebase-user-analytics**. Requires [`uv`](https://docs.astral.sh
 - Aggregate tools return counts, not user rows.
 - CSV exports neutralise spreadsheet formula injection in user-controlled cells.
 
-## Data location
+## Your data
 
-Everything lives in `~/.shadetree-ai-plugins/firebase-user-analytics/` (directory 0700,
-files 0600; `SHADETREE_AI_PLUGINS_HOME` moves the root):
+Everything this plugin keeps is in `~/.shadetree-ai-plugins/firebase-user-analytics/` (set
+`SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
 
-- `config.json`: project aliases
-- `cache/cache.db`: the SQLite user cache
-- `state/exports/`: CSV exports
+- `config.json` — project aliases and the default project
+- `state/` — `users.sqlite3` (cached users plus the counts-only history from each refresh;
+  deleting it drops both) and `exports/` (CSV exports, mode 0600)
 
-The home survives uninstall; delete `~/.shadetree-ai-plugins/firebase-user-analytics/`
-for a clean removal.
+Uninstalling the plugin keeps this folder. For a clean removal, delete
+`~/.shadetree-ai-plugins/firebase-user-analytics/`.
 
 See `skills/firebase-user-analytics/references/setup.md` for troubleshooting.

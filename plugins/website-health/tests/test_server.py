@@ -19,11 +19,34 @@ async def test_tools_never_take_or_return_secrets(isolated):
         report = (await client.call_tool("check_setup", {})).data
     dumped = json.dumps(report)
     assert "BINGSECRET" not in dumped
-    assert "doctor" in report["doctor_command"]
+    assert "doctor" in report["setup_command"]
+    assert "doctor_command" not in report and "configPath" not in report
     bing = next(s for s in report["sites"]["prod"] if s["source"] == "bing")
     assert bing["status"] == "ready"
     ga4 = next(s for s in report["sites"]["prod"] if s["source"] == "ga4")
     assert ga4["status"] == "not_configured"
+
+
+async def test_check_setup_reports_home_and_config(plugins_home):
+    home = plugins_home / "website-health"
+    async with Client(mcp) as client:
+        report = (await client.call_tool("check_setup", {})).data
+    assert report["ok"] is True
+    assert report["home"] == str(home)
+    assert report["config"] == {"path": str(home / "config.json"), "exists": False,
+                                "valid": True}
+
+
+async def test_check_setup_flags_invalid_config_without_touching_it(plugins_home):
+    path = plugins_home / "website-health" / "config.json"
+    path.parent.mkdir(parents=True)
+    path.write_text("{oops")
+    async with Client(mcp) as client:
+        report = (await client.call_tool("check_setup", {})).data
+    assert report["ok"] is False and report["error"] == "config"
+    assert report["config"] == {"path": str(path), "exists": True, "valid": False}
+    assert str(path) in report["detail"]
+    assert path.read_text() == "{oops"
 
 
 async def test_collect_reports_setup_required_without_network(isolated):

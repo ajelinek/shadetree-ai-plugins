@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 — 2026-11-27
+
+- README: data and install sections.
+
 ## 0.1.1 — 2026-11-19
 
 - Added the ShadeTree IT icon (`.claude-plugin/icon.png`).

@@ -28,7 +28,8 @@ from shadetree_ai_plugins_common.secrets import (
 )
 
 from . import config, credentials, google_auth, http
-from .credentials import NAMESPACE, Credential
+from .credentials import Credential
+from .home import PLUGIN
 from .sources import bing, crux, ga4, gsc
 
 
@@ -126,14 +127,14 @@ def prompt_value(cred: Credential) -> tuple[str | None, Path | None]:
 def run_item(cred: Credential, site: str | None, sites: dict, validate: bool) -> str:
     key = cred.keychain_key(site)
     label = cred.label + (f" [{site}]" if site else "")
-    existing = get_secret(NAMESPACE, key)
+    existing = get_secret(PLUGIN, key)
     print(f"\n{label}\n  status: {'stored' if existing else 'missing'}"
           f"   used by: {', '.join(cred.sources)}")
     if existing:
         choice = input("  [Enter] keep  [v] validate  [r] replace  [d] delete: ").strip().lower()
         if choice == "d":
             if input("  Remove it? Type yes: ") == "yes":
-                delete_secret(NAMESPACE, key)
+                delete_secret(PLUGIN, key)
                 return f"{label}: deleted"
             return f"{label}: kept"
         if choice == "v":
@@ -147,8 +148,8 @@ def run_item(cred: Credential, site: str | None, sites: dict, validate: bool) ->
         return f"{label}: not saved ({exc})"
     if not value:
         return f"{label}: skipped" if not existing else f"{label}: kept"
-    set_secret(NAMESPACE, key, value)
-    if get_secret(NAMESPACE, key) != value:
+    set_secret(PLUGIN, key, value)
+    if get_secret(PLUGIN, key) != value:
         raise SecretStoreError("Credential storage could not be verified.")
     if delete_path:
         delete_path.unlink(missing_ok=True)
