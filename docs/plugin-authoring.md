@@ -104,11 +104,19 @@ secrets"):
   plugin home even when the logger name differs.
 - `storage.load_config(name, defaults)` / `save_config` /
   `update_config(name, **changes)` — `config.json` read with defaults,
-  written atomically.
+  written atomically. `update_config` raises `storage.ConfigError` (a
+  `ValueError` naming the file) and writes nothing when `config.json`
+  exists but is not a valid JSON object; `save_config` replaces the
+  whole file.
+- `storage.home_status(name)` — `{"home", "config": {"path", "exists",
+  "valid"}}` for a `check_setup` result (`valid` is False only for an
+  existing file that isn't a JSON object). Never writes the config.
 - `storage.load_project_config(name, project_root)` —
   `.claude/<name>.json` overlaid by `.claude/<name>.local.json`.
 - `storage.read_json` / `write_json_atomic` — any other JSON the plugin
   writes (temp file in the same dir + `os.replace`).
+- `storage.write_text_atomic(path, text)` — the same mechanics for any
+  other text the plugin rewrites (jsonl, md, html).
 - `storage.connect_sqlite(path)` — WAL mode and a busy timeout, so
   Claude and Codex can share the database.
 - `storage.migrate_legacy([(old, new), ...])` — run once at startup:

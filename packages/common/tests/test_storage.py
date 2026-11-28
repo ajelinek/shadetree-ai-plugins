@@ -5,7 +5,9 @@ import pytest
 from shadetree_ai_plugins_common import storage
 from shadetree_ai_plugins_common.paths import config_path
 from shadetree_ai_plugins_common.storage import (
+    ConfigError,
     connect_sqlite,
+    home_status,
     load_config,
     load_project_config,
     migrate_legacy,
@@ -13,6 +15,7 @@ from shadetree_ai_plugins_common.storage import (
     save_config,
     update_config,
     write_json_atomic,
+    write_text_atomic,
 )
 
 
@@ -85,6 +88,73 @@ def test_update_config_merges_and_persists(home):
     save_config("demo", {"a": 1, "b": 2})
     assert update_config("demo", b=3, c=4) == {"a": 1, "b": 3, "c": 4}
     assert json.loads(config_path("demo").read_text()) == {"a": 1, "b": 3, "c": 4}
+
+
+@pytest.mark.parametrize("bad", ["{not json", "[1, 2]\n"])
+def test_update_config_refuses_invalid_existing_file(home, bad):
+    p = config_path("demo")
+    p.write_text(bad)
+    before = p.read_bytes()
+    with pytest.raises(ConfigError, match="config.json"):
+        update_config("demo", a=1)
+    assert p.read_bytes() == before
+    assert [x.name for x in p.parent.iterdir()] == ["config.json"]
+
+
+def test_config_error_is_a_value_error():
+    assert issubclass(ConfigError, ValueError)
+
+
+def test_update_config_creates_missing_file(home):
+    assert update_config("demo", a=1) == {"a": 1}
+    assert json.loads(config_path("demo").read_text()) == {"a": 1}
+
+
+def test_home_status_missing_config(home):
+    status = home_status("demo")
+    path = config_path("demo")
+    assert status == {
+        "home": str(path.parent),
+        "config": {"path": str(path), "exists": False, "valid": True},
+    }
+
+
+def test_home_status_valid_config(home):
+    save_config("demo", {"a": 1})
+    assert home_status("demo")["config"] == {
+        "path": str(config_path("demo")),
+        "exists": True,
+        "valid": True,
+    }
+
+
+@pytest.mark.parametrize("bad", ["{not json", "\"text\"\n"])
+def test_home_status_invalid_config(home, bad):
+    config_path("demo").write_text(bad)
+    config = home_status("demo")["config"]
+    assert config["exists"] is True and config["valid"] is False
+    assert config_path("demo").read_text() == bad
+
+
+def test_write_text_atomic_writes_content_and_leaves_no_temp(tmp_path):
+    p = tmp_path / "sub" / "log.jsonl"
+    write_text_atomic(p, '{"a": 1}\n')
+    assert p.read_text() == '{"a": 1}\n'
+    assert [x.name for x in p.parent.iterdir()] == ["log.jsonl"]
+
+
+def test_write_text_atomic_failure_removes_temp_and_keeps_old(tmp_path, monkeypatch):
+    p = tmp_path / "notes.md"
+    write_text_atomic(p, "old\n")
+
+    def boom(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(storage.os, "replace", boom)
+    with pytest.raises(OSError, match="disk full"):
+        write_text_atomic(p, "new\n")
+    assert p.read_text() == "old\n"
+    assert [x.name for x in tmp_path.iterdir()] == ["notes.md"]
 
 
 def test_load_project_config_local_overrides_shared(tmp_path):

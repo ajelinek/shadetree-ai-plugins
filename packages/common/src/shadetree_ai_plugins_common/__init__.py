@@ -13,7 +13,9 @@ from .notify import notify
 from .paths import config_path, data_dir, home_root, state_dir
 from .secrets import delete_secret, get_secret, set_secret
 from .storage import (
+    ConfigError,
     connect_sqlite,
+    home_status,
     load_config,
     load_project_config,
     migrate_legacy,
@@ -21,9 +23,11 @@ from .storage import (
     save_config,
     update_config,
     write_json_atomic,
+    write_text_atomic,
 )
 
 __all__ = [
+    "ConfigError",
     "check_path",
     "config_path",
     "connect_sqlite",
@@ -32,6 +36,7 @@ __all__ = [
     "get_logger",
     "get_secret",
     "home_root",
+    "home_status",
     "load_config",
     "load_project_config",
     "migrate_legacy",
@@ -42,4 +47,5 @@ __all__ = [
     "state_dir",
     "update_config",
     "write_json_atomic",
+    "write_text_atomic",
 ]
