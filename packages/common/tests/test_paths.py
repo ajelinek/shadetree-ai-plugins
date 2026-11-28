@@ -1,14 +1,18 @@
 import stat
 
 import pytest
-from shadetree_ai_plugins_common.paths import config_path, data_dir, home_root, state_dir
+from shadetree_ai_plugins_common.paths import config_path, data_dir, plugin_home, state_dir
 
 
 @pytest.fixture
 def no_home_env(monkeypatch, tmp_path):
-    monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME", raising=False)
+    for var in ("SHADETREE_AI_PLUGINS_HOME", "CLAUDE_PLUGIN_DATA", "CLAUDE_CONFIG_DIR"):
+        monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     return tmp_path
+
+
+DEFAULT = (".claude", "plugins", "data", "demo-shadetree-ai-plugins")
 
 
 @pytest.fixture
@@ -21,28 +25,39 @@ def home(monkeypatch, tmp_path):
 def test_state_dir_created(no_home_env):
     d = state_dir("demo")
     assert d.exists()
-    assert d == no_home_env / ".shadetree-ai-plugins" / "demo"
+    assert d == no_home_env.joinpath(*DEFAULT)
 
 
-def test_home_root_defaults_to_dot_dir_and_does_not_create(no_home_env):
-    root = home_root()
-    assert root == no_home_env / ".shadetree-ai-plugins"
-    assert not root.exists()
+def test_plugin_home_defaults_to_claude_plugin_data_and_does_not_create(no_home_env):
+    d = plugin_home("demo")
+    assert d == no_home_env.joinpath(*DEFAULT)
+    assert not d.exists()
 
 
-def test_empty_env_var_falls_back_to_default(no_home_env, monkeypatch):
+def test_claude_plugin_data_is_the_home(no_home_env, monkeypatch):
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(no_home_env / "pd"))
+    assert state_dir("demo") == no_home_env / "pd"
+
+
+def test_claude_config_dir_moves_the_default(no_home_env, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "~/cfg")
+    assert plugin_home("demo") == no_home_env / "cfg" / "plugins" / "data" / "demo-shadetree-ai-plugins"
+
+
+def test_empty_env_vars_fall_back_to_default(no_home_env, monkeypatch):
     monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", "")
-    assert home_root() == no_home_env / ".shadetree-ai-plugins"
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", "")
+    assert plugin_home("demo") == no_home_env.joinpath(*DEFAULT)
 
 
-def test_env_var_moves_root(home):
-    assert home_root() == home
+def test_override_wins_over_claude_plugin_data(home, monkeypatch):
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", "/nowhere")
     assert state_dir("demo") == home / "demo"
 
 
-def test_env_var_expands_user(no_home_env, monkeypatch):
+def test_override_expands_user(no_home_env, monkeypatch):
     monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", "~/elsewhere")
-    assert home_root() == no_home_env / "elsewhere"
+    assert plugin_home("demo") == no_home_env / "elsewhere" / "demo"
 
 
 def test_state_dir_is_private(home):
