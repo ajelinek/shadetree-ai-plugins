@@ -168,27 +168,6 @@ def remove_site(name: str) -> dict:
     return {"ok": config.remove_site(name)}
 
 
-@mcp.tool(annotations=WRITE_LOCAL)
-def import_legacy_config(path: str | None = None) -> dict:
-    """Import a skills-stash site file into site configs.
-
-    path: the file to import. Default: the current project's
-    .claude/website-health.json (+ .local.json), else the old skill's
-    .claude/website-health-analytics.json.
-    """
-    try:
-        if path:
-            return {"ok": True, "imported": config.import_legacy(Path(path).expanduser())}
-        source = config.project_import_source(Path.cwd())
-        if not source:
-            return {"ok": False, "error": "config",
-                    "detail": "No .claude/website-health.json or "
-                              ".claude/website-health-analytics.json in this project."}
-        return {"ok": True, "imported": config.import_legacy(source)}
-    except (OSError, ValueError) as exc:
-        return {"ok": False, "error": "config", "detail": str(exc)}
-
-
 @mcp.tool(annotations={**READ, "idempotentHint": False})
 @_guard
 def collect(site: str, sources: list[str] | None = None, backfill_days: int = 0,

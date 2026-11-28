@@ -31,7 +31,5 @@ Everything this plugin keeps is in `~/.shadetree-ai-plugins/zero-inbox/` (set
 
 - `config.json` — the retention policy (`accounts`). Nothing is kept in `state/`, `cache/`, or `logs/`.
 
-A policy in the old `~/.config/inbox-zero/config.yaml` is converted the first time setup, process, or cleanup runs for real; scan, doctor, and dry runs only read it. The YAML is kept as `config.yaml.migrated`.
-
 Uninstalling the plugin keeps this folder. For a clean removal, delete
 `~/.shadetree-ai-plugins/zero-inbox/`.

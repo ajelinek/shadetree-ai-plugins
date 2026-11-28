@@ -1,4 +1,4 @@
-"""Shared storage helpers: atomic JSON and text, plugin config, SQLite, and legacy migration.
+"""Shared storage helpers: atomic JSON and text, plugin config, and SQLite.
 
 Claude and Codex can run the same plugin at once against the same home, so
 JSON is written atomically and SQLite opens in WAL mode with a busy timeout.
@@ -8,10 +8,8 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sqlite3
 import tempfile
-from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -133,24 +131,3 @@ def connect_sqlite(path: Path, *, timeout: float = 5.0, **kwargs: Any) -> sqlite
         raise
     return conn
 
-
-def migrate_legacy(moves: Iterable[tuple[Path, Path]]) -> list[str]:
-    """Move each legacy `old` to `new` once; never overwrite or merge. Returns what happened.
-
-    A pair is skipped when `old` is missing or `new` already exists, so a second
-    run is a no-op. A failed move is reported as `failed: <old>: <reason>` and does
-    not stop the rest.
-    """
-    report: list[str] = []
-    for old, new in moves:
-        old, new = Path(old), Path(new)
-        if not old.exists() or new.exists():
-            continue
-        try:
-            new.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(old), str(new))
-        except OSError as exc:
-            report.append(f"failed: {old}: {exc}")
-            continue
-        report.append(f"{old} -> {new}")
-    return report

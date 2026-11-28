@@ -23,7 +23,6 @@ type HubOpts = {
   tool?: (e: any) => unknown
   config?: Record<string, unknown>
   env?: Record<string, string>
-  store?: Record<string, unknown>
   fail?: (argv: readonly string[]) => boolean
 }
 
@@ -34,7 +33,6 @@ function hubEngine(on: On, opts: HubOpts = {}) {
   const calls = { opened: [] as any[], notes: [] as string[], logs, copied: [] as string[], sent: [] as any[], submitted, mcp: [] as any[], runs: [] as string[][], writes: [] as string[] }
   const disk = files(on, { runs: calls.runs, writes: calls.writes, fail: opts.fail })
   if (opts.config) disk.set(CONFIG, JSON.stringify(opts.config))
-  mock.store(on, opts.store ?? {})
   /** Whether the hub pane is open; a test closes it by setting this. */
   const hubPane = { isOpen: true }
   on('ui.open', (_: unknown, e: any) => {
@@ -666,57 +664,18 @@ test('Archive: an Ended desktop session is archived in the app; a live CLI one i
 
 // ---- the plugin home (shared with every host)
 
-const OLD = '/claude/plugins/data/pilot-light'
-
-test('the first start moves 0.4 data from CLAUDE_PLUGIN_DATA into the home, once, never over newer files', async ($, on) => {
-  mock.clock(on)
-  const h = hubEngine(on, { env: { HOME: '/home/u', CLAUDE_PLUGIN_DATA: OLD } })
-  h.disk.set(`${OLD}/sessions/2026-11/old.json`, JSON.stringify(other('old')))
-  h.disk.set(`${OLD}/handoffs/2026-11/h.md`, '# Handoff\n')
-  h.disk.set(`${OLD}/inbox/x/1-a.json`, '{}')
-  h.disk.set(`${DATA}/inbox/x/2-b.json`, '{}')
-  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
-  expect(h.disk.has(`${DATA}/sessions/2026-11/old.json`)).toBe(true)
-  expect(h.disk.get(`${DATA}/handoffs/2026-11/h.md`)).toBe('# Handoff\n')
-  expect(h.disk.has(`${OLD}/sessions/2026-11/old.json`)).toBe(false)
-  // inbox/ was already in the home: left where it is, nothing overwritten or merged.
-  expect(h.disk.has(`${OLD}/inbox/x/1-a.json`)).toBe(true)
-  expect(h.calls.runs).toContainEqual(['chmod', '700', '/home/u/.shadetree-ai-plugins/pilot-light'])
-  const moves = h.calls.runs.filter(r => r[0] === 'mv' && r[1] === `${OLD}/sessions`)
-  expect(moves.length).toBe(1)
-  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
-  expect(h.calls.runs.filter(r => r[0] === 'mv' && r[1] === `${OLD}/sessions`).length).toBe(1)
-})
-
-test('a moved handoff path in an older record points into the home', async ($, on) => {
-  mock.clock(on)
-  const h = hubEngine(on, { env: { HOME: '/home/u', CLAUDE_PLUGIN_DATA: OLD } })
-  seed(h.disk, other('peer', { cwd: '/code/app', projectRoot: '/code/app', project: 'app', handoffPath: `${OLD}/handoffs/2026-11/h.md`, handoffAt: new Date(-MINUTE).toISOString() }))
-  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
-  const out = await run($, 'where', '')
-  expect(out.text).toContain(`${DATA}/handoffs/2026-11/h.md`)
-  expect(out.text).not.toContain(OLD)
-})
-
-test('settings come from config.json, seeded once from the old pluginConfigs', async ($, on) => {
+test('the first start makes state/ and keeps the home private', async ($, on) => {
   mock.clock(on)
   const h = hubEngine(on)
-  const settings = { pluginConfigs: { 'pilot-light@shadetree-ai-plugins': { options: { alerts: 'all', stuckMinutes: 20, nope: 1 } } } }
-  h.disk.set('/home/u/.claude/settings.json', JSON.stringify(settings))
   await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
-  expect(JSON.parse(h.disk.get(CONFIG)!)).toEqual({ alerts: 'all', stuckMinutes: 20 })
-  // Seeded once: a later change in settings.json is not read again.
-  h.disk.set('/home/u/.claude/settings.json', JSON.stringify({ pluginConfigs: { 'pilot-light': { options: { alerts: 'off' } } } }))
-  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
-  expect(JSON.parse(h.disk.get(CONFIG)!).alerts).toBe('all')
-  expect((await run($, 'pilot', 'settings')).text).toContain('alerts: all')
+  expect(h.calls.runs).toContainEqual(['mkdir', '-p', DATA])
+  expect(h.calls.runs).toContainEqual(['chmod', '700', '/home/u/.shadetree-ai-plugins/pilot-light'])
 })
 
-test('an empty config.json is kept: pluginConfigs seed only a missing file', async ($, on) => {
+test('an empty config.json is kept and gives the defaults', async ($, on) => {
   mock.clock(on)
   const h = hubEngine(on)
   h.disk.set(CONFIG, '{}\n')
-  h.disk.set('/home/u/.claude/settings.json', JSON.stringify({ pluginConfigs: { 'pilot-light': { options: { alerts: 'all' } } } }))
   await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
   expect(h.disk.get(CONFIG)).toBe('{}\n')
   expect((await run($, 'pilot', 'settings')).text).toContain('alerts: stuck-only')
@@ -727,7 +686,6 @@ test('a config.json that is not valid JSON survives session start and /pilot set
   const h = hubEngine(on)
   const broken = '{ "alerts": "all", '
   h.disk.set(CONFIG, broken)
-  h.disk.set('/home/u/.claude/settings.json', JSON.stringify({ pluginConfigs: { 'pilot-light': { options: { alerts: 'off' } } } }))
   await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
   expect(h.disk.get(CONFIG)).toBe(broken)
   expect((await run($, 'pilot', 'settings')).text).toContain('alerts: stuck-only')
@@ -801,22 +759,4 @@ test('/pilot settings says whether config.json is missing, ok, or invalid', asyn
   expect((await run($, 'pilot', 'settings')).text).toContain('config.json: ok')
   h.disk.set(CONFIG, '{ "alerts": ')
   expect((await run($, 'pilot', 'settings')).text).toContain('config.json: invalid (defaults in use)')
-})
-
-test('the hidden ids and cache clocks 0.4 kept in $.store move once into state/hidden.json and state/clocks.json', async ($, on) => {
-  mock.clock(on)
-  const clocks = { 'sess-9': { at: 0, ttlMs: 3600_000, isGuess: false } }
-  const hidden = { gone: 0 }
-  const h = hubEngine(on, { store: { 'hub-hidden': hidden, clocks } })
-  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
-  expect(JSON.parse(h.disk.get(`${DATA}/hidden.json`)!)).toEqual(hidden)
-  expect(JSON.parse(h.disk.get(`${DATA}/clocks.json`)!)).toEqual(clocks)
-  expect(h.calls.logs.some(l => l.includes('hub-hidden') && l.includes(`${DATA}/hidden.json`))).toBe(true)
-  // Once: a later start leaves the state files to the plugin.
-  h.disk.set(`${DATA}/hidden.json`, '{}\n')
-  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
-  expect(h.disk.get(`${DATA}/hidden.json`)).toBe('{}\n')
-  h.disk.delete(`${DATA}/clocks.json`)
-  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
-  expect(h.disk.has(`${DATA}/clocks.json`)).toBe(false)
 })

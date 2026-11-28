@@ -22,8 +22,6 @@ WRITE_LOCAL = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint"
 REFRESH = {**WRITE_LOCAL, "openWorldHint": True}
 REMOVE = {**WRITE_LOCAL, "destructiveHint": True}
 
-registry.migrate_legacy_layout()  # once per server process, before any tool runs
-
 mcp = FastMCP(
     "shadetree-ai-plugins-firebase-user-analytics",
     instructions=(

@@ -78,8 +78,6 @@ Everything this plugin keeps is in `~/.shadetree-ai-plugins/ai-usage-analyzer/` 
 Uninstalling the plugin keeps this folder. For a clean removal, delete
 `~/.shadetree-ai-plugins/ai-usage-analyzer/`.
 
-Moved from `~/.shadetree-ai-plugins/claude-usage-analyzer/` and the flat pre-0.8.0 layout on first start (see CHANGELOG 0.8.0).
-
 ## What's inside
 
 - `.claude-plugin/plugin.json` / `.mcp.json` -- plugin + MCP server
@@ -176,7 +174,7 @@ Moved from `~/.shadetree-ai-plugins/claude-usage-analyzer/` and the flat pre-0.8
 - `src/shadetree_ai_plugins_ai_usage_analyzer/dashboard.py` -- renders
   the HTML dashboard and keeps a local history log across runs.
 - `src/shadetree_ai_plugins_common` -- bundled copy of the repo's shared helpers
-  (logging, plugin home paths, one-time legacy-layout migration).
+  (logging, plugin home paths, setup status, atomic writes).
 - `tests/test_server.py` -- in-memory tests against synthetic fixture
   directories; no real Claude Desktop install required. Includes a
   regression guard that fails if a Claude Code CLI data reader is ever

@@ -13,7 +13,6 @@ import pytest
 from fastmcp import Client
 from shadetree_ai_plugins_career_navigator import onet_data
 from shadetree_ai_plugins_career_navigator import server as srv
-from shadetree_ai_plugins_career_navigator.home import migrate_legacy_layout
 from shadetree_ai_plugins_career_navigator.matching import (
     keyword_score,
     riasec_overlap_score,
@@ -621,7 +620,7 @@ def test_server_has_no_network_calls():
 
 
 # --------------------------------------------------------------------------------
-# Storage layout and legacy migration
+# Storage layout
 # --------------------------------------------------------------------------------
 
 
@@ -640,109 +639,3 @@ async def test_storage_lands_in_plugin_home_layout(fixtures):
     assert not (home / "config.json").exists()
     assert not (home / "student_profile.json").exists()
     assert not (home / "student_preferences.json").exists()
-
-
-async def test_legacy_flat_files_are_migrated_once(fixtures):
-    home = fixtures["home"]
-    home.mkdir(parents=True)
-    legacy_profile = {"academics": {"favorite_subjects": ["biology"]}}
-    legacy_prefs = {"career_explorations": [], "general_notes": ["old note"]}
-    (home / "student_profile.json").write_text(json.dumps(legacy_profile))
-    (home / "student_preferences.json").write_text(json.dumps(legacy_prefs))
-    old_log_dir = home.parent / "shadetree-ai-plugins-career-navigator"
-    old_log_dir.mkdir()
-    (old_log_dir / "shadetree-ai-plugins-career-navigator.log").write_text("old log\n")
-
-    migrate_legacy_layout()
-    async with Client(srv.mcp) as client:
-        r = await client.call_tool("career_status", {})
-        assert r.data["profile_exists_on_disk"] is True
-        assert r.data["profile"]["academics"]["favorite_subjects"] == ["biology"]
-        assert r.data["general_notes_count"] == 1
-
-        assert not (home / "student_profile.json").exists()
-        assert (home / "state" / "student_profile.json").exists()
-        assert not (home / "student_preferences.json").exists()
-        prefs = json.loads((home / "state" / "student_preferences.json").read_text())
-        assert prefs["general_notes"] == ["old note"]
-        moved_log = home / "logs" / "shadetree-ai-plugins-career-navigator.log"
-        assert moved_log.read_text() == "old log\n"
-        assert not old_log_dir.exists()
-
-        # Second run is a no-op: nothing moves or converts again.
-        assert migrate_legacy_layout() == []
-        await client.call_tool("career_update_preferences", {"note": "new note"})
-        r = await client.call_tool("career_status", {})
-        assert r.data["general_notes_count"] == 2
-
-
-async def test_legacy_migration_never_overwrites_new_data(fixtures):
-    home = fixtures["home"]
-    (home / "state").mkdir(parents=True)
-    (home / "state" / "student_profile.json").write_text(
-        json.dumps({"academics": {"favorite_subjects": ["new"]}})
-    )
-    (home / "state" / "student_preferences.json").write_text(
-        json.dumps({"career_explorations": [], "general_notes": ["new"]})
-    )
-    pre_release_config = {
-        "preferences": {"career_explorations": [], "general_notes": ["from config"]}
-    }
-    (home / "config.json").write_text(json.dumps(pre_release_config))
-    (home / "student_profile.json").write_text(
-        json.dumps({"academics": {"favorite_subjects": ["old"]}})
-    )
-    (home / "student_preferences.json").write_text(
-        json.dumps({"career_explorations": [], "general_notes": ["old"]})
-    )
-
-    assert migrate_legacy_layout() == []
-    async with Client(srv.mcp) as client:
-        r = await client.call_tool("career_status", {})
-    assert r.data["profile"]["academics"]["favorite_subjects"] == ["new"]
-    assert r.data["general_notes_count"] == 1
-    # Legacy sources are left in place untouched when the new target already exists.
-    assert (home / "student_profile.json").exists()
-    assert (home / "student_preferences.json").exists()
-    assert json.loads((home / "config.json").read_text()) == pre_release_config
-
-
-async def test_pre_release_config_preferences_move_back_to_state_once(fixtures):
-    home = fixtures["home"]
-    home.mkdir(parents=True)
-    prefs = {"career_explorations": [], "general_notes": ["from config"]}
-    (home / "config.json").write_text(json.dumps({"preferences": prefs, "other": 1}))
-
-    migrate_legacy_layout()
-    async with Client(srv.mcp) as client:
-        r = await client.call_tool("career_status", {})
-        assert r.data["general_notes_count"] == 1
-        assert json.loads((home / "state" / "student_preferences.json").read_text()) == prefs
-        assert json.loads((home / "config.json").read_text()) == {"other": 1}
-
-        # Second run is a no-op: the state file is the only source from now on.
-        assert migrate_legacy_layout() == []
-        await client.call_tool("career_update_preferences", {"note": "new note"})
-        r = await client.call_tool("career_status", {})
-        assert r.data["general_notes_count"] == 2
-        assert json.loads((home / "config.json").read_text()) == {"other": 1}
-
-
-async def test_pre_release_config_is_removed_when_preferences_were_its_only_key(fixtures):
-    home = fixtures["home"]
-    home.mkdir(parents=True)
-    prefs = {"career_explorations": [], "general_notes": ["from config"]}
-    (home / "config.json").write_text(json.dumps({"preferences": prefs}))
-
-    migrate_legacy_layout()
-    assert json.loads((home / "state" / "student_preferences.json").read_text()) == prefs
-    assert not (home / "config.json").exists()
-
-
-async def test_invalid_config_is_left_alone_by_migration(fixtures):
-    home = fixtures["home"]
-    home.mkdir(parents=True)
-    (home / "config.json").write_text("{not json")
-
-    assert migrate_legacy_layout() == []
-    assert (home / "config.json").read_text() == "{not json"

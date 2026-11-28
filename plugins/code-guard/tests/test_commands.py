@@ -72,14 +72,3 @@ def test_set_refuses_to_overwrite_invalid_file(project, monkeypatch):
     path.write_text("{not json")
     code, text = run(["set", "project", "level", '"off"'], monkeypatch, project)
     assert code == 1 and "invalid" in text and path.read_text() == "{not json"
-
-
-def test_set_converts_legacy_toml_first(project, monkeypatch):
-    claude = project / ".claude"
-    (claude / "code-guard.toml").write_text('level = "info"\n')
-    code, _ = run(["set", "project", "report.max_findings", "3"], monkeypatch, project)
-    assert code == 0
-    assert json.loads((claude / "code-guard.json").read_text()) == {
-        "level": "info",
-        "report": {"max_findings": 3},
-    }

@@ -5223,10 +5223,7 @@ def test_network_guard_still_bans_real_network_modules():
         assert not banned_imports.search(allowed), f"guard wrongly bans: {allowed}"
 
 
-def test_state_lives_under_the_plugin_home_state_dir(plugins_home, monkeypatch):
-    # The old per-plugin override is gone; only SHADETREE_AI_PLUGINS_HOME moves the root.
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_AI_USAGE_ANALYZER_STATE_DIR", "/nowhere")
-
+def test_state_lives_under_the_plugin_home_state_dir(plugins_home):
     resolved = Path(srv._default_state_dir())
 
     assert resolved == plugins_home / "ai-usage-analyzer" / "state"
@@ -5249,117 +5246,6 @@ async def test_render_dashboard_defaults_into_state(plugins_home):
     assert Path(r.data["path"]) == state / "dashboard.html"
     assert (state / "dashboard.html").is_file()
     assert (state / "history.jsonl").is_file()
-
-
-def test_flat_legacy_files_move_into_state_once(plugins_home):
-    home = plugins_home / "ai-usage-analyzer"
-    (home / "export-downloads" / "my-export").mkdir(parents=True)
-    (home / "export-parsed").mkdir()
-    (home / "export-parsed" / "stats.json").write_text("{}")
-    (home / "history.jsonl").write_text("{}\n")
-    (home / "dashboard.html").write_text("<html></html>")
-
-    srv.migrate_legacy_layout()
-    state = home / "state"
-
-    assert (state / "history.jsonl").read_text() == "{}\n"
-    assert (state / "dashboard.html").read_text() == "<html></html>"
-    assert (state / "export-downloads" / "my-export").is_dir()
-    assert (state / "export-parsed" / "stats.json").read_text() == "{}"
-    for name in ("history.jsonl", "dashboard.html", "export-downloads", "export-parsed"):
-        assert not (home / name).exists()
-
-    # Second run is a no-op.
-    assert srv.migrate_legacy_layout() == []
-
-
-def test_flat_legacy_files_never_overwrite_new_state(plugins_home):
-    home = plugins_home / "ai-usage-analyzer"
-    (home / "state").mkdir(parents=True)
-    (home / "state" / "history.jsonl").write_text("new\n")
-    (home / "history.jsonl").write_text("old\n")
-
-    srv.migrate_legacy_layout()
-
-    assert (home / "state" / "history.jsonl").read_text() == "new\n"
-    assert (home / "history.jsonl").read_text() == "old\n"
-
-
-def test_old_log_moves_into_logs(plugins_home):
-    name = "shadetree-ai-plugins-ai-usage-analyzer"
-    old_dir = plugins_home / name
-    old_dir.mkdir(parents=True)
-    (old_dir / f"{name}.log").write_text("old log\n")
-
-    srv.migrate_legacy_layout()
-
-    new_log = plugins_home / "ai-usage-analyzer" / "logs" / f"{name}.log"
-    assert new_log.read_text() == "old log\n"
-    assert not old_dir.exists()
-
-
-def test_legacy_state_dir_is_moved_once_on_rename(plugins_home):
-    legacy = plugins_home / "claude-usage-analyzer"
-    legacy.mkdir(parents=True)
-    (legacy / "history.jsonl").write_text("{}\n")
-
-    srv.migrate_legacy_layout()
-    resolved = plugins_home / "ai-usage-analyzer" / "state"
-
-    assert (resolved / "history.jsonl").read_text() == "{}\n"
-    assert not legacy.exists()
-
-
-def test_legacy_state_dir_never_overwrites_existing_state(plugins_home):
-    root = plugins_home
-    (root / "claude-usage-analyzer").mkdir(parents=True)
-    (root / "ai-usage-analyzer" / "state").mkdir(parents=True)
-    (root / "ai-usage-analyzer" / "state" / "history.jsonl").write_text("new\n")
-
-    srv.migrate_legacy_layout()
-
-    assert (root / "ai-usage-analyzer" / "state" / "history.jsonl").read_text() == "new\n"
-    assert (root / "claude-usage-analyzer").is_dir()
-
-
-def test_pre_070_log_dir_moves_into_logs_under_the_current_name(plugins_home):
-    old_name = "shadetree-ai-plugins-claude-usage-analyzer"
-    old_dir = plugins_home / old_name
-    old_dir.mkdir(parents=True)
-    (old_dir / f"{old_name}.log").write_text("pre-0.7.0 log\n")
-
-    srv.migrate_legacy_layout()
-
-    new_log = plugins_home / "ai-usage-analyzer" / "logs" / f"{srv.LOGGER_NAME}.log"
-    assert new_log.read_text() == "pre-0.7.0 log\n"
-    assert not old_dir.exists()
-
-
-def test_pre_070_log_never_overwrites_the_newer_log(plugins_home):
-    for name, text in (
-        ("shadetree-ai-plugins-ai-usage-analyzer", "0.7.0 log\n"),
-        ("shadetree-ai-plugins-claude-usage-analyzer", "pre-0.7.0 log\n"),
-    ):
-        (plugins_home / name).mkdir(parents=True)
-        (plugins_home / name / f"{name}.log").write_text(text)
-
-    srv.migrate_legacy_layout()
-
-    new_log = plugins_home / "ai-usage-analyzer" / "logs" / f"{srv.LOGGER_NAME}.log"
-    assert new_log.read_text() == "0.7.0 log\n"
-    assert (plugins_home / "shadetree-ai-plugins-claude-usage-analyzer").is_dir()
-
-
-def test_resolving_state_does_not_rerun_the_migration(plugins_home):
-    """The migration runs once at server startup, not on every tool call."""
-    legacy = plugins_home / "ai-usage-analyzer" / "history.jsonl"
-    legacy.parent.mkdir(parents=True)
-    legacy.write_text("{}\n")
-
-    srv._default_state_dir()
-
-    assert legacy.read_text() == "{}\n"
-    assert not (plugins_home / "ai-usage-analyzer" / "state" / "history.jsonl").exists()
 
 
 async def test_check_setup_reports_home_config_and_state(no_data_paths, plugins_home):

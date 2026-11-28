@@ -20,11 +20,7 @@ nothing needs to exist beforehand; it's created automatically the first time
 overwriting it.
 
 Set `SHADETREE_AI_PLUGINS_HOME` to move the root folder (tests point it at a temp
-dir — see `tests/conftest.py` and `tests/test_server.py`). Before 0.3.0 the list
-lived in `~/.shadetree-ai-plugins/iphone/trusted_contacts.json`; at server startup
-it is converted into `config.json` once (only when the key is absent) and the old
-file moved to `state/legacy/trusted_contacts.json.migrated` (or
-`state/legacy/trusted_contacts.json` when it wasn't converted).
+dir — see `tests/conftest.py` and `tests/test_server.py`).
 
 ## Schema
 

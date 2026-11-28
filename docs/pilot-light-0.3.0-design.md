@@ -1,6 +1,6 @@
 # pilot-light 0.3.0 — session tracker and handoffs
 
-> **Storage moved in 0.5.0:** everything is under `~/.shadetree-ai-plugins/pilot-light/` — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `CLAUDE_PLUGIN_DATA`, `userConfig` or `$.store`). See the [README](../plugins/pilot-light/README.md#your-data).
+> **Storage since 0.5.0:** everything is under `~/.shadetree-ai-plugins/pilot-light/` — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `CLAUDE_PLUGIN_DATA`, `userConfig` or `$.store`). See the [README](../plugins/pilot-light/README.md#your-data).
 
 pilot-light becomes the one home for **session continuity**. It records where
 every session left off, writes handoffs (automatically or on demand), shows

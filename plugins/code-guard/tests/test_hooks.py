@@ -53,18 +53,6 @@ def test_complex_function_reported_as_context(project):
     assert "WARN" in text and "tangled" in text and "CCN" in text
 
 
-def test_non_utf8_legacy_toml_layer_is_ignored_and_checks_still_run(project):
-    legacy = project / ".claude" / "code-guard.toml"
-    legacy.write_bytes(b'level = "\xff"')
-    (project / ".claude" / "code-guard.local.json").write_text(
-        json.dumps({"checks": {"complexity": {"ccn": {"warn": 3, "error": 99}}}})
-    )
-    (project / "t.js").write_text(BRANCHY)
-    text = post_edit(edit_payload(project, "t.js"))["hookSpecificOutput"]["additionalContext"]
-    assert "tangled" in text
-    assert legacy.is_file() and not (project / ".claude" / "code-guard.json").exists()
-
-
 def test_strict_error_blocks(project):
     configure(
         project, {"level": "strict", "checks": {"complexity": {"ccn": {"warn": 2, "error": 4}}}}

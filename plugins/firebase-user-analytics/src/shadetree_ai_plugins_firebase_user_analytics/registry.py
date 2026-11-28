@@ -15,8 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from shadetree_ai_plugins_common.paths import config_path as _config_path
-from shadetree_ai_plugins_common.paths import data_dir, state_dir
-from shadetree_ai_plugins_common.storage import ConfigError, migrate_legacy, update_config
+from shadetree_ai_plugins_common.paths import data_dir
+from shadetree_ai_plugins_common.storage import ConfigError, update_config
 
 __all__ = ["ConfigError", "PLUGIN"]
 
@@ -24,29 +24,6 @@ PLUGIN = "firebase-user-analytics"
 ALIAS = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 PROJECT_ID = re.compile(r"[a-z][a-z0-9.:-]{3,63}")
 DB_NAME = "users.sqlite3"
-_SQLITE_SIDECARS = ("", "-wal", "-shm")
-
-
-def migrate_legacy_layout() -> list[str]:
-    """Move older layouts into the current one; never overwrites. Run once at startup.
-
-    The database moves from ``cache/cache.db`` (0.2.0 pre-release) or, failing that, the
-    pre-0.2.0 top-level ``cache.db``, with its -wal/-shm files; ``exports/`` moves under
-    ``state/``. An emptied ``cache/`` is removed.
-    """
-    home = state_dir(PLUGIN)
-    db = home / "state" / DB_NAME
-    report: list[str] = []
-    for old in (home / "cache" / "cache.db", home / "cache.db"):
-        if old.exists() and not db.exists():
-            report += migrate_legacy(
-                (Path(f"{old}{s}"), Path(f"{db}{s}")) for s in _SQLITE_SIDECARS)
-    report += migrate_legacy([(home / "exports", home / "state" / "exports")])
-    try:
-        (home / "cache").rmdir()
-    except OSError:
-        pass  # missing or not empty
-    return report
 
 
 def _state() -> Path:

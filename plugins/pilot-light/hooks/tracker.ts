@@ -121,12 +121,6 @@ export function parseRecord(text: string): SessionRecord | null {
   }
 }
 
-/** A record whose handoff sat under `from` (a folder since moved), pointing under `to` instead. */
-export function relocated(r: SessionRecord, from: string, to: string): SessionRecord {
-  const path = r.handoffPath
-  return path?.startsWith(`${from}/`) ? { ...r, handoffPath: to + path.slice(from.length) } : r
-}
-
 export function withHandoff(r: SessionRecord, head: HandoffHead, path: string, now: number): SessionRecord {
   return {
     ...r,

@@ -46,8 +46,6 @@ Uninstalling the plugin keeps this folder. For a clean removal, delete
 `~/.shadetree-ai-plugins/audiobook-creator/`.
 
 Finished `.m4b` files go to the `output_dir` you choose, not the home.
-Upgrading from 0.1.x moves the weights from `~/.cache/audiobook-creator/models/`
-here once, so nothing is downloaded again.
 
 ## How to use it
 

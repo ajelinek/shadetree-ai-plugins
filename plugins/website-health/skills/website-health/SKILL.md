@@ -44,10 +44,7 @@ plugin `home` and whether its `config.json` exists and is `valid`.
   Search Console sites and Bing sites the stored credentials can see, then
   `configure_site`. Ask the user for anything discovery can't show (Clarity
   project ID, Firebase project ID, GitHub repos, key pages, content markers,
-  Cloud Monitoring project). Migrating
-  from the old skill: `import_legacy_config` with no path reads the
-  project's `.claude/website-health.json` (+ `.local.json`), else
-  `.claude/website-health-analytics.json`.
+  Cloud Monitoring project).
 - A source that isn't configured is simply skipped. Don't block a check on
   optional sources; mention them once as available.
 

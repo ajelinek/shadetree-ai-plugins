@@ -34,7 +34,6 @@ Check, without changing anything:
 - `gtd.yml` parses and every listed source file exists and has the fields `type`, `adapter`, `scope`, and `actions`.
 - Each adapter still answers a read-only probe for the recorded account and scope.
 - Each listed action is still exposed by the adapter.
-- Legacy state: whether `~/.local/state/gtd/` still holds anything. Check this first, because any `gtd-state` call other than `envs` moves it into the plugin home.
 - Whether this environment already has local state: it appears in `gtd-state envs`. Check this before `path`, which creates the database when it is missing.
 - The state database in use, from `gtd-state path`, and whether it existed before this check.
 - Local state opens, and the lock is free or held by a live run (`gtd-state lock status`).

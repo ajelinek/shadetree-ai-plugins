@@ -60,15 +60,11 @@ def pop(session_id: str) -> list[str]:
 
 
 def prune(now: float | None = None) -> None:
-    """Drop session dirs (and any pre-0.2 flat files) untouched for a week."""
+    """Drop session dirs untouched for a week."""
     cutoff = (now or time.time()) - _MAX_AGE_S
     for entry in sessions_dir().iterdir():
         try:
-            if entry.stat().st_mtime >= cutoff:
-                continue
-            if entry.is_dir():
+            if entry.is_dir() and entry.stat().st_mtime < cutoff:
                 shutil.rmtree(entry)
-            else:
-                entry.unlink()
         except OSError:
             pass

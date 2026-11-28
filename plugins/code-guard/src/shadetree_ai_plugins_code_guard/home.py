@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -70,19 +69,6 @@ def write_text_atomic(path: Path, text: str) -> None:
 def write_json_atomic(path: Path, data: Any) -> None:
     """Write `data` as sorted, 2-space JSON with `write_text_atomic`."""
     write_text_atomic(path, json.dumps(data, indent=2, sort_keys=True) + "\n")
-
-
-def migrate_legacy_layout() -> None:
-    """Move the pre-0.2 `<home>/sessions/` to `<home>/state/sessions/` once. Never raises."""
-    home = home_root() / PLUGIN
-    old, new = home / "sessions", home / "state" / "sessions"
-    if not old.is_dir() or new.exists():
-        return
-    try:
-        new.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(old, new)
-    except OSError:
-        pass  # fail open: a fresh sessions dir is created on first use
 
 
 def log_line(message: str) -> None:

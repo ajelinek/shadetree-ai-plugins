@@ -12,7 +12,7 @@ from .checks import CHECKS, Finding
 from .commands import COMMANDS
 from .config import find_root, load_config
 from .context import Context
-from .home import log_line, migrate_legacy_layout
+from .home import log_line
 from .levels import action_for
 from .report import append_log, format_report
 
@@ -116,7 +116,6 @@ def main(
 ) -> int:
     argv = sys.argv[1:] if argv is None else argv
     stdin, stdout, stderr = stdin or sys.stdin, stdout or sys.stdout, stderr or sys.stderr
-    migrate_legacy_layout()
     if argv and argv[0] in COMMANDS:
         return COMMANDS[argv[0]](argv[1:], Path.cwd(), stdout)
     handler = HANDLERS.get(argv[0]) if argv else None

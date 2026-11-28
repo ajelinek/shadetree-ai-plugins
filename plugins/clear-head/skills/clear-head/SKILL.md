@@ -23,7 +23,7 @@ A direct request such as "add a task to renew my passport" is a capture with onl
 
 A run is **scheduled** when it is invoked with `--scheduled`. It never prompts and never confirms. Every other run is interactive.
 
-**Which environment.** A scheduled run names its repo. Otherwise the environments are the ones `gtd-state envs` lists (each entry's `repo` is the full `owner/repo`; an entry marked `guessed` is an older folder name, so confirm it against `gh`), or the repos from `gh repo list --json nameWithOwner` that end in `-gtd`. Ask which one when there are several and the request doesn't say.
+**Which environment.** A scheduled run names its repo. Otherwise the environments are the ones `gtd-state envs` lists (each entry's `repo` is the full `owner/repo`), or the repos from `gh repo list --json nameWithOwner` that end in `-gtd`. Ask which one when there are several and the request doesn't say.
 
 Every interactive run except engage opens with the count of pending proposals, from `gtd-state pending list`. There is no other notification.
 

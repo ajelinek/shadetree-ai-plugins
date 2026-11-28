@@ -24,12 +24,8 @@
 - `health_report` reminds you when no audit has run in 14 days.
 - New references: `audit-checklist.md` and `browser-audit.md` (real-browser performance,
   axe-core accessibility, raw-vs-rendered, local Lighthouse).
-- All data now follows the shared plugin-home layout under
-  `~/.shadetree-ai-plugins/website-health/` (moved by `SHADETREE_AI_PLUGINS_HOME`).
-  History moves once, when the server starts, and never overwrites an existing target:
-  - `~/.shadetree-ai-plugins/website-health/history.sqlite3` -> `~/.shadetree-ai-plugins/website-health/state/history.sqlite3`
-  - `~/.shadetree-ai-plugins/website-health/raw/` -> `~/.shadetree-ai-plugins/website-health/state/raw/`
-  - `config.json` stays at the top of the home and is now written atomically by the shared helper.
+- Data now lives in `~/.shadetree-ai-plugins/website-health/` (config.json, state/, ...). Earlier data is not moved; the plugin starts fresh.
+- `config.json` is now written atomically by the shared helper.
 - The history database opens in WAL mode with a busy timeout, so Claude and Codex can use it at once.
 - Raw snapshots are written atomically with a short random suffix in the file name, so two
   hosts writing in the same second never share a path.
@@ -37,9 +33,6 @@
   `configPath`, and the terminal command key is `setup_command` (was `doctor_command`; the
   command itself is unchanged). An invalid `config.json` (bad JSON or not an object) is
   reported and never overwritten.
-- `import_legacy_config` takes an optional `path`. Without one it reads the project's
-  `.claude/website-health.json` overlaid by `.claude/website-health.local.json`, falling back to
-  the old skill's `.claude/website-health-analytics.json`.
 
 ## 0.1.0 - 2026-11-19
 

@@ -42,7 +42,7 @@ Where the build differs from this design:
 | 3 | Plugin shape | **Python hook-backed** plugin (new shape, §4). Not a mod. A mod UI (e.g. a status-line readout) may come later as a separate plugin. |
 | 4 | "Block" meaning | **Post-edit "must fix."** After an edit, Claude is told it must address the finding; the Stop hook can refuse to let the turn end while `error`-level findings remain. No pre-edit rejection in v1. |
 | 5 | Runtime | `uv run --project ${CLAUDE_PLUGIN_ROOT} --locked`, same pattern as server-backed plugins. |
-| 6 | Project config location | **`.claude/code-guard.json`** (your override of my repo-root suggestion; JSON since 0.2.0, was `.toml`). |
+| 6 | Project config location | **`.claude/code-guard.json`** (your override of my repo-root suggestion). |
 | 7 | Plugin name | `code-guard`. |
 | 8 | Lizard risk | **Pin in `uv.lock`, upgrade deliberately** as a versioned release with fixtures re-run. Keep lizard behind a thin analyzer interface so the engine can be swapped without touching config or reporting. |
 | 9 | Test files | **Included, same limits** as source (your override of my "looser limits" suggestion). A glob in `scope.exclude` skips them if wanted. No special test profile. |
@@ -190,7 +190,7 @@ Lizard missing, bad config, unreadable or binary file, or a crash must never
 block Claude. Catch everything, print one `code-guard: skipped (...)` line on
 stderr, append the same line to `<home>/logs/code-guard.log` (kept under
 256 KB by dropping its oldest half), and exit 0. Config problems (unknown keys,
-an invalid layer, the one-time TOML conversion note) are not failures: each hook
+an invalid layer) are not failures: each hook
 run that loads the config shows them as a user-visible `systemMessage`, next to
 any findings, at PostToolUse and at Stop. Findings may block; the tool failing
 may not.
@@ -235,10 +235,7 @@ findings. Adding a check means one module and one config section.
 5. Environment: `CODE_GUARD_LEVEL=off|info|warn|strict` for one-off overrides.
 
 Project root is `cwd` from the hook payload, walking up to the nearest `.git`.
-JSON, per the repo-wide storage pattern (CLAUDE.md). Pre-0.2 `.toml` layers are
-converted to JSON once (only when the `.json` target is absent) and the old file
-is renamed to `<old>.migrated`; a legacy `<home>/sessions/` dir moves to
-`<home>/state/sessions/`.
+JSON, per the repo-wide storage pattern (CLAUDE.md).
 
 Two user commands back the skill, run from the project directory with the
 same `uv run --project <plugin> --locked` invocation as the hooks:
@@ -246,8 +243,7 @@ same `uv run --project <plugin> --locked` invocation as the hooks:
 - `doctor` prints the home, each layer (`user`, `project`, `local`) as `ok`,
   `missing` or `invalid` with its path, `CODE_GUARD_LEVEL` if set, the
   effective level and any config warnings; exit 1 when a layer is invalid.
-  Its only writes are the one-time legacy conversions above (a `.toml` layer
-  to JSON, the old file renamed to `<old>.migrated`; the old sessions dir).
+  It changes no settings or data.
 - `set <user|project|local> <dotted.key> <json-value>` changes one key, keeps
   the rest, and writes atomically. It writes nothing when the value is not
   JSON, the key is unknown, `level` is not one of the four, or the existing
@@ -412,7 +408,7 @@ to protect.
 - Integration: fixture files for Python, TS, Go, Java run through the real
   entry points with canned stdin JSON; assert exit code and JSON for both
   `post-edit` and `stop`.
-- Fail-open: bad or non-object JSON, unconvertible legacy TOML, lizard missing, unreadable/binary/huge files.
+- Fail-open: bad or non-object JSON, lizard missing, unreadable/binary/huge files.
 - Duplication fixtures: exact copy, renamed-variable copy, small shared
   boilerplate (should not fire), copy across languages (should not fire).
 - Timing guard: fail above about 500 ms for a post-edit run on a 2,000-line

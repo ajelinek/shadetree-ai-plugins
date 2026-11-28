@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .glob import matches
-from .home import config_path, write_text_atomic
+from .home import config_path
 
 DEFAULTS_PATH = Path(__file__).with_name("defaults.json")
 LEVELS = ("off", "info", "warn", "strict")
@@ -113,26 +113,6 @@ def read_layer(path: Path) -> tuple[dict[str, Any] | None, str | None]:
     return layer, None
 
 
-def convert_legacy_toml(new: Path) -> str | None:
-    """Convert the pre-0.2 `.toml` sibling of `new` to JSON once; return a note if acted on.
-
-    Runs only when `new` is absent; the old file is renamed to `<old>.migrated`, never deleted.
-    """
-    old = new.with_suffix(".toml")
-    if new.exists() or not old.is_file():
-        return None
-    import tomllib  # legacy conversion only
-
-    try:
-        with old.open("rb") as fh:
-            data = tomllib.load(fh)
-        write_text_atomic(new, json.dumps(data, indent=2, sort_keys=True, default=str) + "\n")
-        old.rename(old.with_name(old.name + ".migrated"))
-    except (ValueError, OSError) as exc:  # TOMLDecodeError and UnicodeDecodeError are ValueErrors
-        return f"could not convert {old} to JSON: {exc}"
-    return f"converted {old} -> {new} (old file kept as {old.name}.migrated)"
-
-
 def find_root(cwd: str | Path) -> Path:
     """Nearest ancestor containing `.git`, else `cwd` itself."""
     start = Path(cwd).resolve()
@@ -148,9 +128,6 @@ def load_config(root: Path, env: dict[str, str] | None = None) -> tuple[dict[str
     defaults = load_defaults()
     cfg, warnings = copy.deepcopy(defaults), []
     for path in layer_paths(root).values():
-        note = convert_legacy_toml(path)
-        if note:
-            warnings.append(note)
         layer, problem = read_layer(path)
         if problem:
             warnings.append(f"ignored {path}: {problem}")

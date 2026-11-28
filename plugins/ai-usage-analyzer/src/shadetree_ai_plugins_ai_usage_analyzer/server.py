@@ -64,48 +64,13 @@ from fastmcp import FastMCP
 from shadetree_ai_plugins_common import (
     data_dir,
     get_logger,
-    home_root,
     home_status,
-    migrate_legacy,
 )
 
 from . import dashboard, export_data, local_data
 
 PLUGIN = "ai-usage-analyzer"
 LOGGER_NAME = f"shadetree-ai-plugins-{PLUGIN}"
-# Everything the plugin writes (dashboard, history, export downloads and parsed
-# exports) lives in <home>/state/: history accumulates, and the export zip and
-# the dashboard are user-facing results that can't be rebuilt without the user.
-_STATE_ENTRIES = ("history.jsonl", "dashboard.html", "export-downloads", "export-parsed")
-
-
-def migrate_legacy_layout() -> list[str]:
-    """Move older layouts into <home>/state/ and <home>/logs/.
-
-    Covers the pre-0.7.0 plugin name (claude-usage-analyzer) and its log dir,
-    the pre-0.8.0 flat files at the top of the home, and the 0.7.0 log dir.
-    Called once at server startup, before the logger opens its file, so the
-    renamed home isn't created first. Never overwrites: when both old log
-    dirs exist the newer (0.7.0) log wins and the older one stays put.
-    """
-    root = home_root()
-    home = root / PLUGIN
-    new_log = home / "logs" / f"{LOGGER_NAME}.log"
-    # Old log dirs at the root, each holding <name>/<name>.log; 0.7.0 first so it wins.
-    old_log_names = [LOGGER_NAME, "shadetree-ai-plugins-claude-usage-analyzer"]
-    moves = [(root / "claude-usage-analyzer", home)]
-    moves += [(home / entry, home / "state" / entry) for entry in _STATE_ENTRIES]
-    moves += [(root / name / f"{name}.log", new_log) for name in old_log_names]
-    report = migrate_legacy(moves)
-    for name in old_log_names:
-        try:
-            (root / name).rmdir()  # only when the move left it empty
-        except OSError:
-            pass
-    return report
-
-
-_startup_migration = migrate_legacy_layout()
 logger = get_logger(LOGGER_NAME, home=PLUGIN)
 
 mcp = FastMCP(
@@ -132,17 +97,6 @@ _WRITE_LOCAL = {
     "idempotentHint": False,
     "openWorldHint": False,
 }
-
-
-def _log_migration(report: list[str]) -> None:
-    for line in report:
-        if line.startswith("failed:"):
-            logger.warning("Could not move legacy data: %s", line)
-        else:
-            logger.info("Moved legacy data: %s", line)
-
-
-_log_migration(_startup_migration)
 
 
 def _default_state_dir() -> str:

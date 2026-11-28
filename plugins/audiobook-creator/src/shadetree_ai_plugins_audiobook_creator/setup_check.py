@@ -14,9 +14,7 @@ client and replaced wholesale on every plugin update, so weights written
 The plugin home's `cache/models/` (`~/.shadetree-ai-plugins/audiobook-creator/`
 by default, or under `SHADETREE_AI_PLUGINS_HOME`) survives updates and
 uninstalls, and is somewhere a user would think to look — or delete to reclaim
-the space. Weights from the pre-0.2.0 `~/.cache/audiobook-creator/models/` are
-moved there once, at server startup (`home.migrate_legacy_layout`), so nobody
-re-downloads 120MB.
+the space.
 
 A failed or interrupted download is not recoverable in place: the partial
 file is removed and the whole fetch is retried from scratch on the next

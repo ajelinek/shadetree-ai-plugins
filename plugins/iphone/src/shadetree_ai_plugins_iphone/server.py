@@ -38,14 +38,9 @@ from fastmcp import FastMCP
 from shadetree_ai_plugins_common import (
     ConfigError,
     config_path,
-    data_dir,
     get_logger,
-    home_root,
     home_status,
     load_config,
-    migrate_legacy,
-    read_json,
-    state_dir,
     update_config,
 )
 
@@ -434,46 +429,7 @@ def _chat_dict(
 # skills/imessage/references/trusted-contacts.md.
 # --------------------------------------------------------------------------------
 
-def migrate_legacy_layout() -> list[str]:
-    """Move pre-0.3.0 data into the plugin-home layout once, at server startup.
-
-    - `<home>/trusted_contacts.json` becomes the `trusted_contacts` key of
-      config.json (only when that key is absent and config.json is valid), and
-      the old file moves to `<home>/state/legacy/trusted_contacts.json.migrated`.
-      Otherwise it is set aside unconverted as `state/legacy/trusted_contacts.json`;
-      an invalid config.json leaves it in place for the next start.
-    - A `<home>/trusted_contacts.json.migrated` left by an earlier build moves to
-      `state/legacy/` too.
-    - The old logger-named dir `<root>/shadetree-ai-plugins-iphone/` moves to
-      `<home>/logs/legacy-shadetree-ai-plugins-iphone/`.
-
-    Never overwrites; returns what moved (logged once the logger exists).
-    """
-    home = state_dir(PLUGIN)
-    legacy = home / "trusted_contacts.json"
-    migrated = home / "trusted_contacts.json.migrated"
-    legacy_dir = home / "state" / "legacy"
-    report = migrate_legacy([(migrated, legacy_dir / migrated.name)])
-    if legacy.exists() and home_status(PLUGIN)["config"]["valid"]:
-        data = read_json(legacy, None)
-        contacts = data.get("trusted_contacts") if isinstance(data, dict) else None
-        target = legacy_dir / legacy.name
-        if isinstance(contacts, list) and "trusted_contacts" not in load_config(PLUGIN, {}):
-            update_config(PLUGIN, trusted_contacts=contacts)
-            target = legacy_dir / migrated.name
-        report += migrate_legacy([(legacy, target)])
-    old_logs = home_root() / LOGGER_NAME
-    if old_logs.is_dir():
-        report += migrate_legacy(
-            [(old_logs, data_dir(PLUGIN, "logs") / f"legacy-{LOGGER_NAME}")]
-        )
-    return report
-
-
-_migration_report = migrate_legacy_layout()
 logger = get_logger(LOGGER_NAME, home=PLUGIN)
-for _line in _migration_report:
-    logger.info("migrated %s", _line)
 
 
 def load_trusted_contacts() -> list[dict[str, Any]]:

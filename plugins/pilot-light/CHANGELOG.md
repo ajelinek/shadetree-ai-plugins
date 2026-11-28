@@ -2,11 +2,9 @@
 
 ## 0.5.0 — 2026-11-27
 
-- Data moves to the host-neutral plugin home, `~/.shadetree-ai-plugins/pilot-light/` (`SHADETREE_AI_PLUGINS_HOME` moves the root), so every host on the machine shares it. The home is `chmod 700`.
-- On the first start, `${CLAUDE_PLUGIN_DATA}/sessions/` -> `<home>/state/sessions/`, `${CLAUDE_PLUGIN_DATA}/handoffs/` -> `<home>/state/handoffs/` and `${CLAUDE_PLUGIN_DATA}/inbox/` -> `<home>/state/inbox/`, each only when the target is absent (never overwritten or merged). Older records' handoff paths are read as their new location.
-- Settings move from `userConfig` / `pluginConfigs` to `<home>/config.json`, read with defaults. With no `config.json` yet, the values under `pluginConfigs["pilot-light"]` (or `pilot-light@<marketplace>`) in `~/.claude/settings.json` seed it once; settings files aren't read after that. Project-level `pluginConfigs` are not carried over.
+- Data now lives in `~/.shadetree-ai-plugins/pilot-light/` (`config.json`, `state/` with `sessions/`, `handoffs/`, `inbox/`, `hidden.json`, `clocks.json`), shared by every host on the machine; `SHADETREE_AI_PLUGINS_HOME` moves the root and the home is `chmod 700`. Earlier data is not moved; the plugin starts fresh.
+- Settings are read from `<home>/config.json` with defaults; `userConfig` / `pluginConfigs` are no longer read.
 - `/pilot settings` lists the settings and whether `config.json` is missing, ok or invalid (defaults in use); `/pilot set <setting> <value>` changes one, saved atomically and applied to the session at once. An invalid `config.json` is never written over, and a save that fails says so and leaves the setting unchanged. The settings no longer appear as `/config` rows.
-- The hub's archived sessions and each session's cache clock move from Claude's plugin store to `<home>/state/hidden.json` and `<home>/state/clocks.json`, so every host shares them. The first start copies the stored values once, where the file isn't there yet.
 - Every file pilot-light writes in the home (session records, inbox messages, handoffs, `config.json`, the state files) is written to a temp file beside it and moved into place, so another session never reads half a file. An inbox message still being written is never picked up or deleted (before, the hub could drop it).
 - `SHADETREE_AI_PLUGINS_HOME` set to a bare `~` now means your home folder.
 - A `state/hidden.json` or `state/clocks.json` that can't be parsed is never written over: it reads as empty, updates to it are skipped, and the log says so once. Both files are shared by all sessions; the last writer wins.

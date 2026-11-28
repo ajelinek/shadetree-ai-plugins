@@ -79,9 +79,7 @@ open it:
   session (for example `/pilot set alerts all` or `/pilot set stuckMinutes 15`).
   Other sessions pick it up when they next start.
 
-A missing setting takes its default. 0.4.x read these from `pluginConfigs` in
-`~/.claude/settings.json`; the first 0.5 start copies those values into
-`config.json` once, and settings files are no longer read after that.
+A missing setting takes its default.
 
 | Option | Values | Default | What it does |
 |---|---|---|---|
@@ -215,8 +213,6 @@ over: pilot-light logs it once and leaves it for you to fix or remove.
 
 Uninstalling the plugin keeps this folder. For a clean removal, delete
 `~/.shadetree-ai-plugins/pilot-light/`.
-
-Upgrading from 0.4.x, the first start moves `sessions/`, `handoffs/` and `inbox/` from the old plugin data folder (`CLAUDE_PLUGIN_DATA`) and the hidden sessions and cache clocks from Claude's plugin store into `state/`, only where `state/` has none yet.
 
 ## Why bother
 

@@ -1,6 +1,6 @@
 """Keep every test out of the real plugin home.
 
-`server` runs the legacy-layout migration and calls `get_logger` at import,
+`server` calls `get_logger` at import,
 before any fixture runs, so the plugin home root is pointed at a throwaway
 directory at collection time; each test then gets its own root.
 """

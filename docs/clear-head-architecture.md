@@ -302,7 +302,7 @@ Local state lives outside the skill folder, because installing or updating a ski
 ~/.shadetree-ai-plugins/clear-head/state/<owner>-<repo>/state.db
 ```
 
-Each environment folder also holds `env.json` with the environment's full `owner/repo`, written atomically when the folder's state is first created, so `gtd-state envs` can list environments exactly; an older folder without it is listed by folder name and marked `guessed`. Set `SHADETREE_AI_PLUGINS_HOME` to use another root. State from before 0.2.0 in `~/.local/state/gtd/` moves there once on first use, never overwriting an existing environment folder.
+Each environment folder also holds `env.json` with the environment's full `owner/repo`, written atomically when the folder's state is first created, so `gtd-state envs` can list environments exactly; `envs` lists only folders that have it. Set `SHADETREE_AI_PLUGINS_HOME` to use another root.
 
 GTD runs only on the Mac that holds this state. Scheduled capture uses local scheduled tasks there, which also keeps iMessage reachable.
 

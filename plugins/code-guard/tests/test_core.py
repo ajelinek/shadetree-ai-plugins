@@ -78,38 +78,6 @@ def test_language_and_path_overrides(project):
     assert effective(cfg, "scripts/x.py")["level"] == "info"
 
 
-def test_legacy_user_toml_converted_once(project, home):
-    home.mkdir(parents=True)
-    (home / "config.toml").write_text('level = "strict"\n[checks.complexity.ccn]\nwarn = 3\n')
-    cfg, warnings = load_config(project)
-    assert cfg["level"] == "strict" and cfg["checks"]["complexity"]["ccn"]["warn"] == 3
-    assert json.loads((home / "config.json").read_text())["level"] == "strict"
-    assert not (home / "config.toml").exists() and (home / "config.toml.migrated").is_file()
-    assert any("config.toml" in w for w in warnings)
-    cfg, warnings = load_config(project)  # second run is a no-op
-    assert cfg["level"] == "strict" and warnings == []
-
-
-def test_legacy_project_toml_converted_never_overwriting(project):
-    claude = project / ".claude"
-    (claude / "code-guard.toml").write_text('level = "info"\n')
-    (claude / "code-guard.local.toml").write_text('level = "strict"\n')
-    write_json(claude / "code-guard.local.json", {"level": "off"})
-    cfg, _ = load_config(project)
-    assert json.loads((claude / "code-guard.json").read_text()) == {"level": "info"}
-    assert (claude / "code-guard.toml.migrated").is_file()
-    # The JSON target already existed: it wins and the old TOML is left untouched.
-    assert cfg["level"] == "off" and (claude / "code-guard.local.toml").is_file()
-
-
-def test_bad_legacy_toml_is_left_alone(project):
-    (project / ".claude" / "code-guard.toml").write_text("level = [")
-    cfg, warnings = load_config(project)
-    assert cfg["level"] == "warn" and warnings
-    assert (project / ".claude" / "code-guard.toml").is_file()
-    assert not (project / ".claude" / "code-guard.json").exists()
-
-
 def test_levels_and_actions_override():
     assert action_for({"level": "strict"}, "error") == "block"
     assert action_for({"level": "info"}, "warn") == "log"
@@ -151,23 +119,13 @@ def test_session_id_cannot_escape_sessions_dir(home):
     assert session.pop("../../evil") == ["/a.py"]
 
 
-def test_prune_drops_stale_sessions_and_legacy_files(home):
+def test_prune_drops_stale_sessions(home):
     session.touch("old", "/a.py")
     session.touch("new", "/b.py")
     sessions = home / "state" / "sessions"
-    (sessions / "legacy.json").write_text("{}")
-    (sessions / "legacy.tmp").write_text("{}")
-    for stale in ("old", "legacy.json", "legacy.tmp"):
-        os.utime(sessions / stale, (0, 0))
+    os.utime(sessions / "old", (0, 0))
     session.prune()
     assert sorted(p.name for p in sessions.iterdir()) == ["new"]
-
-
-def test_sessions_live_under_plugin_home_state(home, monkeypatch, tmp_path):
-    monkeypatch.setenv("CODE_GUARD_STATE_DIR", str(tmp_path / "ignored"))
-    session.touch("s1", "/a.py")
-    assert (home / "state" / "sessions" / "s1").is_dir()
-    assert not (tmp_path / "ignored").exists()
 
 
 def test_default_home_is_under_user_home(monkeypatch, tmp_path):
@@ -201,17 +159,6 @@ def test_data_dirs_and_config_path(home):
         plugin_home.data_dir("other")
 
 
-def test_legacy_sessions_dir_moved_once(home):
-    old = home / "sessions"
-    old.mkdir(parents=True)
-    (old / "s1.json").write_text(json.dumps({"files": ["/a.py"], "updated": 0}))
-    plugin_home.migrate_legacy_layout()
-    assert not old.exists() and (home / "state" / "sessions" / "s1.json").is_file()
-    old.mkdir()
-    plugin_home.migrate_legacy_layout()  # target exists: never merged or overwritten
-    assert old.is_dir()
-
-
 def test_write_json_atomic_sorted_and_leaves_no_temp(tmp_path):
     target = tmp_path / "d" / "x.json"
     plugin_home.write_json_atomic(target, {"b": 1, "a": {"c": 2}})
@@ -230,16 +177,6 @@ def test_write_text_atomic_failure_keeps_old_and_removes_temp(tmp_path, monkeypa
     with pytest.raises(OSError):
         plugin_home.write_text_atomic(target, "new")
     assert target.read_text() == "old" and [p.name for p in tmp_path.iterdir()] == ["x.txt"]
-
-
-def test_legacy_toml_conversion_leaves_no_temp(project):
-    claude = project / ".claude"
-    (claude / "code-guard.toml").write_text('level = "info"\n')
-    load_config(project)
-    assert sorted(p.name for p in claude.iterdir()) == [
-        "code-guard.json",
-        "code-guard.toml.migrated",
-    ]
 
 
 def test_log_line_appends_and_caps_size(home):

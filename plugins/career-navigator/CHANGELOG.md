@@ -2,25 +2,9 @@
 
 ## 0.2.0 — 2026-11-27
 
-- Storage now follows the shared plugin-home layout under
-  `~/.shadetree-ai-plugins/career-navigator/` (honors `SHADETREE_AI_PLUGINS_HOME`).
-  On first use the old flat files move once, never overwriting existing data:
-  - `~/.shadetree-ai-plugins/career-navigator/student_profile.json` ->
-    `~/.shadetree-ai-plugins/career-navigator/state/student_profile.json`
-  - `~/.shadetree-ai-plugins/career-navigator/student_preferences.json` ->
-    `~/.shadetree-ai-plugins/career-navigator/state/student_preferences.json`
-  - a `"preferences"` key in `config.json` (from pre-release 0.2.0 builds) moves
-    once to `state/student_preferences.json` when that file is absent, and the
-    key is then removed from `config.json`.
-- The server log moved from
-  `~/.shadetree-ai-plugins/shadetree-ai-plugins-career-navigator/shadetree-ai-plugins-career-navigator.log` to
-  `~/.shadetree-ai-plugins/career-navigator/logs/shadetree-ai-plugins-career-navigator.log`.
-  The old log moves once, under the same name, at server startup before the new
-  log opens, and its emptied directory is removed.
-- The legacy move runs once at server startup instead of on every profile or
-  preferences access. When the `"preferences"` key was the only thing in
-  `config.json`, the emptied `config.json` is deleted (the plugin has no
-  settings). An invalid `config.json` is never rewritten.
+- Data now lives in `~/.shadetree-ai-plugins/career-navigator/` (config.json, state/,
+  logs/; honors `SHADETREE_AI_PLUGINS_HOME`). Earlier data is not moved; the plugin
+  starts fresh.
 - New `check_setup` tool: the plugin home, `config.json` status (`exists`,
   `valid`), the `state` and `logs` directories, and which state files exist.
   Start with it; `career_status` now also returns `home`.

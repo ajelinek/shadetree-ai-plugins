@@ -9,7 +9,6 @@ from typing import Any, TextIO
 
 from .config import (
     LEVELS,
-    convert_legacy_toml,
     find_root,
     layer_paths,
     load_config,
@@ -24,7 +23,7 @@ SET_USAGE = "usage: python -m shadetree_ai_plugins_code_guard set user|project|l
 def doctor(args: list[str], cwd: Path, out: TextIO) -> int:
     """Print the home, each layer's status and the effective level; 1 if a layer is invalid."""
     root = find_root(cwd)
-    cfg, warnings = load_config(root)  # also performs any pending legacy conversion
+    cfg, warnings = load_config(root)
     print(f"home: {home_root() / PLUGIN}", file=out)
     print(f"project root: {root}", file=out)
     invalid = False
@@ -72,9 +71,6 @@ def set_value(args: list[str], cwd: Path, out: TextIO) -> int:
     if key == "level" and value not in LEVELS:
         return _refuse(out, f"level must be one of {', '.join(LEVELS)}")
     path = paths[layer_name]
-    note = convert_legacy_toml(path)
-    if note:
-        print(f"code-guard: {note}", file=out)
     layer, problem = read_layer(path)
     if problem:
         return _refuse(out, f"{path} is invalid ({problem}); fix it by hand first")

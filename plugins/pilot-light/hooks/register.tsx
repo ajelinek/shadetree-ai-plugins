@@ -54,7 +54,6 @@ import {
   parseRecord,
   parseWhere,
   recentMonths,
-  relocated,
   sessionPath,
   statusColor,
   statusMark,
@@ -73,7 +72,6 @@ import {
   changeSetting,
   homeOf,
   jsonText,
-  legacyOptions,
   settingsText,
   tempPath,
   MINUTE,
@@ -113,12 +111,10 @@ const hubView = atom({ plugin: 'pilot-light', key: 'hubView' } as const, EMPTY_V
 
 const CARD = 'pilot-light-handoff'
 const HUB = 'hub'
-/** state/ file of archived ids the hub hides, shared by every session's hub (0.4 kept it in $.store). */
+/** state/ file of archived ids the hub hides, shared by every session's hub. */
 const HIDDEN_FILE = 'hidden.json'
-/** state/ file of `{ [sessionId]: CacheClock }`, so a restart keeps the cache gauge (0.4 kept it in $.store). */
+/** state/ file of `{ [sessionId]: CacheClock }`, so a restart keeps the cache gauge. */
 const CLOCKS_FILE = 'clocks.json'
-/** What 0.4 kept in the host's $.store, each moved once into its state/ file: [store key, file]. */
-const STORE_FILES = [['hub-hidden', HIDDEN_FILE], ['clocks', CLOCKS_FILE]] as const
 const INBOX_MS = 5_000
 const UNDO_MS = 10_000
 const MCP_SESSIONS = 'ccd_session_mgmt'
@@ -130,9 +126,6 @@ const FOOTER_SHORT = '1-9 open · a/b/c j i s m x · 0 ready'
 type HubElements = Pick<Elements['terminal'], 'Box' | 'Text' | 'Button' | 'Input'>
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'MultiEdit'])
 
-/** What pilot-light 0.4 kept in CLAUDE_PLUGIN_DATA, moved into the home's state/ once. */
-const LEGACY_DIRS = ['sessions', 'handoffs', 'inbox'] as const
-
 /** `<home>/<kind>`, as common's data_dir: state/ is shared by every host on the machine and kept across updates. */
 async function dataDir($: EngineInterface, kind: 'state'): Promise<string> {
   return join(homeOf(await $.process.hookEnv()), kind)
@@ -142,53 +135,11 @@ async function configPath($: EngineInterface): Promise<string> {
   return join(homeOf(await $.process.hookEnv()), 'config.json')
 }
 
-/**
- * Once per load, before any record is read: the home made private, the hidden ids and clocks 0.4 kept
- * in $.store copied to their state/ files, and each folder 0.4 kept in CLAUDE_PLUGIN_DATA moved into
- * state/ where state/ has none yet (never over, never merged).
- */
-async function migrateHome($: EngineInterface): Promise<string[]> {
-  const env = await $.process.hookEnv()
-  const home = homeOf(env)
-  const state = join(home, 'state')
-  await $.process.run(['mkdir', '-p', state]).catch(() => null)
+/** Once per load, before any record is read: state/ made and the home made private. */
+async function prepareHome($: EngineInterface): Promise<void> {
+  const home = homeOf(await $.process.hookEnv())
+  await $.process.run(['mkdir', '-p', join(home, 'state')]).catch(() => null)
   await $.process.run(['chmod', '700', home]).catch(() => null)
-  const moved = await migrateStore($, state)
-  const old = env.CLAUDE_PLUGIN_DATA
-  if (!old || old === home || old.startsWith(`${home}/`)) return moved
-  for (const name of LEGACY_DIRS) {
-    const from = join(old, name)
-    const to = join(state, name)
-    if (!(await $.fs.exists(from)) || (await $.fs.exists(to))) continue
-    const r = await $.process.run(['mv', from, to]).catch(() => null)
-    moved.push(r?.exitCode === 0 ? `${from} -> ${to}` : `failed: ${from}`)
-  }
-  return moved
-}
-
-/** Each $.store value 0.4 kept, written to its state/ file where there is none yet, then dropped from the store. */
-async function migrateStore($: EngineInterface, state: string): Promise<string[]> {
-  const moved: string[] = []
-  for (const [key, file] of STORE_FILES) {
-    const to = join(state, file)
-    if (await $.fs.exists(to).catch(() => true)) continue
-    const value: unknown = await $.store.get(key).catch(() => undefined)
-    if (value === undefined) continue
-    try {
-      await writeJsonAtomic($, to, value)
-      await $.store.delete(key).catch(() => undefined)
-      moved.push(`$.store ${key} -> ${to}`)
-    } catch {
-      moved.push(`failed: $.store ${key}`)
-    }
-  }
-  return moved
-}
-
-/** A record as read from disk, its handoff path moved with the 0.4 handoffs folder. */
-async function homed($: EngineInterface, r: SessionRecord): Promise<SessionRecord> {
-  const old = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
-  return old ? relocated(r, join(old, 'handoffs'), join(await dataDir($, 'state'), 'handoffs')) : r
 }
 
 /**
@@ -274,20 +225,10 @@ async function updateState($: EngineInterface, file: string, change: (state: Rec
   await Promise.resolve($.ui.log(`pilot-light: state/${file} is unreadable, so it is not updated; fix or remove it`)).catch(() => undefined)
 }
 
-/**
- * The settings, defaults filled; with no config.json yet, seeded once from the pluginConfigs 0.4 read.
- * An unreadable config.json gives the defaults and is never written.
- */
+/** The settings, defaults filled. A missing or unreadable config.json gives the defaults and is never written. */
 async function loadOptions($: EngineInterface): Promise<Options> {
   const config = await readConfig($)
-  if (config === 'invalid') return readOptions(undefined)
-  if (config !== 'missing') return readOptions(config)
-  const home = (await $.process.hookEnv()).HOME
-  const settings = home ? await $.fs.read(join(home, '.claude', 'settings.json')).catch(() => '') : ''
-  const legacy = legacyOptions(settings)
-  // The seeded values apply to this session even when they couldn't be saved; the next start tries again.
-  if (legacy) await writeConfig($, legacy).catch(err => $.ui.log(`pilot-light: settings not seeded: ${err instanceof Error ? err.message : String(err)}`))
-  return readOptions(legacy)
+  return readOptions(typeof config === 'string' ? undefined : config)
 }
 
 /** /pilot set: the change saved into config.json (other keys kept), and live in this session. */
@@ -320,7 +261,7 @@ async function loadRecords($: EngineInterface, months: number): Promise<SessionR
     for (const entry of await $.fs.list(dir)) {
       if (entry.kind !== 'file' || !entry.name.endsWith('.json')) continue
       const r = parseRecord(await $.fs.read(join(dir, entry.name)).catch(() => ''))
-      if (r) out.push(await homed($, r))
+      if (r) out.push(r)
     }
   }
   return out
@@ -902,10 +843,9 @@ export const register: Register = on => {
   let isInteractive = false
   on('session.start', async ($, e, next) => {
     isInteractive = e.isInteractive
-    // The home first: 0.4's data moved in and the settings read, before any record or option is used. Fail open.
+    // The home first and the settings read, before any record or option is used. Fail open.
     try {
-      const moved = await migrateHome($)
-      if (moved.length > 0) void Promise.resolve($.ui.log(`pilot-light: moved into the plugin home: ${moved.join('; ')}`)).catch(() => undefined)
+      await prepareHome($)
       opts = await loadOptions($)
       thresholds = thresholdsOf(opts)
     } catch (err) {
@@ -1082,10 +1022,7 @@ export const register: Register = on => {
       const id = await $.session.id()
       const now = await $.clock.now()
       const held = await read($, record)
-      // A reload onto this version keeps the record, whose handoff may sit in the moved 0.4 folder.
-      const kept = held ? await homed($, held) : null
-      if (kept && kept !== held) await update($, record, () => kept)
-      if (!kept || kept.id !== id) {
+      if (!held || held.id !== id) {
         const fresh = withLive({ ...(await startRecord($)), surface }, 'idle', now)
         await update($, record, () => fresh)
       }

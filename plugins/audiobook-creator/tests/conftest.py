@@ -3,8 +3,7 @@
 `server` calls `get_logger` at import, before any fixture runs, so the plugin
 home is pointed at a throwaway directory at collection time. HOME itself is
 left alone at collection (changing it would leak into other plugins' tests in
-a repo-wide run); the legacy migration that reads `~/.cache/...` runs only from
-`__main__`, never on import. Each test then gets its own HOME and plugin home.
+a repo-wide run). Each test then gets its own HOME and plugin home.
 """
 
 import os

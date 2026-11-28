@@ -4,7 +4,7 @@
 > [0.4.0 — the hub](pilot-light-0.4.0-hub-design.md). This file covers the
 > original band and cache modes (0.1–0.2).
 >
-> **Storage moved in 0.5.0:** everything is under `~/.shadetree-ai-plugins/pilot-light/` — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `CLAUDE_PLUGIN_DATA`, `userConfig` or `$.store`). See the [README](../plugins/pilot-light/README.md#your-data).
+> **Storage since 0.5.0:** everything is under `~/.shadetree-ai-plugins/pilot-light/` — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `CLAUDE_PLUGIN_DATA`, `userConfig` or `$.store`). See the [README](../plugins/pilot-light/README.md#your-data).
 
 *Working name. See §1 for the shortlist.*
 

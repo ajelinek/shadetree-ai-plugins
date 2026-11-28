@@ -236,24 +236,6 @@ function sortedKeys(value: unknown): unknown {
   return Object.fromEntries(Object.keys(value).sort().map(k => [k, sortedKeys((value as Record<string, unknown>)[k])]))
 }
 
-/** A JSON file's text as an object: missing, invalid or not an object is `{}`. */
-export function parseObject(text: string): Record<string, unknown> {
-  try {
-    const value: unknown = JSON.parse(text)
-    return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
-}
-
-/** The settings 0.4 kept in a Claude settings.json under `pluginConfigs` (`pilot-light` or `pilot-light@<marketplace>`). */
-export function legacyOptions(settingsText: string): Record<string, unknown> | undefined {
-  const entry = entriesOf(parseObject(settingsText).pluginConfigs).find(([k]) => k === PLUGIN || k.startsWith(`${PLUGIN}@`))
-  const options = entriesOf((entry?.[1] as { options?: unknown } | undefined)?.options)
-  const known = options.filter(([k]) => (SETTING_KEYS as readonly string[]).includes(k))
-  return known.length > 0 ? Object.fromEntries(known) : undefined
-}
-
 /** The settings with `key` changed, or why the value doesn't fit. */
 export function changeSetting(current: Options, key: keyof Options, value: string | number | boolean): Options | string {
   const changed = readOptions({ ...current, [key]: value })

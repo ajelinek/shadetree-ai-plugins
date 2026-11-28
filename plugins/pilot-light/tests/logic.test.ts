@@ -14,7 +14,6 @@ import {
   isWarmEligible,
   homeOf,
   jsonText,
-  legacyOptions,
   parseCommand,
   parseHub,
   readOptions,
@@ -188,13 +187,6 @@ test('the home is SHADETREE_AI_PLUGINS_HOME (or ~/.shadetree-ai-plugins), then p
   expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: ' /x' })).toBe(' /x/pilot-light')
   expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '' })).toBe('/home/u/.shadetree-ai-plugins/pilot-light')
   expect(() => homeOf({})).toThrow('HOME')
-})
-
-test('the old pluginConfigs options are read from settings.json text, known keys only', () => {
-  const text = JSON.stringify({ pluginConfigs: { 'pilot-light@m': { options: { coldConfirm: 'warn', x: 1 } } } })
-  expect(legacyOptions(text)).toEqual({ coldConfirm: 'warn' })
-  expect(legacyOptions('{ not json')).toBeUndefined()
-  expect(legacyOptions(JSON.stringify({ pluginConfigs: { other: { options: { alerts: 'all' } } } }))).toBeUndefined()
 })
 
 test('/pilot settings and /pilot set <key> <value> parse, the key in any case', () => {

@@ -32,7 +32,7 @@ from typing import Any
 from fastmcp import FastMCP
 from shadetree_ai_plugins_common import data_dir, get_logger, home_status, state_dir
 
-from .home import LOGGER_NAME, PLUGIN, migrate_legacy_layout
+from .home import LOGGER_NAME, PLUGIN
 from .matching import rank_occupations, riasec_labels, validate_riasec_codes
 from .onet_data import RIASEC_CODES, find_by_soc_code, load_occupations
 from .preferences_store import (
@@ -54,11 +54,7 @@ from .profile_store import (
     save_profile,
 )
 
-# Before get_logger opens the log, so a pre-0.2.0 log moves under the same name.
-_migrated = migrate_legacy_layout()
 logger = get_logger(LOGGER_NAME, home=PLUGIN)
-for _line in _migrated:
-    logger.info("migrated %s", _line)
 
 mcp = FastMCP(
     name="shadetree-ai-plugins-career-navigator",

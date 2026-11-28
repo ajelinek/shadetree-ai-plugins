@@ -82,8 +82,6 @@ Everything this plugin keeps is in `~/.shadetree-ai-plugins/iphone/` (set
 `SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
 
 - `config.json` — the trusted-contacts list, under the `trusted_contacts` key
-- `state/legacy/` — the old `trusted_contacts.json`, set aside at startup
-  (converted or not)
 - `logs/` — `shadetree-ai-plugins-iphone.log`
 
 Your Messages, call history, and Contacts databases are only read, never copied

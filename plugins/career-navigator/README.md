@@ -53,9 +53,6 @@ Everything this plugin keeps is in `~/.shadetree-ai-plugins/career-navigator/` (
 Uninstalling the plugin keeps this folder. For a clean removal, delete
 `~/.shadetree-ai-plugins/career-navigator/`.
 
-Version 0.2.0 moved the older flat files (and a pre-release `config.json`
-`"preferences"` key) into `state/` once, never overwriting existing data.
-
 ## What's inside
 
 - `.claude-plugin/plugin.json` / `.mcp.json` — plugin + MCP server manifest
@@ -74,14 +71,14 @@ Version 0.2.0 moved the older flat files (and a pre-release `config.json`
   loading and RIASEC-overlap/keyword ranking logic.
 - `src/shadetree_ai_plugins_career_navigator/profile_store.py` /
   `preferences_store.py` — read/write for the two local state files; `home.py`
-  owns the plugin home and the one-time move of the pre-0.2.0 layout.
+  names the plugin home.
 - `src/shadetree_ai_plugins_career_navigator/data/onet_occupations.json` — the bundled,
   pre-processed O*NET 30.3 extract (923 occupations, ~1.3MB).
 - `scripts/enrich_onet_dataset.py` — re-runnable script that joins O*NET's
   `task_ratings`/`work_styles` tables onto the dataset above (the `tasks`/
   `top_work_styles` fields); see onet-data.md for how to re-run it.
 - `src/shadetree_ai_plugins_common` — bundled copy of the repo's shared helpers (logging,
-  plugin home, JSON storage and migration helpers).
+  plugin home, JSON storage helpers).
 - `tests/conftest.py` — points `SHADETREE_AI_PLUGINS_HOME` at a temp dir so
   no test touches the real home.
 - `tests/test_server.py` — in-memory tests against a small synthetic

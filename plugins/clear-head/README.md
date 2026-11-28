@@ -37,6 +37,4 @@ Everything this plugin keeps is in `~/.shadetree-ai-plugins/clear-head/` (set
 Uninstalling the plugin keeps this folder. For a clean removal, delete
 `~/.shadetree-ai-plugins/clear-head/`.
 
-State from 0.1.0 is moved from `~/.local/state/gtd/` on first use; an environment folder that already exists in the new location is never overwritten.
-
 Design notes: [design](../../docs/clear-head-design.md) and [architecture](../../docs/clear-head-architecture.md).

@@ -31,8 +31,6 @@ Layers, later wins: plugin defaults, user
 `${SHADETREE_AI_PLUGINS_HOME:-$HOME/.shadetree-ai-plugins}/code-guard/config.json`, project
 `<project>/.claude/code-guard.json` (commit it), local `<project>/.claude/code-guard.local.json`
 (gitignore it), env `CODE_GUARD_LEVEL`. All layers are JSON objects; maps merge, lists replace.
-Older `.toml` files in those places are converted to `.json` once, automatically, and renamed to
-`<name>.toml.migrated`.
 
 ```json
 {
@@ -80,9 +78,7 @@ up, run `doctor`. It prints the plugin home, each config layer (`user`, `project
 `ok`, `missing` or `invalid` with its path, `CODE_GUARD_LEVEL` if set, the effective level, and
 any config warnings. Exit 1 means a layer is invalid: show the user the problem; it is ignored
 until fixed. If `uv` itself is missing, the SessionStart hook has already said how to install it.
-`doctor` changes nothing except the one-time legacy conversion: a pre-0.2 `.toml` layer becomes
-JSON (the old file is renamed to `<old>.migrated`), and a pre-0.2 `<home>/sessions/` moves to
-`<home>/state/sessions/`.
+`doctor` changes no settings or data.
 
 ## Changing a setting
 

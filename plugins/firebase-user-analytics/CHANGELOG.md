@@ -2,15 +2,7 @@
 
 ## 0.2.0 — 2026-11-27
 
-- Data now follows the shared plugin-home layout under
-  `~/.shadetree-ai-plugins/firebase-user-analytics/` (root movable with `SHADETREE_AI_PLUGINS_HOME`):
-  - `cache.db` -> `state/users.sqlite3` (cached users and refresh history together;
-    now opened in WAL mode with a busy timeout)
-  - `exports/` -> `state/exports/`
-  - `config.json` stays in place and is now written atomically.
-- Existing files (including a `cache/cache.db` from a pre-release build, with any
-  `-wal`/`-shm` files) move once when the server starts; an existing target is never
-  overwritten.
+- Data now lives in `~/.shadetree-ai-plugins/firebase-user-analytics/` (config.json, state/, ...). Earlier data is not moved; the plugin starts fresh.
 - `check_setup` reports the plugin `home` and whether `config.json` exists and is valid
   (replacing `configPath`). An invalid `config.json` is never overwritten: writes return
   an error naming the file.

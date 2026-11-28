@@ -41,8 +41,6 @@ from .setup_check import models_present, setup_report
 from .synthesis import slugify
 from .voices import MAX_SPEED, MIN_SPEED
 
-# The one-time legacy move runs in __main__ before this module is imported, so
-# importing the server (tests, fastmcp dev) never touches files under HOME.
 logger = get_logger(LOGGER_NAME, home=PLUGIN)
 
 mcp = FastMCP(

@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-# Point the plugin home at a throwaway dir before any plugin import: server.py migrates
-# the legacy layout at import time, and no test may touch the real home.
+# Point the plugin home at a throwaway dir before any plugin import: no test may touch
+# the real home.
 os.environ["SHADETREE_AI_PLUGINS_HOME"] = tempfile.mkdtemp(prefix="firebase-user-analytics-tests-")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))

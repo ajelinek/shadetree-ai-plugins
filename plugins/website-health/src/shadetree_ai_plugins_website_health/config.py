@@ -18,8 +18,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from shadetree_ai_plugins_common import paths
 from shadetree_ai_plugins_common.storage import (
     ConfigError,
-    load_project_config,
-    read_json,
     write_json_atomic,
 )
 
@@ -207,47 +205,3 @@ def remove_site(name: str) -> bool:
         save(data)
     return removed
 
-
-LEGACY_PROJECT_FILE = "website-health-analytics.json"
-
-
-def project_import_source(project_root: Path) -> dict[str, Any]:
-    """The project's import file: ``.claude/website-health.json`` + ``.local.json``,
-    falling back to the old skill's ``.claude/website-health-analytics.json``."""
-    data = load_project_config(PLUGIN, project_root)
-    if data:
-        return data
-    legacy = read_json(Path(project_root) / ".claude" / LEGACY_PROJECT_FILE, {})
-    return legacy if isinstance(legacy, dict) else {}
-
-
-def import_legacy(source: Path | dict[str, Any]) -> dict[str, Any]:
-    """Map a skills-stash site file (a path or its parsed JSON) onto site configs."""
-    legacy = source if isinstance(source, dict) else json.loads(
-        source.read_text(encoding="utf-8"))
-    imported = {}
-    for entry in legacy.get("sites", []):
-        name = re.sub(r"[^a-z0-9_-]", "-", str(entry.get("name", "site")).lower())[:40]
-        gsc = entry.get("gscSiteUrl")
-        url = entry.get("url") or (gsc if gsc and gsc.startswith("http") else None)
-        if not url and gsc and gsc.startswith("sc-domain:"):
-            url = "https://" + gsc.removeprefix("sc-domain:")
-        changes = {"url": url, "timezone": legacy.get("timezone", "UTC"),
-                   "ga4PropertyId": entry.get("ga4PropertyId"), "gscSiteUrl": gsc,
-                   "githubRepos": legacy.get("githubRepos", [])}
-        corr = legacy.get("correlation") or {}
-        changes["correlation"] = {k: corr[k] for k in ("windowHours", "bufferHours") if k in corr}
-        thresholds = {}
-        for metric, cfg in (legacy.get("anomalyThresholds") or {}).items():
-            renamed = LEGACY_METRICS.get(metric)
-            if renamed:
-                thresholds[renamed] = cfg
-        changes["anomalyThresholds"] = thresholds
-        imported[name] = upsert_site(name, {k: v for k, v in changes.items() if v})
-    return imported
-
-
-LEGACY_METRICS = {
-    "sessions": "ga4.sessions", "conversions": "ga4.keyEvents", "signups": "firebase_auth.signups",
-    "clicks": "gsc.clicks", "impressions": "gsc.impressions", "avgPosition": "gsc.position",
-}
