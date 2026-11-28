@@ -1,7 +1,7 @@
 // Pure decisions behind pilot-light: TTLs, when to act, command parsing, status text.
 import type { TurnUsage } from 'claude-code'
 
-import type { CacheClock, ColdConfirm, Mode, ModeKind, Options, Usage, Window } from '../types'
+import type { CacheClock, ColdConfirm, Handoff, LimitKind, Mode, ModeKind, Options, Usage, Window } from '../types'
 import { DEFAULT_HOURS, HOUR_CHOICES, clockTime, duration, handoffName, hoursLabel } from './format'
 import { join } from './handoffs'
 
@@ -156,10 +156,12 @@ export function readOptions(o: Readonly<Record<string, unknown>> | undefined): O
   const cold = o?.coldConfirm as ColdConfirm
   const kind = o?.defaultMode as ModeKind
   const tax = Number(o?.cacheTaxTokens)
+  const limit = o?.limitHandoff
   return {
     coldConfirm: COLD_MODES.includes(cold) ? cold : 'ask',
     cacheTaxTokens: Number.isFinite(tax) && tax >= 0 ? tax : 20_000,
     defaultMode: KINDS.includes(kind) ? kind : 'off',
+    limitHandoff: typeof limit === 'number' && limit >= 0 && limit <= 100 ? limit : 98,
   }
 }
 
@@ -168,6 +170,7 @@ export const SETTING_KEYS: readonly (keyof Options)[] = [
   'coldConfirm',
   'cacheTaxTokens',
   'defaultMode',
+  'limitHandoff',
 ]
 
 const PLUGIN = 'pilot-light'
@@ -259,4 +262,40 @@ export function coldText(check: { coldForMs: number; tokens: number }, handoffPa
 
 function entriesOf(map: unknown): [string, unknown][] {
   return typeof map === 'object' && map !== null && !Array.isArray(map) ? Object.entries(map) : []
+}
+
+const WINDOW_MS: Record<LimitKind, number> = { five: 5 * HOUR, seven: 7 * 24 * HOUR }
+const LIMIT_NAME: Record<LimitKind, string> = { five: '5-hour', seven: '7-day' }
+
+/** A window's key: its reset time, or 0 when the limit names none. */
+export function limitKey(w: Window): number {
+  return w.resetsAt ?? 0
+}
+
+/**
+ * The usage windows at or past `threshold` % that still need a limit handoff from this session: not
+ * tried for this window already (`tried`), and with no `limit` handoff from `selfId` written since the
+ * window began (so a restart doesn't write a second). Empty when `threshold` is 0 (off).
+ */
+export function limitsDue(
+  u: Usage,
+  threshold: number,
+  tried: Readonly<Partial<Record<LimitKind, number>>>,
+  written: readonly Pick<Handoff, 'sessionId' | 'trigger' | 'writtenAt'>[],
+  selfId: string,
+  now: number,
+): LimitKind[] {
+  if (threshold <= 0) return []
+  return (['five', 'seven'] as const).filter(kind => {
+    const w = u[kind]
+    if (!w || w.pct < threshold) return false
+    if (tried[kind] === limitKey(w)) return false
+    const start = (w.resetsAt ?? now) - WINDOW_MS[kind]
+    return !written.some(h => h.sessionId === selfId && h.trigger === 'limit' && h.writtenAt >= start)
+  })
+}
+
+/** `the 5-hour limit is at 92%`, for the prompt and the toast; both when both are due. */
+export function limitText(u: Usage, kinds: readonly LimitKind[]): string {
+  return kinds.map(k => `the ${LIMIT_NAME[k]} limit is at ${Math.round(u[k]?.pct ?? 0)}%`).join(' and ')
 }

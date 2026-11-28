@@ -45,13 +45,13 @@ export const WRITE_1H = {
   ephemeral_5m_input_tokens: 0,
 }
 
-/** `env` is what `$.process.hookEnv()` answers; `config` is config.json's content (with the engine's own fs). */
-export type EngineOpts = { fs?: false; env?: Record<string, string>; config?: Record<string, unknown> }
+/** `env` is what `$.process.hookEnv()` answers; `config` is config.json's content (with the engine's own fs); `usage` replaces USAGE. */
+export type EngineOpts = { fs?: false; env?: Record<string, string>; config?: Record<string, unknown>; usage?: unknown }
 
 export function engine(on: On, opts: EngineOpts = {}) {
   on('command.register', () => ({ value: { command: 'pilot' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('session.usage', () => ({ value: USAGE }))
+  on('session.usage', () => ({ value: (opts.usage ?? USAGE) as typeof USAGE }))
   const submitted: string[] = []
   on('prompt.submit', (_, e) => {
     submitted.push(e.text)

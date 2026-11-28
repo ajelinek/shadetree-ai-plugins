@@ -86,6 +86,7 @@ A missing setting takes its default.
 | `coldConfirm` | `ask`, `warn`, `off` | `ask` | `ask` shows the Send/Cancel dialog; `warn` shows a toast and sends; `off` does nothing |
 | `cacheTaxTokens` | number | `20000` | Only check cold sends whose context is at least this many tokens |
 | `defaultMode` | `off`, `warm`, `handoff`, `both` | `off` | The mode each session starts in |
+| `limitHandoff` | number, 0–100 | `98` | Write a handoff when the 5-hour or 7-day limit reaches this % used; `0` turns it off |
 
 ## Handoffs
 
@@ -95,6 +96,18 @@ what's in flight, the decisions made, and the next step. Write one now with
 write one before the cache expires. Nothing is written on `/clear` or when a
 session ends.
 
+### Near a usage limit
+
+On a subscription, when the 5-hour or 7-day limit reaches **98% used**
+(`limitHandoff`), pilot-light writes a handoff on its own, whatever the mode,
+so the work can pick up in a fresh session after the limit resets. A toast
+gives its path. It is written when the turn ends, since a handoff can't be
+forked while a reply is still streaming; at most one per session for each
+5-hour or 7-day window, even across a restart. `claude -p` runs never write
+one. Set `/pilot set limitHandoff 0` to turn it off, or pick another
+percentage: leave room, since a turn that reaches 100% stops before the
+handoff can be written.
+
 ```
 ~/.shadetree-ai-plugins/pilot-light/state/handoffs/YYYY-MM/handoff-YYYYMMDD-HHMMSS-<slug>.md
 ```
@@ -102,7 +115,7 @@ session ends.
 Each handoff opens with a short header the model writes (`slug`, `status`,
 `reason`, `goal`, `lastStep`, `nextStep`, `open`, `files`), and pilot-light
 adds where it came from: `cwd`, `project`, `branch`, `sessionId`, `writtenAt`
-and `trigger` (`expiry` or `asked`). The status (complete, incomplete or
+and `trigger` (`expiry`, `asked` or `limit`). The status (complete, incomplete or
 blocked) is judged from the conversation and the task list. When the work is
 complete, the document is a completion summary instead of next steps.
 

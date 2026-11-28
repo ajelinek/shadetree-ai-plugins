@@ -1,14 +1,16 @@
 // The questions pilot-light asks over the session's own transcript.
 // Both name no effort and ask for haste, so the fork reads the main thread's
 // cached prefix instead of writing a new one.
-import type { HandoffHead, SessionStatus } from '../types'
+import type { HandoffHead, HandoffTrigger, SessionStatus } from '../types'
 
 export const PING_PROMPT =
   'You have no tools. Reply with the single word: ok. Answer immediately, without thinking it over.'
 
 export type HandoffAsk = {
-  /** Why it is written: the cache is about to expire, or the person asked. */
-  reason: 'expiry' | 'asked'
+  /** Why it is written: the cache is about to expire, the person asked, or a usage limit is near. */
+  reason: HandoffTrigger
+  /** For a limit handoff, which limit and how far used, as `the 5-hour limit is at 92%`. */
+  limit?: string
   focus?: string
   tasks?: { done: number; total: number }
 }
@@ -18,7 +20,9 @@ export function handoffPrompt(ask: HandoffAsk): string {
   const why =
     ask.reason === 'expiry'
       ? "The person has stepped away and this session's prompt cache is about to expire."
-      : 'The person asked for a handoff now, while the session goes on.'
+      : ask.reason === 'limit'
+        ? `This account is close to its usage limit (${ask.limit ?? 'a limit is nearly used up'}), so work may stop soon and pick up later in a fresh session.`
+        : 'The person asked for a handoff now, while the session goes on.'
   const focus = ask.focus ? `\nFocus the document on: ${ask.focus}\n` : ''
   const tasks = ask.tasks
     ? `\nThe session's task list shows ${ask.tasks.done} of ${ask.tasks.total} tasks done. Weigh that, but judge the status from the conversation itself.\n`
