@@ -11,11 +11,9 @@ import {
   coldText,
   dueAt,
   isMiss,
-  isWarmEligible,
   homeOf,
   jsonText,
   parseCommand,
-  parseHub,
   readOptions,
   rememberClock,
   storedClock,
@@ -149,35 +147,6 @@ test('remembered clocks keep only the newest entries, dropping malformed ones', 
   expect(rememberClock({ s1: clock(1) }, 's1', clock(2))).toEqual({ s1: clock(2) })
 })
 
-test('the hub options default, and bad values are ignored', () => {
-  const o = readOptions({})
-  expect([o.hubAtStart, o.alerts, o.stuckFailures, o.stuckMinutes, o.warmWhileWaiting]).toEqual([false, 'stuck-only', 3, 10, false])
-  const set = readOptions({ hubAtStart: true, alerts: 'all', stuckFailures: 5, stuckMinutes: 20, warmWhileWaiting: true })
-  expect([set.hubAtStart, set.alerts, set.stuckFailures, set.stuckMinutes, set.warmWhileWaiting]).toEqual([true, 'all', 5, 20, true])
-  const bad = readOptions({ hubAtStart: 'yes', alerts: 'loud', stuckFailures: 0, stuckMinutes: -1 })
-  expect([bad.hubAtStart, bad.alerts, bad.stuckFailures, bad.stuckMinutes]).toEqual([false, 'stuck-only', 3, 10])
-})
-
-test('/hub arguments: open, widget, snooze <minutes>, else usage', () => {
-  expect(parseHub('')).toEqual({ kind: 'open', isWidget: false })
-  expect(parseHub(' Widget ')).toEqual({ kind: 'open', isWidget: true })
-  expect(parseHub('snooze 30')).toEqual({ kind: 'snooze', minutes: 30 })
-  expect(parseHub('snooze')).toEqual({ kind: 'error', text: 'Usage: /hub snooze <minutes>' })
-  expect(parseHub('snooze -5')).toEqual({ kind: 'error', text: 'Usage: /hub snooze <minutes>' })
-  expect(parseHub('later')).toEqual({ kind: 'error', text: 'Usage: /hub | /hub widget | /hub snooze <minutes>' })
-})
-
-test('keep warm while waiting needs mode off, a warm 1-hour cache and a context worth keeping', () => {
-  const warm = { at: 0, ttlMs: HOUR, isGuess: false }
-  const base = { mode: OFF, cache: warm, now: 10 * MINUTE, ctxTokens: 84_000, cacheTaxTokens: 20_000 }
-  expect(isWarmEligible(base)).toBe(true)
-  expect(isWarmEligible({ ...base, mode: { ...OFF, kind: 'handoff' } })).toBe(false)
-  expect(isWarmEligible({ ...base, cache: { at: 0, ttlMs: 5 * MINUTE, isGuess: false } })).toBe(false)
-  expect(isWarmEligible({ ...base, now: 2 * HOUR })).toBe(false)
-  expect(isWarmEligible({ ...base, cache: null })).toBe(false)
-  expect(isWarmEligible({ ...base, ctxTokens: 1000 })).toBe(false)
-})
-
 test('the home is SHADETREE_AI_PLUGINS_HOME (or ~/.shadetree-ai-plugins), then pilot-light', () => {
   expect(homeOf({ HOME: '/home/u' })).toBe('/home/u/.shadetree-ai-plugins/pilot-light')
   expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '/tmp/x/' })).toBe('/tmp/x/pilot-light')
@@ -191,11 +160,11 @@ test('the home is SHADETREE_AI_PLUGINS_HOME (or ~/.shadetree-ai-plugins), then p
 
 test('/pilot settings and /pilot set <key> <value> parse, the key in any case', () => {
   expect(parseCommand('settings')).toEqual({ kind: 'settings' })
-  expect(parseCommand('set StuckMinutes 15')).toEqual({ kind: 'config', key: 'stuckMinutes', value: 15 })
-  expect(parseCommand('set hubAtStart true')).toEqual({ kind: 'config', key: 'hubAtStart', value: true })
-  expect(parseCommand('set alerts stuck-only')).toEqual({ kind: 'config', key: 'alerts', value: 'stuck-only' })
+  expect(parseCommand('set CacheTaxTokens 15000')).toEqual({ kind: 'config', key: 'cacheTaxTokens', value: 15000 })
+  expect(parseCommand('set defaultmode warm')).toEqual({ kind: 'config', key: 'defaultMode', value: 'warm' })
+  expect(parseCommand('set hubAtStart true').kind).toBe('error')
   expect(parseCommand('set nope 1').kind).toBe('error')
-  expect(parseCommand('set alerts').kind).toBe('error')
+  expect(parseCommand('set coldConfirm').kind).toBe('error')
 })
 
 test('an atomic write goes to a dot-named temp file beside its target', () => {

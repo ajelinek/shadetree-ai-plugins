@@ -64,7 +64,7 @@
     {
       "name": "pilot-light",
       "source": "./plugins/pilot-light",
-      "description": "One-row band: context, 5-hour and 7-day usage, and the prompt-cache clock, with keep-warm and handoff modes; a session tracker (last-handoff chip, /handoff, /where); and the hub: every session on this Mac sorted by what needs you, with answers, nudges, alerts, snooze, jump and archive from one pane. Off by default; needs Claude Code with mods (2.1.327+)."
+      "description": "One-row band: context, 5-hour and 7-day usage, and the prompt-cache clock, with keep-warm and handoff modes; and the Handoffs panel: find, read, resume and delete saved handoffs for this folder or every folder. Off by default; needs Claude Code with mods (2.1.327+)."
     }
   ]
 }

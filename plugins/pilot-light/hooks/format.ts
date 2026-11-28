@@ -1,5 +1,4 @@
-// Pure helpers for the band and the hub: colors, bar meters, durations, clock times, glyphs.
-import type { HubGroup } from '../types'
+// Pure helpers for the band and the panel: colors, bar meters, durations, clock times.
 
 export const ORANGE = '#f08a24'
 
@@ -49,78 +48,10 @@ export function clockTime(ms: number): string {
   return `${h}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-/** Local wall-clock time with a/p: `7:40p`. */
-export function clockShort(ms: number): string {
-  return `${clockTime(ms)}${new Date(ms).getHours() >= 12 ? 'p' : 'a'}`
-}
-
-/** Each hub group's glyph, so state never relies on color alone. */
-export const GLYPHS: Record<HubGroup | 'snoozed', string> = {
-  needs: '!',
-  stuck: '✗',
-  paused: '⏸',
-  working: '●',
-  ready: '✓',
-  idle: '○',
-  ended: '⨯',
-  snoozed: 'z',
-}
-
-export const GROUP_TITLES: Record<HubGroup, string> = {
-  needs: 'Needs you',
-  stuck: 'Stuck',
-  paused: 'Paused',
-  working: 'Working',
-  ready: 'Ready to archive',
-  idle: 'Idle',
-  ended: 'Ended',
-}
-
-export const GROUP_COLORS: Record<HubGroup, string> = {
-  needs: 'warning',
-  stuck: 'error',
-  paused: ORANGE,
-  working: 'suggestion',
-  ready: 'success',
-  idle: 'subtle',
-  ended: 'inactive',
-}
-
-const AMBER_MS = 5 * 60_000
-
-/** A waiting row's cache countdown: `cache 4m` (amber under 5 min), `cache cold` once expired. */
-export function cacheCountdown(
-  c: { at: string; ttlMs: number } | undefined,
-  now: number,
-): { text: string; color?: string; isCold: boolean } | undefined {
-  if (!c) return undefined
-  const left = Date.parse(c.at) + c.ttlMs - now
-  if (!Number.isFinite(left)) return undefined
-  if (left <= 0) return { text: 'cache cold', color: 'inactive', isCold: true }
-  return { text: `cache ${duration(left)}`, color: left < AMBER_MS ? ORANGE : undefined, isCold: false }
-}
-
 /** A line cut to `width` cells, an ellipsis last. */
 export function fit(text: string, width: number): string {
   const w = Math.max(1, Math.floor(width))
   return text.length > w ? `${text.slice(0, w - 1)}…` : text
-}
-
-/** Text broken into lines of at most `width` cells, at spaces where it can. */
-export function wrap(text: string, width: number): string[] {
-  const w = Math.max(8, Math.floor(width))
-  const lines: string[] = []
-  let line = ''
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    for (const piece of word.match(new RegExp(`.{1,${w}}`, 'g')) ?? []) {
-      if (line && line.length + 1 + piece.length > w) {
-        lines.push(line)
-        line = piece
-      } else line = line ? `${line} ${piece}` : piece
-    }
-  }
-  if (line) lines.push(line)
-  return lines
 }
 
 /** Hours as the picker spells them: `2½h`. */

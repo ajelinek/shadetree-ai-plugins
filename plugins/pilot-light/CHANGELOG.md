@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — 2026-11-27
+
+- The Handoffs panel replaces the hub. **H** on the band (or `/handoffs`, `/handoffs all`) opens it in **This folder**: handoffs written from the current folder and everything under it, newest first, two lines each (status, title, folder, age; then the next step). **All handoffs** adds other folders, older snapshots of a session, and files whose folder can't be told.
+- Select a handoff to read the whole document, rendered as Markdown in the panel (its frontmatter as a yaml block). **Resume** picks it up in this session, that snapshot even when a newer one exists; **Copy path**; **Delete** removes the file at once (`rm`, no Trash, no undo). **✎ Write handoff** in the panel and `/handoff [focus]` write one now.
+- The band chip shows the newest handoff another session wrote under this folder and opens it straight in the panel. The band's ✎ Handoff and Hub buttons are gone.
+- Each handoff is stamped as it is written: `cwd`, `project`, `branch`, `sessionId`, `writtenAt` and `trigger` (`expiry` or `asked`) join its frontmatter, so the file says where it came from. Files without a stamp list under All handoffs only.
+- Removed with the hub: `/hub`, its pane, widget, alerts and startup open; `/where`; session records (`state/sessions/`), the heartbeat, the inbox (`state/inbox/`) and `state/hidden.json`; cross-session replies, nudges, snooze, mark done and archive; keep-warm while waiting. The settings `hubAtStart`, `alerts`, `stuckFailures`, `stuckMinutes` and `warmWhileWaiting` are no longer read. Old files in those folders are left alone; delete them if you like.
+
 ## 0.5.0 — 2026-11-27
 
 - Data now lives in `~/.shadetree-ai-plugins/pilot-light/` (`config.json`, `state/` with `sessions/`, `handoffs/`, `inbox/`, `hidden.json`, `clocks.json`), shared by every host on the machine; `SHADETREE_AI_PLUGINS_HOME` moves the root and the home is `chmod 700`. Earlier data is not moved; the plugin starts fresh.

@@ -78,24 +78,32 @@ function listOf(value: string | undefined): string[] {
     .filter(Boolean)
 }
 
+/** A document's frontmatter fields (`key: value` lines) and the text after it; none gives `{}` and the whole text. */
+export function frontmatter(text: string): { fields: Record<string, string>; body: string } {
+  const t = text.trim()
+  const match = /^---\s*\n([\s\S]*?)\n---\s*\n?/.exec(t)
+  if (!match) return { fields: {}, body: t }
+  const fields: Record<string, string> = {}
+  for (const line of (match[1] ?? '').split('\n')) {
+    const kv = /^([A-Za-z]+):\s*(.*)$/.exec(line.trim())
+    if (kv?.[1]) fields[kv[1]] = (kv[2] ?? '').trim()
+  }
+  return { fields, body: t.slice(match[0].length) }
+}
+
 /**
  * Splits the fork's reply into its head and the document (frontmatter kept).
  * A reply with no frontmatter keeps its text and reads as status `unknown`.
  */
 export function parseHandoff(reply: string): { head: HandoffHead | null; slug: string; body: string } {
   const text = reply.trim()
-  const match = /^---\s*\n([\s\S]*?)\n---\s*\n?/.exec(text)
-  if (!match) {
+  if (!/^---\s*\n[\s\S]*?\n---/.test(text)) {
     const legacy = /^\s*SLUG:\s*(.+)\n/i.exec(text)
     if (legacy) return { head: null, slug: (legacy[1] ?? '').trim(), body: text.slice(legacy[0].length).trim() + '\n' }
     return { head: null, slug: 'session', body: text + '\n' }
   }
-  const fields: Record<string, string> = {}
-  for (const line of (match[1] ?? '').split('\n')) {
-    const kv = /^([A-Za-z]+):\s*(.*)$/.exec(line.trim())
-    if (kv?.[1]) fields[kv[1]] = (kv[2] ?? '').trim()
-  }
-  const status = fields.status as HandoffHead["status"]
+  const { fields } = frontmatter(text)
+  const status = fields.status as HandoffHead['status']
   const slug = fields.slug || 'session'
   if (!STATUSES.includes(status as SessionStatus)) return { head: null, slug, body: text + '\n' }
   const head: HandoffHead = {

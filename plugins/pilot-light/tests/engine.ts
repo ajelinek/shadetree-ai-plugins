@@ -93,11 +93,16 @@ export function files(on: On, opts: FilesOpts = {}) {
     return { value: undefined }
   })
   on('fs.exists', (_: unknown, e: any) => ({ value: disk.has(e.path) || [...disk.keys()].some(k => k.startsWith(`${e.path}/`)) }))
-  on('fs.list', (_: unknown, e: any) => ({
-    value: [...disk.keys()]
-      .filter(k => k.startsWith(`${e.path}/`) && !k.slice(e.path.length + 1).includes('/'))
-      .map(k => ({ name: k.slice(e.path.length + 1), kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false })),
-  }))
+  on('fs.list', (_: unknown, e: any) => {
+    const names = new Map<string, 'file' | 'dir'>()
+    for (const k of disk.keys()) {
+      if (!k.startsWith(`${e.path}/`)) continue
+      const rest = k.slice(e.path.length + 1)
+      const slash = rest.indexOf('/')
+      names.set(slash < 0 ? rest : rest.slice(0, slash), slash < 0 ? 'file' : 'dir')
+    }
+    return { value: [...names].map(([name, kind]) => ({ name, kind, size: 1, mtimeMs: 0, isLink: false })) }
+  })
   on('fs.read', (_: unknown, e: any) => ({ value: disk.get(e.path) ?? '' }))
   on('process.run', (_: unknown, e: any) => {
     const argv: string[] = [...e.argv]

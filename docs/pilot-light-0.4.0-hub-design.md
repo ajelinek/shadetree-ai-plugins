@@ -1,5 +1,7 @@
 # pilot-light 0.4.0 — the hub
 
+> **Superseded in 0.6.0:** the hub, `/where`, session records and the inbox were removed; handoffs now stamp their own folder and session, and the Handoffs panel lists them. See [F001](../plugins/pilot-light/F001-handoffs-panel.md).
+
 > **Storage since 0.5.0:** everything is under `~/.shadetree-ai-plugins/pilot-light/` — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `CLAUDE_PLUGIN_DATA`, `userConfig` or `$.store`). See the [README](../plugins/pilot-light/README.md#your-data).
 
 A pane that shows every Claude Code session on this Mac, sorted by what

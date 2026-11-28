@@ -1,7 +1,7 @@
 {
   "name": "pilot-light",
-  "version": "0.5.0",
-  "description": "One-row band: context, 5-hour and 7-day usage, and the prompt-cache clock, with keep-warm and handoff modes; a session tracker (last-handoff chip, /handoff, /where); and the hub: every session on this Mac sorted by what needs you, with answers, nudges, alerts, snooze, jump and archive from one pane.",
+  "version": "0.6.0",
+  "description": "One-row band: context, 5-hour and 7-day usage, and the prompt-cache clock, with keep-warm and handoff modes; and the Handoffs panel: find, read, resume and delete saved handoffs for this folder or every folder.",
   "author": {
     "name": "ajelinek"
   },
@@ -9,18 +9,14 @@
   "repository": "https://github.com/ajelinek/shadetree-ai-plugins",
   "license": "MIT",
   "keywords": [
-    "alerts",
     "cache",
     "context",
-    "dashboard",
     "handoff",
-    "hub",
     "keep-warm",
     "mod",
+    "panel",
     "rate-limits",
     "resume",
-    "sessions",
-    "tracker",
     "usage"
   ],
   "types": "./types/index.d.ts"
