@@ -25,13 +25,13 @@ for the conversational technique and question bank.
 
 from __future__ import annotations
 
-import os
 from datetime import UTC, datetime
 from typing import Any
 
 from fastmcp import FastMCP
 from shadetree_ai_plugins_common import get_logger
 
+from .home import HOME, LOGGER_NAME
 from .matching import rank_occupations, riasec_labels, validate_riasec_codes
 from .onet_data import RIASEC_CODES, find_by_soc_code, load_occupations
 from .preferences_store import (
@@ -52,7 +52,7 @@ from .profile_store import (
     save_profile,
 )
 
-logger = get_logger("shadetree-ai-plugins-career-navigator")
+logger = get_logger(LOGGER_NAME, home=HOME)
 
 mcp = FastMCP(
     name="shadetree-ai-plugins-career-navigator",
@@ -102,7 +102,7 @@ def career_status() -> dict:
     prefs = load_preferences()
     return {
         "profile": profile,
-        "profile_exists_on_disk": os.path.exists(profile_path()),
+        "profile_exists_on_disk": profile_path().exists(),
         "career_explorations_count": len(prefs["career_explorations"]),
         "general_notes_count": len(prefs["general_notes"]),
         "occupation_dataset_count": len(load_occupations()),

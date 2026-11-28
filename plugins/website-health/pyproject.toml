@@ -1,6 +1,6 @@
 [project]
 name = "shadetree-ai-plugins-website-health"
-version = "0.1.0"
+version = "0.2.0"
 description = "Cross-source website health checks and deploy correlation with OS-keychain credentials."
 requires-python = ">=3.12"
 dependencies = ["fastmcp>=3.4", "keyring>=25.5.0", "google-auth>=2.30", "dnspython>=2.7,<3"]

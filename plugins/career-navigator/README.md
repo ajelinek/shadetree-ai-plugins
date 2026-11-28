@@ -6,7 +6,8 @@ RIASEC (Holland Code) interview, then academics/activities — and this
 plugin's bundled FastMCP server validates and persists what's inferred, then
 searches/ranks a local O*NET 30.3-derived occupation dataset (923
 occupations). Everything the plugin itself stores and runs stays on this
-machine: two local JSON files under `~/.shadetree-ai-plugins/career-navigator/`, plus
+machine: two local JSON files under `~/.shadetree-ai-plugins/career-navigator/`
+(see [Data location](#data-location)), plus
 the bundled read-only dataset. No accounts, no hosting, no network calls
 from the plugin's own tools/data. Claude may still use its own web search
 mid-conversation for time-sensitive facts (current wages, program/licensing
@@ -38,6 +39,27 @@ enter `ajelinek/shadetree-ai-plugins`, then install `career-navigator` from the 
 Ask Claude something like "help me figure out what career might fit me" to
 start the conversation once installed.
 
+## Data location
+
+Everything the plugin writes lives in its home,
+`~/.shadetree-ai-plugins/career-navigator/` (or
+`$SHADETREE_AI_PLUGINS_HOME/career-navigator/` when that variable is set):
+
+- `state/student_profile.json` — the structured profile (RIASEC, academics,
+  activities).
+- `state/student_preferences.json` — the append-only career reactions and
+  general notes.
+- `logs/shadetree-ai-plugins-career-navigator.log` — the server log.
+
+Version 0.2.0 moves the older flat files into this layout once, on first
+use: `student_profile.json` and `student_preferences.json` move to `state/`.
+A `"preferences"` key left in `config.json` by a pre-release build moves to
+`state/student_preferences.json` when that file is absent. Nothing that already
+exists is overwritten.
+
+The home survives uninstall; delete `~/.shadetree-ai-plugins/career-navigator/`
+for a clean removal.
+
 ## What's inside
 
 - `.claude-plugin/plugin.json` / `.mcp.json` — plugin + MCP server manifest
@@ -55,14 +77,15 @@ start the conversation once installed.
 - `src/shadetree_ai_plugins_career_navigator/onet_data.py` / `matching.py` — dataset
   loading and RIASEC-overlap/keyword ranking logic.
 - `src/shadetree_ai_plugins_career_navigator/profile_store.py` /
-  `preferences_store.py` — read/write for the two local state files.
+  `preferences_store.py` — read/write for the two local state files; `home.py`
+  owns the plugin home and the one-time move of the pre-0.2.0 layout.
 - `src/shadetree_ai_plugins_career_navigator/data/onet_occupations.json` — the bundled,
   pre-processed O*NET 30.3 extract (923 occupations, ~1.3MB).
 - `scripts/enrich_onet_dataset.py` — re-runnable script that joins O*NET's
   `task_ratings`/`work_styles` tables onto the dataset above (the `tasks`/
   `top_work_styles` fields); see onet-data.md for how to re-run it.
 - `src/shadetree_ai_plugins_common` — bundled copy of the repo's shared helpers (logging,
-  `~/.shadetree-ai-plugins/career-navigator/` state dir).
+  plugin home, JSON storage and migration helpers).
 - `tests/test_server.py` — in-memory tests against a small synthetic
   occupation dataset (`uv run pytest` from repo root — no dependency on the
   real bundled dataset's exact contents).

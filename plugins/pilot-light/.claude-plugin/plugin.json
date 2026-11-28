@@ -1,6 +1,6 @@
 {
   "name": "pilot-light",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "One-row band: context, 5-hour and 7-day usage, and the prompt-cache clock, with keep-warm and handoff modes; a session tracker (last-handoff chip, /handoff, /where); and the hub: every session on this Mac sorted by what needs you, with answers, nudges, alerts, snooze, jump and archive from one pane.",
   "author": {
     "name": "ajelinek"
@@ -23,71 +23,5 @@
     "tracker",
     "usage"
   ],
-  "types": "./types/index.d.ts",
-  "userConfig": {
-    "coldConfirm": {
-      "type": "string",
-      "title": "Cold-cache send",
-      "description": "What happens when you send after the prompt cache has expired: ask shows a Send/Cancel dialog, warn shows a toast and sends, off does nothing.",
-      "default": "ask",
-      "options": [
-        "ask",
-        "warn",
-        "off"
-      ]
-    },
-    "cacheTaxTokens": {
-      "type": "number",
-      "title": "Cache tax threshold (tokens)",
-      "description": "Only confirm a cold send when at least this many tokens would be re-cached. Smaller contexts aren't worth the interruption.",
-      "default": 20000
-    },
-    "defaultMode": {
-      "type": "string",
-      "title": "Default mode",
-      "description": "The mode each session starts in. off spends nothing until you pick a mode.",
-      "default": "off",
-      "options": [
-        "off",
-        "warm",
-        "handoff",
-        "both"
-      ]
-    },
-    "hubAtStart": {
-      "type": "boolean",
-      "title": "Open the hub at start",
-      "description": "Open the hub pane when a session starts, only where it docks (the desktop app, or a wide fullscreen terminal).",
-      "default": false
-    },
-    "alerts": {
-      "type": "string",
-      "title": "Hub alerts",
-      "description": "Which state changes raise a notification: all (Needs you, Stuck, Paused, Ended), stuck-only (Stuck, Paused, Ended; the desktop already alerts on needs-input), or off.",
-      "default": "stuck-only",
-      "options": [
-        "all",
-        "stuck-only",
-        "off"
-      ]
-    },
-    "stuckFailures": {
-      "type": "number",
-      "title": "Stuck after the same failure",
-      "description": "How many times the same tool call failing in a row means a session is Stuck.",
-      "default": 3
-    },
-    "stuckMinutes": {
-      "type": "number",
-      "title": "Stuck after minutes without progress",
-      "description": "Working this many minutes with no tool finishing means a session is Stuck.",
-      "default": 10
-    },
-    "warmWhileWaiting": {
-      "type": "boolean",
-      "title": "Keep warm while waiting",
-      "description": "When a session starts waiting on you with a warm 1-hour cache and at least the cache tax threshold of context, keep the cache warm until you answer or the keep-warm window runs out.",
-      "default": false
-    }
-  }
+  "types": "./types/index.d.ts"
 }

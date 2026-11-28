@@ -65,6 +65,21 @@ Ask Claude something like "analyze my Claude usage" or "help me organize my
 Claude projects" to start once installed, or run `/analyze-usage`
 (optionally with a window: `/analyze-usage 90d`).
 
+## Where your data lives
+
+Everything the plugin writes stays in one folder,
+`~/.shadetree-ai-plugins/ai-usage-analyzer/` (set
+`SHADETREE_AI_PLUGINS_HOME` to move the `~/.shadetree-ai-plugins` root):
+
+- `state/` -- `dashboard.html`, the `history.jsonl` progress log, unpacked
+  export downloads (`export-downloads/`) and parsed exports
+  (`export-parsed/`).
+- `logs/` -- the server log.
+
+The same folder is shared when the plugin runs in Claude and in Codex. The
+home survives uninstall; delete `~/.shadetree-ai-plugins/ai-usage-analyzer/`
+for a clean removal.
+
 ## What's inside
 
 - `.claude-plugin/plugin.json` / `.mcp.json` -- plugin + MCP server
@@ -161,7 +176,7 @@ Claude projects" to start once installed, or run `/analyze-usage`
 - `src/shadetree_ai_plugins_ai_usage_analyzer/dashboard.py` -- renders
   the HTML dashboard and keeps a local history log across runs.
 - `src/shadetree_ai_plugins_common` -- bundled copy of the repo's shared helpers
-  (logging, `~/.shadetree-ai-plugins/ai-usage-analyzer/` state dir).
+  (logging, plugin home paths, one-time legacy-layout migration).
 - `tests/test_server.py` -- in-memory tests against synthetic fixture
   directories; no real Claude Desktop install required. Includes a
   regression guard that fails if a Claude Code CLI data reader is ever

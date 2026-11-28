@@ -11,8 +11,11 @@ outside the plugin directory.
 That cache location matters: `~/.claude/plugins/cache/` is owned by the
 client and replaced wholesale on every plugin update, so weights written
 "inside the plugin" would be silently re-downloaded on each version bump.
-`~/.cache/audiobook-creator/models/` survives updates and uninstalls, and is
-somewhere a user would think to look — or delete to reclaim the space.
+The plugin home's `cache/models/` (`~/.shadetree-ai-plugins/audiobook-creator/`
+by default, or under `SHADETREE_AI_PLUGINS_HOME`) survives updates and
+uninstalls, and is somewhere a user would think to look — or delete to reclaim
+the space. Weights from the pre-0.2.0 `~/.cache/audiobook-creator/models/` are
+moved there once, on first resolution, so nobody re-downloads 120MB.
 
 A failed or interrupted download is not recoverable in place: the partial
 file is removed and the whole fetch is retried from scratch on the next
@@ -21,15 +24,18 @@ call. That's a deliberate simplification — this is a once-per-machine cost.
 
 from __future__ import annotations
 
+import logging
 import shutil
 import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
-MODEL_DIR = Path.home() / ".cache" / "audiobook-creator" / "models"
-MODEL_FILE = MODEL_DIR / "kokoro-v1.0.int8.onnx"
-VOICES_FILE = MODEL_DIR / "voices-v1.0.bin"
+from shadetree_ai_plugins_common import data_dir, migrate_legacy
+
+PLUGIN_HOME = "audiobook-creator"
+MODEL_FILENAME = "kokoro-v1.0.int8.onnx"
+VOICES_FILENAME = "voices-v1.0.bin"
 MODEL_BASE_URL = (
     "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
 )
@@ -46,12 +52,33 @@ class SetupError(RuntimeError):
     """Raised when the environment can't support synthesis."""
 
 
+def model_dir() -> Path:
+    """`<plugin home>/cache/models`, after moving any pre-0.2.0 cache into it.
+
+    Resolved per call (not at import) so `SHADETREE_AI_PLUGINS_HOME` and HOME
+    are honored; the legacy move is two stat calls once it has happened.
+    """
+    target = data_dir(PLUGIN_HOME, "cache") / "models"
+    legacy = Path.home() / ".cache" / "audiobook-creator" / "models"
+    for line in migrate_legacy([(legacy, target)]):
+        logging.getLogger("shadetree-ai-plugins-audiobook-creator").info("model cache: %s", line)
+    return target
+
+
+def model_file() -> Path:
+    return model_dir() / MODEL_FILENAME
+
+
+def voices_file() -> Path:
+    return model_dir() / VOICES_FILENAME
+
+
 def ffmpeg_path() -> str | None:
     return shutil.which("ffmpeg")
 
 
 def models_present() -> bool:
-    return MODEL_FILE.exists() and VOICES_FILE.exists()
+    return model_file().exists() and voices_file().exists()
 
 
 def _size_mb(path: Path) -> float | None:
@@ -91,11 +118,10 @@ def _download(url: str, dest: Path, log: Callable[[str], None]) -> None:
 
 def ensure_models(log: Callable[[str], None]) -> None:
     """Download whichever of the two model files are missing."""
-    MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    if not MODEL_FILE.exists():
-        _download(f"{MODEL_BASE_URL}/{MODEL_FILE.name}", MODEL_FILE, log)
-    if not VOICES_FILE.exists():
-        _download(f"{MODEL_BASE_URL}/{VOICES_FILE.name}", VOICES_FILE, log)
+    model_dir().mkdir(parents=True, exist_ok=True)
+    for dest in (model_file(), voices_file()):
+        if not dest.exists():
+            _download(f"{MODEL_BASE_URL}/{dest.name}", dest, log)
 
 
 def setup_report(*, download: bool, log: Callable[[str], None]) -> dict:
@@ -130,10 +156,10 @@ def setup_report(*, download: bool, log: Callable[[str], None]) -> dict:
         "model": {
             "present": present,
             "downloaded_just_now": downloaded,
-            "cache_dir": str(MODEL_DIR),
+            "cache_dir": str(model_dir()),
             "files": {
-                MODEL_FILE.name: _size_mb(MODEL_FILE),
-                VOICES_FILE.name: _size_mb(VOICES_FILE),
+                MODEL_FILENAME: _size_mb(model_file()),
+                VOICES_FILENAME: _size_mb(voices_file()),
             },
         },
         "blockers": blockers,

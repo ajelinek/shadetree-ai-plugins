@@ -25,12 +25,29 @@ Two modes:
   `brew install ffmpeg` on macOS, `apt install ffmpeg` on Debian/Ubuntu,
   `winget install ffmpeg` on Windows.
 - **Network access, once.** The Kokoro-82M model (~120MB across two files)
-  downloads on first use into `~/.cache/audiobook-creator/models/`. Every run
-  after that is fully offline. The weights are deliberately not bundled: the
+  downloads on first use into the plugin home (see below). Every run after
+  that is fully offline. The weights are deliberately not bundled: the
   marketplace is cloned whole to install any one plugin, so shipping a TTS
   model here would charge every client of every other plugin 120MB they'd
   never use.
 - **Python 3.12 or 3.13.** `kokoro-onnx` has no 3.14 support yet.
+
+## Where data lives
+
+Everything this plugin writes sits in one plugin home,
+`~/.shadetree-ai-plugins/audiobook-creator/` (or
+`$SHADETREE_AI_PLUGINS_HOME/audiobook-creator/` when that variable is set):
+
+- `cache/models/` — the Kokoro weights (~120MB). Safe to delete; `check_setup`
+  downloads them again.
+- `logs/` — the server log.
+
+Finished `.m4b` files go to the `output_dir` you choose, not the home.
+Upgrading from 0.1.x moves `~/.cache/audiobook-creator/models/` here once, so
+nothing is downloaded again.
+
+The home survives uninstall; delete `~/.shadetree-ai-plugins/audiobook-creator/`
+for a clean removal.
 
 ## How to use it
 

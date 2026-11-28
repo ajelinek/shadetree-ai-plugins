@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — 2026-11-27
+
+- Data moves to the host-neutral plugin home, `~/.shadetree-ai-plugins/pilot-light/` (`SHADETREE_AI_PLUGINS_HOME` moves the root), so every host on the machine shares it. The home is `chmod 700`.
+- On the first start, `${CLAUDE_PLUGIN_DATA}/sessions/` -> `<home>/state/sessions/`, `${CLAUDE_PLUGIN_DATA}/handoffs/` -> `<home>/state/handoffs/` and `${CLAUDE_PLUGIN_DATA}/inbox/` -> `<home>/state/inbox/`, each only when the target is absent (never overwritten or merged). Older records' handoff paths are read as their new location.
+- Settings move from `userConfig` / `pluginConfigs` to `<home>/config.json`, read with defaults. With no `config.json` yet, the values under `pluginConfigs["pilot-light"]` (or `pilot-light@<marketplace>`) in `~/.claude/settings.json` seed it once; settings files aren't read after that. Project-level `pluginConfigs` are not carried over.
+- `/pilot settings` lists the settings and `/pilot set <setting> <value>` changes one, saved atomically and applied to the session at once. The settings no longer appear as `/config` rows.
+
 ## 0.4.0 — 2026-11-26
 
 - The band drops its bars for plain numbers split by `│` dividers, and the resets always show, at every width, down to the minute (`2h05m`, `3d4h12m`). The cache mode and hours sit beside the cache time, then Handoff, Hub and the last-handoff chip.

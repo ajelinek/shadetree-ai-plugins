@@ -10,11 +10,22 @@ from __future__ import annotations
 import logging
 import sys
 
-from .paths import state_dir
+from .paths import data_dir
 
 
-def get_logger(name: str, *, to_file: bool = True, level: int = logging.INFO) -> logging.Logger:
-    """Return a configured logger for `name` (idempotent across calls)."""
+def get_logger(
+    name: str,
+    *,
+    to_file: bool = True,
+    level: int = logging.INFO,
+    home: str | None = None,
+) -> logging.Logger:
+    """Return a configured logger for `name` (idempotent across calls).
+
+    The file log is `<root>/<home>/logs/<name>.log`. Plugins pass
+    `home="<plugin dir name>"` so the log lands in their plugin home even when
+    the logger name differs; `home` defaults to `name`.
+    """
     logger = logging.getLogger(name)
     if logger.handlers:
         return logger
@@ -28,7 +39,7 @@ def get_logger(name: str, *, to_file: bool = True, level: int = logging.INFO) ->
     logger.addHandler(stderr_handler)
 
     if to_file:
-        log_path = state_dir(name) / f"{name}.log"
+        log_path = data_dir(home or name, "logs") / f"{name}.log"
         file_handler = logging.FileHandler(log_path)
         file_handler.setFormatter(fmt)
         logger.addHandler(file_handler)

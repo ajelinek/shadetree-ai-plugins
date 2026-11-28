@@ -2189,10 +2189,7 @@ class TestLocateExportDownload:
         assert first["export_dir"] == second["export_dir"]
 
 
-async def test_locate_export_download_tool_defaults_and_explicit_dirs(tmp_path, monkeypatch):
-    monkeypatch.setenv(
-        "SHADETREE_AI_PLUGINS_AI_USAGE_ANALYZER_STATE_DIR", str(tmp_path / "state")
-    )
+async def test_locate_export_download_tool_defaults_and_explicit_dirs(tmp_path, plugins_home):
     downloads_dir = tmp_path / "Downloads"
     _write_zip(downloads_dir / "my-export.zip", {"conversations.json": "[]"})
 
@@ -2202,8 +2199,10 @@ async def test_locate_export_download_tool_defaults_and_explicit_dirs(tmp_path, 
         assert r.data["ambiguous"] is False
         export_dir = Path(r.data["export_dir"])
         assert (export_dir / "conversations.json").is_file()
-        # defaulted out_dir_base should land under the overridden state dir, not real $HOME
-        assert str(tmp_path / "state") in str(export_dir)
+        # defaulted out_dir_base lands in the plugin home's state/, not the real home
+        assert export_dir.is_relative_to(
+            plugins_home / "ai-usage-analyzer" / "state" / "export-downloads"
+        )
 
 
 # --------------------------------------------------------------------------------
@@ -2235,10 +2234,7 @@ def _sample_plan(unfiled_count: str) -> dict:
     }
 
 
-async def test_render_dashboard_writes_html_and_history(tmp_path, monkeypatch):
-    monkeypatch.setenv(
-        "SHADETREE_AI_PLUGINS_AI_USAGE_ANALYZER_STATE_DIR", str(tmp_path / "state")
-    )
+async def test_render_dashboard_writes_html_and_history(tmp_path, plugins_home):
     out_path = tmp_path / "dashboard.html"
 
     async with Client(srv.mcp) as client:
@@ -2259,15 +2255,12 @@ async def test_render_dashboard_writes_html_and_history(tmp_path, monkeypatch):
         html2 = out_path.read_text()
         assert "Progress over time" in html2
 
-        history_path = tmp_path / "state" / "history.jsonl"
+        history_path = plugins_home / "ai-usage-analyzer" / "state" / "history.jsonl"
         lines = history_path.read_text().splitlines()
         assert len(lines) == 2
 
 
 async def test_render_dashboard_model_usage_and_findings(tmp_path, monkeypatch):
-    monkeypatch.setenv(
-        "SHADETREE_AI_PLUGINS_AI_USAGE_ANALYZER_STATE_DIR", str(tmp_path / "state2")
-    )
     out_path = tmp_path / "dashboard2.html"
     plan = {
         "title": "Claude Usage Analysis",
@@ -2299,9 +2292,6 @@ async def test_render_dashboard_model_usage_and_findings(tmp_path, monkeypatch):
 
 
 async def test_render_dashboard_recommendations(tmp_path, monkeypatch):
-    monkeypatch.setenv(
-        "SHADETREE_AI_PLUGINS_AI_USAGE_ANALYZER_STATE_DIR", str(tmp_path / "state3")
-    )
     out_path = tmp_path / "dashboard3.html"
     plan = {
         "title": "Claude Usage Analysis",
@@ -2747,9 +2737,6 @@ async def test_parse_export_scopes_conversations_to_a_window(tmp_path):
 
 
 async def test_render_dashboard_shows_the_time_window(tmp_path, monkeypatch):
-    monkeypatch.setenv(
-        "SHADETREE_AI_PLUGINS_AI_USAGE_ANALYZER_STATE_DIR", str(tmp_path / "state_tw")
-    )
     out_path = tmp_path / "dashboard_tw.html"
     async with Client(srv.mcp) as client:
         await client.call_tool("render_dashboard", {
@@ -2760,9 +2747,6 @@ async def test_render_dashboard_shows_the_time_window(tmp_path, monkeypatch):
 
 
 async def test_render_dashboard_says_so_when_unscoped(tmp_path, monkeypatch):
-    monkeypatch.setenv(
-        "SHADETREE_AI_PLUGINS_AI_USAGE_ANALYZER_STATE_DIR", str(tmp_path / "state_tw2")
-    )
     out_path = tmp_path / "dashboard_tw2.html"
     async with Client(srv.mcp) as client:
         await client.call_tool(
@@ -5239,29 +5223,99 @@ def test_network_guard_still_bans_real_network_modules():
         assert not banned_imports.search(allowed), f"guard wrongly bans: {allowed}"
 
 
-def test_legacy_state_dir_is_moved_once_on_rename(tmp_path, monkeypatch):
-    monkeypatch.delenv("SHADETREE_AI_PLUGINS_AI_USAGE_ANALYZER_STATE_DIR", raising=False)
+def test_state_lives_under_the_plugin_home_state_dir(plugins_home, monkeypatch):
+    # The old per-plugin override is gone; only SHADETREE_AI_PLUGINS_HOME moves the root.
+    monkeypatch.setenv("SHADETREE_AI_PLUGINS_AI_USAGE_ANALYZER_STATE_DIR", "/nowhere")
+
+    resolved = Path(srv._default_state_dir())
+
+    assert resolved == plugins_home / "ai-usage-analyzer" / "state"
+    assert resolved.is_dir()
+
+
+def test_default_home_is_under_the_user_home(tmp_path, monkeypatch):
+    monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    legacy = tmp_path / ".shadetree-ai-plugins" / "claude-usage-analyzer"
+
+    resolved = Path(srv._default_state_dir())
+
+    assert resolved == tmp_path / ".shadetree-ai-plugins" / "ai-usage-analyzer" / "state"
+
+
+async def test_render_dashboard_defaults_into_state(plugins_home):
+    async with Client(srv.mcp) as client:
+        r = await client.call_tool("render_dashboard", {"plan": _sample_plan("1")})
+    state = plugins_home / "ai-usage-analyzer" / "state"
+    assert Path(r.data["path"]) == state / "dashboard.html"
+    assert (state / "dashboard.html").is_file()
+    assert (state / "history.jsonl").is_file()
+
+
+def test_flat_legacy_files_move_into_state_once(plugins_home):
+    home = plugins_home / "ai-usage-analyzer"
+    (home / "export-downloads" / "my-export").mkdir(parents=True)
+    (home / "export-parsed").mkdir()
+    (home / "export-parsed" / "stats.json").write_text("{}")
+    (home / "history.jsonl").write_text("{}\n")
+    (home / "dashboard.html").write_text("<html></html>")
+
+    state = Path(srv._default_state_dir())
+
+    assert (state / "history.jsonl").read_text() == "{}\n"
+    assert (state / "dashboard.html").read_text() == "<html></html>"
+    assert (state / "export-downloads" / "my-export").is_dir()
+    assert (state / "export-parsed" / "stats.json").read_text() == "{}"
+    for name in ("history.jsonl", "dashboard.html", "export-downloads", "export-parsed"):
+        assert not (home / name).exists()
+
+    # Second run is a no-op.
+    assert srv._migrate_legacy_layout() == []
+
+
+def test_flat_legacy_files_never_overwrite_new_state(plugins_home):
+    home = plugins_home / "ai-usage-analyzer"
+    (home / "state").mkdir(parents=True)
+    (home / "state" / "history.jsonl").write_text("new\n")
+    (home / "history.jsonl").write_text("old\n")
+
+    srv._default_state_dir()
+
+    assert (home / "state" / "history.jsonl").read_text() == "new\n"
+    assert (home / "history.jsonl").read_text() == "old\n"
+
+
+def test_old_log_moves_into_logs(plugins_home):
+    name = "shadetree-ai-plugins-ai-usage-analyzer"
+    old_dir = plugins_home / name
+    old_dir.mkdir(parents=True)
+    (old_dir / f"{name}.log").write_text("old log\n")
+
+    srv._migrate_legacy_layout()
+
+    new_log = plugins_home / "ai-usage-analyzer" / "logs" / f"{name}.log"
+    assert new_log.read_text() == "old log\n"
+    assert not old_dir.exists()
+
+
+def test_legacy_state_dir_is_moved_once_on_rename(plugins_home):
+    legacy = plugins_home / "claude-usage-analyzer"
     legacy.mkdir(parents=True)
     (legacy / "history.jsonl").write_text("{}\n")
 
     resolved = Path(srv._default_state_dir())
 
-    assert resolved == tmp_path / ".shadetree-ai-plugins" / "ai-usage-analyzer"
+    assert resolved == plugins_home / "ai-usage-analyzer" / "state"
     assert (resolved / "history.jsonl").read_text() == "{}\n"
     assert not legacy.exists()
 
 
-def test_legacy_state_dir_never_overwrites_existing_state(tmp_path, monkeypatch):
-    monkeypatch.delenv("SHADETREE_AI_PLUGINS_AI_USAGE_ANALYZER_STATE_DIR", raising=False)
-    monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    root = tmp_path / ".shadetree-ai-plugins"
+def test_legacy_state_dir_never_overwrites_existing_state(plugins_home):
+    root = plugins_home
     (root / "claude-usage-analyzer").mkdir(parents=True)
-    (root / "ai-usage-analyzer").mkdir()
-    (root / "ai-usage-analyzer" / "history.jsonl").write_text("new\n")
+    (root / "ai-usage-analyzer" / "state").mkdir(parents=True)
+    (root / "ai-usage-analyzer" / "state" / "history.jsonl").write_text("new\n")
 
     srv._default_state_dir()
 
-    assert (root / "ai-usage-analyzer" / "history.jsonl").read_text() == "new\n"
+    assert (root / "ai-usage-analyzer" / "state" / "history.jsonl").read_text() == "new\n"
     assert (root / "claude-usage-analyzer").is_dir()

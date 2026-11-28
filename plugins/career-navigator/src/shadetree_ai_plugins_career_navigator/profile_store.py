@@ -1,4 +1,4 @@
-"""Reads/writes the single local `student_profile.json` — the structured,
+"""Reads/writes the single local `state/student_profile.json` — the structured,
 known-shape half of this plugin's memory (see preferences_store.py for the
 freeform half). Single-user, single-file by design: multi-student support is
 an explicit Phase-1 non-goal, so there is no student_id to key on.
@@ -6,22 +6,20 @@ an explicit Phase-1 non-goal, so there is no student_id to key on.
 
 from __future__ import annotations
 
-import json
-import os
+from pathlib import Path
 from typing import Any
 
-from shadetree_ai_plugins_common import state_dir
+from shadetree_ai_plugins_common import data_dir, read_json, write_json_atomic
 
+from .home import HOME, migrate
 from .onet_data import RIASEC_CODES
 
 CONFIDENCE_LEVELS = ("low", "medium", "high")
 
 
-def profile_path() -> str:
-    override = os.environ.get("SHADETREE_AI_PLUGINS_CAREER_NAVIGATOR_PROFILE_PATH")
-    if override:
-        return override
-    return str(state_dir("career-navigator") / "student_profile.json")
+def profile_path() -> Path:
+    migrate()
+    return data_dir(HOME, "state") / "student_profile.json"
 
 
 def default_profile() -> dict[str, Any]:
@@ -57,15 +55,10 @@ def default_profile() -> dict[str, Any]:
 
 
 def load_profile() -> dict[str, Any]:
-    path = profile_path()
-    if not os.path.exists(path):
-        return default_profile()
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except (json.JSONDecodeError, OSError):
-        return default_profile()
+    data = read_json(profile_path(), {})
     profile = default_profile()
+    if not isinstance(data, dict):
+        return profile
     for section in ("riasec", "academics", "activities"):
         if isinstance(data.get(section), dict):
             profile[section].update(data[section])
@@ -124,11 +117,7 @@ def save_profile(profile: dict[str, Any]) -> dict[str, Any]:
     # profile_completeness is always recomputed here, never trusted from the
     # caller — it's a derived view of the rest of the profile, not real state.
     profile["profile_completeness"] = compute_completeness(profile)
-    path = profile_path()
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(profile, f, indent=2, ensure_ascii=False)
-        f.write("\n")
+    write_json_atomic(profile_path(), profile)
     return profile
 
 

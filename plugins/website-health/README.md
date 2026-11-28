@@ -45,9 +45,14 @@ Full detail: `skills/website-health/references/setup.md`.
 
 - Runs locally. Requests go only to the APIs you configure and to your own
   site.
-- History lives in `~/.shadetree-ai-plugins/website-health/` (SQLite plus
-  raw JSON snapshots). Firebase Auth exports are reduced to daily counts; no
-  user emails are stored.
+- Everything lives in `~/.shadetree-ai-plugins/website-health/` (set
+  `SHADETREE_AI_PLUGINS_HOME` to move the root): site settings in
+  `config.json`, history in `state/` (SQLite plus raw JSON snapshots).
+  Credentials stay in the OS keychain. Firebase Auth exports are reduced to
+  daily counts; no user emails are stored.
+- The home survives uninstall; delete `~/.shadetree-ai-plugins/website-health/`
+  for a clean removal (and the `shadetree-ai-plugins:website-health` keychain
+  entries if you want those gone too).
 - The only external write is `indexnow_submit`, which Claude confirms with
   you first.
 

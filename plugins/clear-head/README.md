@@ -26,4 +26,8 @@ In Claude Desktop, open **Customize → Plugins → (+) → Add marketplace**, e
 
 Add `--dry-run` to preview a run without any GitHub, state, or source writes. Clear Head pairs with [zero-inbox](../zero-inbox), which owns mailbox retention labels.
 
+## Data location
+
+Local state (checkpoints, the run lock, and pending proposals) lives in `~/.shadetree-ai-plugins/clear-head/state/<owner>-<repo>/state.db`. Set `SHADETREE_AI_PLUGINS_HOME` to use another root. State from 0.1.0 in `~/.local/state/gtd/` moves into the root in use on first use; an environment folder that already exists there is never overwritten. The home survives uninstall; delete `~/.shadetree-ai-plugins/clear-head/` for a clean removal. Your `gtd.yml` and issues stay in the environment repo.
+
 Design notes: [design](../../docs/clear-head-design.md) and [architecture](../../docs/clear-head-architecture.md).

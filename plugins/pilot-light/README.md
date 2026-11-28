@@ -33,7 +33,7 @@ unless you pick a mode. The `defaultMode` setting changes that.
 |---|---|
 | **Off** | Nothing. |
 | **Keep warm** | About 5 minutes before the cache expires, it sends a tiny hidden request ("reply: ok") over your conversation. That renews the cache for another hour. A second dropdown sets how long to keep this up, from 1h to 8h, with 2½h as the default. |
-| **Handoff** | About 5 minutes before the cache expires, it writes a handoff document from the still-cached conversation to pilot-light's data folder (see **Where you left off**). Resume it from the band chip or `/where`. |
+| **Handoff** | About 5 minutes before the cache expires, it writes a handoff document from the still-cached conversation to pilot-light's home (see **Where it keeps data**). Resume it from the band chip or `/where`. |
 | **Warm → handoff** | Keeps the cache warm for the chosen hours, then writes the handoff before letting it go. |
 
 The same controls are on the prompt: `/pilot off | warm [hours] | handoff |
@@ -67,34 +67,19 @@ is running are never held back. Closing the dialog counts as Cancel.
 
 ## Settings
 
-Set these in any Claude Code settings file under `pluginConfigs`:
+Settings live in the plugin home's `config.json`
+(`~/.shadetree-ai-plugins/pilot-light/config.json`, see **Where it keeps
+data**), the same file in Claude Code and any other host on this Mac. You don't
+need to open it:
 
-| File | Scope |
-|---|---|
-| `~/.claude/settings.json` | global |
-| `.claude/settings.json` | project, shared with the repo |
-| `.claude/settings.local.json` | project, just you |
+- `/pilot settings` lists every setting and its value.
+- `/pilot set <setting> <value>` changes one, saves it, and applies it to this
+  session (for example `/pilot set alerts all` or `/pilot set stuckMinutes 15`).
+  Other sessions pick it up when they next start.
 
-Later files win: local over project over global.
-
-```json
-{
-  "pluginConfigs": {
-    "pilot-light": {
-      "options": {
-        "coldConfirm": "ask",
-        "cacheTaxTokens": 20000,
-        "defaultMode": "off",
-        "hubAtStart": false,
-        "alerts": "stuck-only",
-        "stuckFailures": 3,
-        "stuckMinutes": 10,
-        "warmWhileWaiting": false
-      }
-    }
-  }
-}
-```
+A missing setting takes its default. 0.4.x read these from `pluginConfigs` in
+`~/.claude/settings.json`; the first 0.5 start copies those values into
+`config.json` once, and settings files are no longer read after that.
 
 | Option | Values | Default | What it does |
 |---|---|---|---|
@@ -107,8 +92,6 @@ Later files win: local over project over global.
 | `stuckMinutes` | number | `10` | Working this long with no tool finishing means Stuck |
 | `warmWhileWaiting` | `true`, `false` | `false` | Keep the cache warm while a session waits on you |
 
-The same options appear as rows in `/config`. Changing one reloads the plugin.
-
 ## Where you left off
 
 pilot-light keeps a small record of every session, with no model calls: the
@@ -116,8 +99,8 @@ folder, project and branch, a title from your first prompt, when it was last
 active, the files it edited, and its task count. Handoffs are linked from it.
 
 ```
-${CLAUDE_PLUGIN_DATA}/sessions/YYYY-MM/<session-id>.json
-${CLAUDE_PLUGIN_DATA}/handoffs/YYYY-MM/handoff-YYYYMMDD-HHMMSS-<slug>.md
+~/.shadetree-ai-plugins/pilot-light/state/sessions/YYYY-MM/<session-id>.json
+~/.shadetree-ai-plugins/pilot-light/state/handoffs/YYYY-MM/handoff-YYYYMMDD-HHMMSS-<slug>.md
 ```
 
 - **Band chip:** `↩ 2h · auth-flow ◐ 3/5` shows the last handoff another
@@ -201,7 +184,7 @@ heartbeat (written by 0.3.0), has no owner to apply it, so the hub writes that
 record file directly. A live session's inbox:
 
 ```
-${CLAUDE_PLUGIN_DATA}/inbox/<session-id>/<ms>-<rand>.json
+~/.shadetree-ai-plugins/pilot-light/state/inbox/<session-id>/<ms>-<rand>.json
 ```
 
 ### Still to check locally
@@ -215,6 +198,26 @@ show. If one doesn't work, the row still offers **Jump**.
 | S2 | Allow / Deny from the hub | **not supported by the current mod API.** `tool.judge` fires only in auto mode, before any dialog shows, and `classic.PermissionRequest` carries no `tool_use_id` and has about 10 s. So a permission row offers Jump only, and a `verdict` message in an inbox is dropped and logged |
 | S3 | Jump on desktop | `open <session link>` focuses that session in the app (else the link is copied) |
 | S4 | Plain rows, Archive, Undo | `list_sessions`, `archive_session` and `unarchive_session` of `ccd_session_mgmt` answer a mod |
+
+## Where it keeps data
+
+Everything pilot-light writes lives in one home, shared by every host on this
+Mac:
+
+```
+~/.shadetree-ai-plugins/pilot-light/
+  config.json   settings (/pilot settings, /pilot set)
+  state/        sessions/, handoffs/, inbox/
+```
+
+`SHADETREE_AI_PLUGINS_HOME` moves the root (default `~/.shadetree-ai-plugins`).
+The home is private to you (`chmod 700`). Upgrading from 0.4.x, the first start
+moves `sessions/`, `handoffs/` and `inbox/` from the old plugin data folder
+(`CLAUDE_PLUGIN_DATA`) into `state/`, only where `state/` has none yet, and
+older records' handoff paths follow the move.
+
+The home survives uninstall; delete `~/.shadetree-ai-plugins/pilot-light/` for
+a clean removal.
 
 ## Why bother
 

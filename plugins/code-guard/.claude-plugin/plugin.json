@@ -1,7 +1,7 @@
 {
   "name": "code-guard",
-  "version": "0.1.0",
-  "description": "Checks the code Claude writes: per-function complexity, length, parameters and nesting after every edit (powered by lizard, ~30 languages), and cross-file duplicate code at the end of each turn. Layered TOML config, severity levels, and delta mode so it only reports what the current work made worse.",
+  "version": "0.2.0",
+  "description": "Checks the code Claude writes: per-function complexity, length, parameters and nesting after every edit (powered by lizard, ~30 languages), and cross-file duplicate code at the end of each turn. Layered JSON config, severity levels, and delta mode so it only reports what the current work made worse.",
   "author": { "name": "ajelinek" },
   "homepage": "https://github.com/ajelinek/shadetree-ai-plugins",
   "repository": "https://github.com/ajelinek/shadetree-ai-plugins",

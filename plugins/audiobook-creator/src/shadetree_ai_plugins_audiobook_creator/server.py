@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from fastmcp import FastMCP
-from shadetree_ai_plugins_common import get_logger
+from shadetree_ai_plugins_common import data_dir, get_logger, home_root, migrate_legacy
 
 from .jobs import JobRegistry
 from .script_schema import ScriptError, total_lines, validate_script
@@ -40,7 +40,26 @@ from .setup_check import models_present, setup_report
 from .synthesis import slugify
 from .voices import MAX_SPEED, MIN_SPEED
 
-logger = get_logger("shadetree-ai-plugins-audiobook-creator")
+PLUGIN_HOME = "audiobook-creator"
+LOGGER_NAME = "shadetree-ai-plugins-audiobook-creator"
+
+
+def migrate_legacy_log() -> list[str]:
+    """Fold the pre-0.2.0 `<root>/<logger name>/` log dir into `<home>/logs/`, once."""
+    old_dir = home_root() / LOGGER_NAME
+    log_name = f"{LOGGER_NAME}.log"
+    moved = migrate_legacy([(old_dir / log_name, data_dir(PLUGIN_HOME, "logs") / log_name)])
+    try:
+        old_dir.rmdir()  # only succeeds when nothing else was left behind
+    except OSError:
+        pass
+    return moved
+
+
+_moved_log = migrate_legacy_log()
+logger = get_logger(LOGGER_NAME, home=PLUGIN_HOME)
+for _line in _moved_log:
+    logger.info("log: %s", _line)
 
 mcp = FastMCP(
     name="shadetree-ai-plugins-audiobook-creator",
@@ -68,7 +87,8 @@ def check_setup(download: bool = True) -> dict[str, Any]:
     """Verify ffmpeg and the Kokoro model, downloading the model if missing.
 
     Call this before writing a script. The model is ~120MB across two files
-    and is fetched once per machine into ~/.cache/audiobook-creator/models/,
+    and is fetched once per machine into
+    ~/.shadetree-ai-plugins/audiobook-creator/cache/models/,
     which lives outside the plugin directory so it survives plugin updates.
     Every run after the first is fully offline.
 

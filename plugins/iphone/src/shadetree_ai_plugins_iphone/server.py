@@ -35,7 +35,17 @@ from pathlib import Path
 from typing import Any
 
 from fastmcp import FastMCP
-from shadetree_ai_plugins_common import get_logger, state_dir
+from shadetree_ai_plugins_common import (
+    config_path,
+    data_dir,
+    get_logger,
+    home_root,
+    load_config,
+    migrate_legacy,
+    read_json,
+    state_dir,
+    update_config,
+)
 
 from .contacts import (
     address_book_dbs,
@@ -55,7 +65,10 @@ from .tcc import (
     fda_report,
 )
 
-logger = get_logger("shadetree-ai-plugins-iphone")
+PLUGIN_HOME = "iphone"
+LOGGER_NAME = "shadetree-ai-plugins-iphone"
+
+logger = get_logger(LOGGER_NAME, home=PLUGIN_HOME)
 
 mcp = FastMCP(
     name="shadetree-ai-plugins-iphone",
@@ -89,10 +102,8 @@ def callhistory_db_path() -> str:
 
 
 def trusted_contacts_path() -> str:
-    override = os.environ.get("SHADETREE_AI_PLUGINS_IPHONE_TRUSTED_CONTACTS_PATH")
-    if override:
-        return override
-    return str(state_dir("iphone") / "trusted_contacts.json")
+    """Trusted contacts live under the `trusted_contacts` key of config.json."""
+    return str(config_path(PLUGIN_HOME))
 
 
 def attachments_root() -> Path:
@@ -421,29 +432,43 @@ def _chat_dict(
 # skills/imessage/references/trusted-contacts.md.
 # --------------------------------------------------------------------------------
 
-def load_trusted_contacts() -> list[dict[str, Any]]:
-    import json
+def migrate_legacy_storage() -> list[str]:
+    """Move pre-0.3.0 data into the plugin-home layout; cheap and idempotent.
 
-    path = trusted_contacts_path()
-    if not os.path.exists(path):
-        return []
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except (json.JSONDecodeError, OSError):
-        return []
-    contacts = data.get("trusted_contacts") if isinstance(data, dict) else None
+    - `<home>/trusted_contacts.json` becomes the `trusted_contacts` key of
+      config.json (only when that key is absent), then is renamed `.migrated`.
+    - The old logger-named dir `<root>/shadetree-ai-plugins-iphone/` moves to
+      `<home>/logs/legacy-shadetree-ai-plugins-iphone/`.
+    """
+    report: list[str] = []
+    legacy = state_dir(PLUGIN_HOME) / "trusted_contacts.json"
+    if legacy.exists():
+        config = load_config(PLUGIN_HOME, {})
+        if "trusted_contacts" not in config:
+            data = read_json(legacy, None)
+            contacts = data.get("trusted_contacts") if isinstance(data, dict) else None
+            if isinstance(contacts, list):
+                update_config(PLUGIN_HOME, trusted_contacts=contacts)
+                migrated = legacy.with_name(legacy.name + ".migrated")
+                report += migrate_legacy([(legacy, migrated)])
+    old_logs = home_root() / LOGGER_NAME
+    if old_logs.is_dir():
+        report += migrate_legacy(
+            [(old_logs, data_dir(PLUGIN_HOME, "logs") / f"legacy-{LOGGER_NAME}")]
+        )
+    for line in report:
+        logger.info("migrated %s", line)
+    return report
+
+
+def load_trusted_contacts() -> list[dict[str, Any]]:
+    migrate_legacy_storage()
+    contacts = load_config(PLUGIN_HOME, {"trusted_contacts": []})["trusted_contacts"]
     return contacts if isinstance(contacts, list) else []
 
 
 def save_trusted_contacts(contacts: list[dict[str, Any]]) -> None:
-    import json
-
-    path = trusted_contacts_path()
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump({"trusted_contacts": contacts}, f, indent=2, ensure_ascii=False)
-        f.write("\n")
+    update_config(PLUGIN_HOME, trusted_contacts=contacts)
 
 
 def _trusted_handle_keys(handle: str) -> set[str]:

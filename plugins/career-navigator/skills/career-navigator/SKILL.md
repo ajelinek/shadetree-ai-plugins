@@ -24,7 +24,8 @@ student. The actual interview and career conversation happen in-chat — this
 skill's `career_*` MCP tools only validate and persist what you've already
 inferred, and search/rank the bundled local O*NET 30.3-derived dataset (923
 occupations). No accounts, no hosting: the student's state lives in two
-local JSON files under `~/.shadetree-ai-plugins/career-navigator/`, and the `career_*`
+local JSON files under `~/.shadetree-ai-plugins/career-navigator/` (`state/student_profile.json`
+and `state/student_preferences.json`), and the `career_*`
 tools/bundled dataset never call the network. That's about this plugin's
 own tools, not the whole conversation — use your regular web search tool
 (e.g. WebSearch) when a question needs current, real-world information the

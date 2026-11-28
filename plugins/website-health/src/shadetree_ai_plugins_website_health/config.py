@@ -1,4 +1,4 @@
-"""Site configuration: non-secret IDs per site, stored in the plugin state dir.
+"""Site configuration: non-secret IDs per site, stored in the plugin home.
 
 ``~/.shadetree-ai-plugins/website-health/config.json``::
 
@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from shadetree_ai_plugins_common.paths import state_dir
+from shadetree_ai_plugins_common import paths
+from shadetree_ai_plugins_common.storage import load_project_config, read_json, write_json_atomic
 
 PLUGIN = "website-health"
 SITE_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
@@ -104,14 +105,8 @@ class ConfigError(ValueError):
     pass
 
 
-def atomic_write_text(path: Path, text: str) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.replace(path)
-
-
 def config_path() -> Path:
-    return state_dir(PLUGIN) / "config.json"
+    return paths.config_path(PLUGIN)
 
 
 def load() -> dict[str, Any]:
@@ -127,7 +122,7 @@ def load() -> dict[str, Any]:
 
 
 def save(data: dict[str, Any]) -> None:
-    atomic_write_text(config_path(), json.dumps(data, indent=2, sort_keys=True) + "\n")
+    write_json_atomic(config_path(), data)
 
 
 def site(name: str) -> dict[str, Any]:
@@ -209,9 +204,23 @@ def remove_site(name: str) -> bool:
     return removed
 
 
-def import_legacy(path: Path) -> dict[str, Any]:
-    """Map a skills-stash ``.claude/website-health-analytics.json`` onto site configs."""
-    legacy = json.loads(path.read_text(encoding="utf-8"))
+LEGACY_PROJECT_FILE = "website-health-analytics.json"
+
+
+def project_import_source(project_root: Path) -> dict[str, Any]:
+    """The project's import file: ``.claude/website-health.json`` + ``.local.json``,
+    falling back to the old skill's ``.claude/website-health-analytics.json``."""
+    data = load_project_config(PLUGIN, project_root)
+    if data:
+        return data
+    legacy = read_json(Path(project_root) / ".claude" / LEGACY_PROJECT_FILE, {})
+    return legacy if isinstance(legacy, dict) else {}
+
+
+def import_legacy(source: Path | dict[str, Any]) -> dict[str, Any]:
+    """Map a skills-stash site file (a path or its parsed JSON) onto site configs."""
+    legacy = source if isinstance(source, dict) else json.loads(
+        source.read_text(encoding="utf-8"))
     imported = {}
     for entry in legacy.get("sites", []):
         name = re.sub(r"[^a-z0-9_-]", "-", str(entry.get("name", "site")).lower())[:40]

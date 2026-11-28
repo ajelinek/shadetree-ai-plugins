@@ -35,8 +35,8 @@ def edit_payload(project: Path, name: str, sid: str = "s") -> dict:
     }
 
 
-def configure(project: Path, text: str) -> None:
-    (project / ".claude" / "code-guard.toml").write_text(text)
+def configure(project: Path, cfg: dict) -> None:
+    (project / ".claude" / "code-guard.json").write_text(json.dumps(cfg))
 
 
 def test_simple_file_is_silent(project):
@@ -45,7 +45,7 @@ def test_simple_file_is_silent(project):
 
 
 def test_complex_function_reported_as_context(project):
-    configure(project, "[checks.complexity.ccn]\nwarn = 3\nerror = 99\n")
+    configure(project, {"checks": {"complexity": {"ccn": {"warn": 3, "error": 99}}}})
     (project / "t.js").write_text(BRANCHY)
     out = post_edit(edit_payload(project, "t.js"))
     text = out["hookSpecificOutput"]["additionalContext"]
@@ -53,21 +53,35 @@ def test_complex_function_reported_as_context(project):
     assert "WARN" in text and "tangled" in text and "CCN" in text
 
 
+def test_non_utf8_legacy_toml_layer_is_ignored_and_checks_still_run(project):
+    legacy = project / ".claude" / "code-guard.toml"
+    legacy.write_bytes(b'level = "\xff"')
+    (project / ".claude" / "code-guard.local.json").write_text(
+        json.dumps({"checks": {"complexity": {"ccn": {"warn": 3, "error": 99}}}})
+    )
+    (project / "t.js").write_text(BRANCHY)
+    text = post_edit(edit_payload(project, "t.js"))["hookSpecificOutput"]["additionalContext"]
+    assert "tangled" in text
+    assert legacy.is_file() and not (project / ".claude" / "code-guard.json").exists()
+
+
 def test_strict_error_blocks(project):
-    configure(project, 'level = "strict"\n[checks.complexity.ccn]\nwarn = 2\nerror = 4\n')
+    configure(
+        project, {"level": "strict", "checks": {"complexity": {"ccn": {"warn": 2, "error": 4}}}}
+    )
     (project / "t.js").write_text(BRANCHY)
     out = post_edit(edit_payload(project, "t.js"))
     assert out["decision"] == "block" and "ERROR" in out["reason"]
 
 
 def test_level_off_is_silent(project):
-    configure(project, 'level = "off"\n[checks.complexity.ccn]\nwarn = 1\n')
+    configure(project, {"level": "off", "checks": {"complexity": {"ccn": {"warn": 1}}}})
     (project / "t.js").write_text(BRANCHY)
     assert post_edit(edit_payload(project, "t.js")) is None
 
 
 def test_delta_mode_ignores_preexisting_and_flags_worse(project):
-    configure(project, "[checks.complexity.ccn]\nwarn = 3\nerror = 99\n")
+    configure(project, {"checks": {"complexity": {"ccn": {"warn": 3, "error": 99}}}})
     (project / "t.js").write_text(BRANCHY)
     commit_all(project)
     assert post_edit(edit_payload(project, "t.js")) is None  # unchanged legacy function
@@ -79,20 +93,22 @@ def test_delta_mode_ignores_preexisting_and_flags_worse(project):
 
 
 def test_only_changed_false_reports_legacy(project):
-    configure(project, "[checks.complexity.ccn]\nwarn = 3\n[report]\nonly_changed = false\n")
+    configure(
+        project, {"checks": {"complexity": {"ccn": {"warn": 3}}}, "report": {"only_changed": False}}
+    )
     (project / "t.js").write_text(BRANCHY)
     commit_all(project)
     assert post_edit(edit_payload(project, "t.js")) is not None
 
 
 def test_ignore_marker(project):
-    configure(project, "[checks.complexity.ccn]\nwarn = 3\n")
+    configure(project, {"checks": {"complexity": {"ccn": {"warn": 3}}}})
     (project / "t.js").write_text("// code-guard: ignore\n" + BRANCHY)
     assert post_edit(edit_payload(project, "t.js")) is None
 
 
 def test_excluded_unsupported_and_outside_files_skipped(project, tmp_path):
-    configure(project, "[checks.complexity.ccn]\nwarn = 1\n")
+    configure(project, {"checks": {"complexity": {"ccn": {"warn": 1}}}})
     (project / "node_modules").mkdir()
     (project / "node_modules" / "t.js").write_text(BRANCHY)
     (project / "notes.txt").write_text(BRANCHY)
@@ -106,10 +122,13 @@ def test_excluded_unsupported_and_outside_files_skipped(project, tmp_path):
 
 
 def test_test_files_use_same_limits_unless_excluded(project):
-    configure(project, "[checks.complexity.ccn]\nwarn = 3\n")
+    configure(project, {"checks": {"complexity": {"ccn": {"warn": 3}}}})
     (project / "a.test.js").write_text(BRANCHY)
     assert post_edit(edit_payload(project, "a.test.js")) is not None
-    configure(project, '[checks.complexity.ccn]\nwarn = 3\n[scope]\nexclude = ["**/*.test.*"]\n')
+    configure(
+        project,
+        {"checks": {"complexity": {"ccn": {"warn": 3}}}, "scope": {"exclude": ["**/*.test.*"]}},
+    )
     assert post_edit(edit_payload(project, "a.test.js")) is None
 
 
@@ -144,7 +163,7 @@ def test_duplication_reported_at_stop_as_notice(project):
 
 
 def test_duplication_strict_blocks_once(project):
-    configure(project, 'level = "strict"\n[checks.duplication]\nerror_lines = 5\n')
+    configure(project, {"level": "strict", "checks": {"duplication": {"error_lines": 5}}})
     dup_project(project)
     commit_all(project)
     post_edit(edit_payload(project, "b.js"))
@@ -165,14 +184,18 @@ def test_small_or_unrelated_code_is_not_duplication(project):
 def test_duplication_ignore_marker_and_disabled(project):
     dup_project(project)
     commit_all(project)
-    configure(project, "[checks.duplication]\nenabled = false\n")
+    configure(project, {"checks": {"duplication": {"enabled": False}}})
     post_edit(edit_payload(project, "b.js"))
     assert stop({"session_id": "s", "cwd": str(project)}) is None
 
 
 def test_log_file_written(project):
     configure(
-        project, '[checks.complexity.ccn]\nwarn = 3\n[report]\nlog_file = ".claude/cg.log.md"\n'
+        project,
+        {
+            "checks": {"complexity": {"ccn": {"warn": 3}}},
+            "report": {"log_file": ".claude/cg.log.md"},
+        },
     )
     (project / "t.js").write_text(BRANCHY)
     post_edit(edit_payload(project, "t.js"))
@@ -189,7 +212,7 @@ def test_main_fails_open_on_garbage_and_bad_input():
 
 
 def test_end_to_end_subprocess(project):
-    configure(project, "[checks.complexity.ccn]\nwarn = 3\n")
+    configure(project, {"checks": {"complexity": {"ccn": {"warn": 3}}}})
     (project / "t.js").write_text(BRANCHY)
     done = subprocess.run(
         [sys.executable, "-m", "shadetree_ai_plugins_code_guard", "post-edit"],

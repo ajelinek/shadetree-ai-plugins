@@ -59,7 +59,7 @@ The first `imessage_send` also asks once for permission to control Messages.
 - `src/shadetree_ai_plugins_iphone/contacts.py` / `dates.py` — shared AddressBook
   resolution and date-argument parsing used by both tool families.
 - `src/shadetree_ai_plugins_common` — bundled copy of the repo's shared helpers (logging,
-  `~/.shadetree-ai-plugins/iphone/` state dir for trusted contacts).
+  plugin home, atomic JSON config).
 - `tests/test_server.py` — in-memory tests against synthetic chat.db /
   CallHistory.storedata / AddressBook fixtures (`uv run pytest` from repo
   root — no real macOS databases required).
@@ -74,3 +74,15 @@ The first `imessage_send` also asks once for permission to control Messages.
 
 See the two SKILL.md files for full usage guidance, safety rules around
 `imessage_send`, and known platform caveats.
+
+## Data location
+
+The plugin keeps its own data in one folder, `~/.shadetree-ai-plugins/iphone/`
+(set `SHADETREE_AI_PLUGINS_HOME` to move the root), shared by Claude and Codex:
+
+- `config.json` — the trusted-contacts list, under the `trusted_contacts` key.
+- `logs/` — the server log.
+
+Your Messages, call history, and Contacts databases are only read, never
+copied there. The home survives uninstall; delete
+`~/.shadetree-ai-plugins/iphone/` for a clean removal.

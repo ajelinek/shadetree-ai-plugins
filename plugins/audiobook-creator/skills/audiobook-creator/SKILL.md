@@ -44,9 +44,9 @@ is the same one every run, so there's no per-use cost and no rate limit.
 
 Call **`check_setup`** before anything else. It verifies `ffmpeg` is on PATH
 and that the Kokoro model (~120MB, two files) is cached, downloading it if
-this is the first run on this machine. Cached at
-`~/.cache/audiobook-creator/models/`, so every run after the first is fully
-offline.
+this is the first run on this machine. Cached in the plugin home
+(`~/.shadetree-ai-plugins/audiobook-creator/cache/models/`), so every run after
+the first is fully offline.
 
 Do this **first**, not after building a script. A missing `ffmpeg` or a
 failed download should cost seconds, not be discovered after you've written a

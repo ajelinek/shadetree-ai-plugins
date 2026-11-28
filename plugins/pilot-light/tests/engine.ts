@@ -3,6 +3,12 @@ import type { On } from 'claude-code'
 
 export const MINUTE = 60_000
 
+/** The person's home, and pilot-light's home under it: where every file the tests check lands. */
+export const HOME = '/home/u'
+export const PLUGIN_HOME = `${HOME}/.shadetree-ai-plugins/pilot-light`
+export const DATA = `${PLUGIN_HOME}/state`
+export const CONFIG = `${PLUGIN_HOME}/config.json`
+
 export const BAND = {
   plugin: 'pilot-light',
   component: 'AbovePrompt',
@@ -36,7 +42,10 @@ export const WRITE_1H = {
   ephemeral_5m_input_tokens: 0,
 }
 
-export function engine(on: On, opts: { fs?: false } = {}) {
+/** `env` is what `$.process.hookEnv()` answers; `config` is config.json's content (with the engine's own fs). */
+export type EngineOpts = { fs?: false; env?: Record<string, string>; config?: Record<string, unknown> }
+
+export function engine(on: On, opts: EngineOpts = {}) {
   on('command.register', () => ({ value: { command: 'pilot' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.usage', () => ({ value: USAGE }))
@@ -45,13 +54,15 @@ export function engine(on: On, opts: { fs?: false } = {}) {
     submitted.push(e.text)
     return { text: e.text }
   })
-  // The tracker's data folder and files.
-  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
+  // The plugin home is built from HOME.
+  on('process.hookEnv', () => ({ value: opts.env ?? { HOME } }))
   on('vcs.detect', () => ({ vcs: 'git', root: '/code/app', mainRoot: null, revision: null, branch: 'main', defaultBranch: null, remote: null }))
   on('session.cwd', () => ({ value: '/code/app' }))
   if (opts.fs !== false) {
-    on('fs.exists', () => ({ value: false }))
+    const config = opts.config
+    on('fs.exists', (_: unknown, e: any) => ({ value: Boolean(config) && e.path === CONFIG }))
     on('fs.list', () => ({ value: [] }))
+    if (config) on('fs.read', (_: unknown, e: any, next: any) => (e.path === CONFIG ? { value: JSON.stringify(config) } : next(e)))
   }
   const logs: string[] = []
   on('ui.log', (_: unknown, e: any) => {
@@ -74,7 +85,7 @@ export function files(on: On) {
     disk.set(e.path, e.text)
     return { value: undefined }
   })
-  on('fs.exists', (_: unknown, e: any) => ({ value: [...disk.keys()].some(k => k.startsWith(`${e.path}/`)) }))
+  on('fs.exists', (_: unknown, e: any) => ({ value: disk.has(e.path) || [...disk.keys()].some(k => k.startsWith(`${e.path}/`)) }))
   on('fs.list', (_: unknown, e: any) => ({
     value: [...disk.keys()]
       .filter(k => k.startsWith(`${e.path}/`) && !k.slice(e.path.length + 1).includes('/'))

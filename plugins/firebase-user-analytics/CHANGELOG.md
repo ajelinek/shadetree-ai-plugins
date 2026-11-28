@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0 — 2026-11-27
+
+- Data now follows the shared plugin-home layout under
+  `~/.shadetree-ai-plugins/firebase-user-analytics/` (root movable with `SHADETREE_AI_PLUGINS_HOME`):
+  - `cache.db` -> `cache/cache.db` (now opened in WAL mode with a busy timeout)
+  - `exports/` -> `state/exports/`
+  - `config.json` stays in place and is now written atomically.
+- Existing files move once on first use; an existing target is never overwritten.
+- README documents the data location; the home survives uninstall, so delete
+  `~/.shadetree-ai-plugins/firebase-user-analytics/` for a clean removal.
+
 ## 0.1.1 — 2026-11-26
 
 - Removed the `py` SessionStart hook entry. On macOS/Linux it failed to spawn and showed `SessionStart:startup hook failed ... Executable not found in $PATH: "py"` on every startup. The `uv` check now runs through `python3` only.

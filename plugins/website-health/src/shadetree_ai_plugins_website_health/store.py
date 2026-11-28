@@ -1,4 +1,4 @@
-"""SQLite history store plus raw snapshots.
+"""SQLite history store plus raw snapshots, under ``<plugin home>/state/``.
 
 Rows are keyed by (site, metric, dim, period_end, grain). ``metric`` is
 ``<source>.<name>``; ``dim`` is "" for site totals or e.g. ``page=/pricing``.
@@ -17,7 +17,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from shadetree_ai_plugins_common.paths import state_dir
+from shadetree_ai_plugins_common.paths import data_dir, state_dir
+from shadetree_ai_plugins_common.storage import connect_sqlite, migrate_legacy
 
 from .config import PLUGIN
 
@@ -74,11 +75,21 @@ def now_iso() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat()
 
 
+def migrate_layout() -> list[str]:
+    """Move pre-0.2 history from the top of the plugin home into ``state/`` (once)."""
+    home = state_dir(PLUGIN)
+    state = data_dir(PLUGIN, "state")
+    return migrate_legacy((home / name, state / name) for name in ("history.sqlite3", "raw"))
+
+
 class Store:
     def __init__(self, root: Path | None = None):
-        self.root = root or state_dir(PLUGIN)
+        if root is None:
+            migrate_layout()
+            root = data_dir(PLUGIN, "state")
+        self.root = root
         self.root.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.root / "history.sqlite3")
+        self.db = connect_sqlite(self.root / "history.sqlite3")
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
 

@@ -10,15 +10,36 @@ see scripts/vendor_common.py and docs/plugin-authoring.md for the procedure.
 from .fsutil import check_path
 from .logging import get_logger
 from .notify import notify
-from .paths import state_dir
+from .paths import config_path, data_dir, home_root, state_dir
 from .secrets import delete_secret, get_secret, set_secret
+from .storage import (
+    connect_sqlite,
+    load_config,
+    load_project_config,
+    migrate_legacy,
+    read_json,
+    save_config,
+    update_config,
+    write_json_atomic,
+)
 
 __all__ = [
     "check_path",
+    "config_path",
+    "connect_sqlite",
+    "data_dir",
     "delete_secret",
     "get_logger",
     "get_secret",
+    "home_root",
+    "load_config",
+    "load_project_config",
+    "migrate_legacy",
     "notify",
+    "read_json",
+    "save_config",
     "set_secret",
     "state_dir",
+    "update_config",
+    "write_json_atomic",
 ]

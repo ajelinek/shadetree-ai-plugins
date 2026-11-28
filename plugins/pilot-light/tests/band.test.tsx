@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { monthOf } from '../hooks/tracker'
-import { BAND, MINUTE, WRITE_1H, engine, files, run } from './engine'
+import { BAND, CONFIG, DATA, MINUTE, WRITE_1H, engine, files, run } from './engine'
 
 test('the band shows the gauges and the mode picker, on every surface', async ($, on) => {
   mock.clock(on)
@@ -119,7 +119,7 @@ test('handoff writes the handoff file before the cache expires', async ($, on) =
 
   await clock.advance(56 * MINUTE)
   expect(written.length).toBe(1)
-  expect(written[0]).toMatch(/^\/data\/handoffs\/\d{4}-\d{2}\/handoff-\d{8}-\d{6}-pilot-light-build\.md$/)
+  expect(written[0]).toMatch(/^\/home\/u\/\.shadetree-ai-plugins\/pilot-light\/state\/handoffs\/\d{4}-\d{2}\/handoff-\d{8}-\d{6}-pilot-light-build\.md$/)
   // One per idle stretch.
   await clock.advance(30 * MINUTE)
   expect(written.length).toBe(1)
@@ -217,9 +217,9 @@ test('a warm cache, or a small context, sends without asking', async ($, on) => 
   expect(asked.length).toBe(0)
 })
 
-test('cacheTaxTokens above the context skips the dialog', { options: { cacheTaxTokens: 100_000 } }, async ($, on) => {
+test('cacheTaxTokens above the context skips the dialog', async ($, on) => {
   const clock = mock.clock(on)
-  engine(on)
+  engine(on, { config: { cacheTaxTokens: 100_000 } })
   const asked = answerAsk(on, 'Cancel')
   await startWith($, on, WRITE_1H)
   await clock.advance(2 * 60 * MINUTE)
@@ -227,9 +227,9 @@ test('cacheTaxTokens above the context skips the dialog', { options: { cacheTaxT
   expect(asked.length).toBe(0)
 })
 
-test('coldConfirm warn sends with a toast', { options: { coldConfirm: 'warn' } }, async ($, on) => {
+test('coldConfirm warn sends with a toast', async ($, on) => {
   const clock = mock.clock(on)
-  const { toasts } = engine(on)
+  const { toasts } = engine(on, { config: { coldConfirm: 'warn' } })
   const asked = answerAsk(on, 'Cancel')
   await startWith($, on, WRITE_1H)
   await clock.advance(2 * 60 * MINUTE)
@@ -238,9 +238,9 @@ test('coldConfirm warn sends with a toast', { options: { coldConfirm: 'warn' } }
   expect(toasts.some(t => t.includes('expired'))).toBe(true)
 })
 
-test('defaultMode starts the session in that mode', { options: { defaultMode: 'warm' } }, async ($, on) => {
+test('defaultMode starts the session in that mode', async ($, on) => {
   mock.clock(on)
-  engine(on)
+  engine(on, { config: { defaultMode: 'warm' } })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   expect((await pilot($, '')).text).toContain('Keep warm')
 })
@@ -365,12 +365,12 @@ const HANDOFF_REPLY = {
   },
 }
 
-test('session start writes a tracker record to the data folder', async ($, on) => {
+test('session start writes a tracker record to the plugin home', async ($, on) => {
   mock.clock(on)
   engine(on, { fs: false })
   const disk = files(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  const paths = [...disk.keys()].filter(k => k.startsWith('/data/sessions/'))
+  const paths = [...disk.keys()].filter(k => k.startsWith(`${DATA}/sessions/`))
   expect(paths.length).toBe(1)
   const r = JSON.parse(disk.get(paths[0]!)!)
   expect(r.schemaVersion).toBe(2)
@@ -387,9 +387,9 @@ test('/handoff writes a handoff now and links its status into the record', async
   on('model.fork', () => HANDOFF_REPLY)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const out = await run($, 'handoff', 'the refresh endpoint')
-  expect(out.text).toContain('/data/handoffs/')
+  expect(out.text).toContain(`${DATA}/handoffs/`)
   expect(out.text).toContain('incomplete')
-  const rec = [...disk.entries()].find(([k]) => k.startsWith('/data/sessions/'))!
+  const rec = [...disk.entries()].find(([k]) => k.startsWith(`${DATA}/sessions/`))!
   const r = JSON.parse(rec[1])
   expect(r.status).toBe('incomplete')
   expect(r.nextStep).toBe('fix refresh')
@@ -420,9 +420,9 @@ test('the band shows a chip for another session’s handoff in this project, and
     schemaVersion: 1, id: 'older', cwd: '/code/app', projectRoot: '/code/app', project: 'app',
     startedAt: new Date(now - 7200_000).toISOString(), lastActiveAt: new Date(now - 3600_000).toISOString(),
     turns: 4, filesTouched: [], status: 'incomplete', slug: 'auth-flow', nextStep: 'fix refresh',
-    handoffPath: '/data/handoffs/x.md', handoffAt: new Date(now - 3600_000).toISOString(), tasks: { done: 3, total: 5 },
+    handoffPath: `${DATA}/handoffs/x.md`, handoffAt: new Date(now - 3600_000).toISOString(), tasks: { done: 3, total: 5 },
   }
-  disk.set(`/data/sessions/${month}/older.json`, JSON.stringify(other))
+  disk.set(`${DATA}/sessions/${month}/older.json`, JSON.stringify(other))
   await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
 
   for (const surface of ['terminal', 'desktop'] as const) {

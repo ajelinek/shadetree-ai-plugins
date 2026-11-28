@@ -1,6 +1,7 @@
-"""Project registry: alias -> Firebase project ID, in the plugin state dir (non-secret).
+"""Project registry and plugin home layout (non-secret).
 
-``~/.shadetree-ai-plugins/firebase-user-analytics/config.json``::
+The plugin home is ``~/.shadetree-ai-plugins/firebase-user-analytics/``:
+``config.json`` (this registry), ``cache/cache.db`` and ``state/exports/``::
 
     {"projects": {"acme": {"projectId": "acme-prod"}}, "default": "acme"}
 """
@@ -12,7 +13,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from shadetree_ai_plugins_common.paths import state_dir
+from shadetree_ai_plugins_common.paths import data_dir, state_dir
+from shadetree_ai_plugins_common.storage import migrate_legacy, write_json_atomic
 
 PLUGIN = "firebase-user-analytics"
 ALIAS = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
@@ -24,13 +26,30 @@ class ConfigError(ValueError):
 
 
 def root() -> Path:
+    """Return the plugin home, moving pre-0.2.0 flat files into the layout first (once)."""
     d = state_dir(PLUGIN)
-    d.chmod(0o700)
+    migrate_legacy([(d / "cache.db", d / "cache" / "cache.db"),
+                    (d / "exports", d / "state" / "exports")])
     return d
 
 
 def config_path() -> Path:
     return root() / "config.json"
+
+
+def cache_path() -> Path:
+    root()
+    d = data_dir(PLUGIN, "cache")
+    d.chmod(0o700)
+    return d / "cache.db"
+
+
+def exports_dir() -> Path:
+    root()
+    d = data_dir(PLUGIN, "state") / "exports"
+    d.mkdir(exist_ok=True)
+    d.chmod(0o700)
+    return d
 
 
 def load() -> dict[str, Any]:
@@ -47,7 +66,7 @@ def load() -> dict[str, Any]:
 
 
 def _save(data: dict[str, Any]) -> None:
-    config_path().write_text(json.dumps(data, indent=2, sort_keys=True))
+    write_json_atomic(config_path(), data)
 
 
 def upsert(alias: str, project_id: str, make_default: bool = False) -> dict[str, Any]:

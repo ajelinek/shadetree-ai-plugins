@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 — 2026-11-27
+
+- Re-vendored the shared common helpers (0.2.0). The plugin home is now `~/.shadetree-ai-plugins/email-domain-reputation/`, and `SHADETREE_AI_PLUGINS_HOME` moves the root. Shared logs, when written, go to `<home>/logs/` instead of `<home>/<name>.log` at the top of the home. The plugin itself still writes no files, and the API key stays in the OS keychain (service `shadetree-ai-plugins:email-domain-reputation`).
+
 ## 1.0.1 — 2026-11-26
 
 - Removed the `py` SessionStart hook entry. On macOS/Linux it failed to spawn and showed `SessionStart:startup hook failed ... Executable not found in $PATH: "py"` on every startup. The `uv` check now runs through `python3` only.

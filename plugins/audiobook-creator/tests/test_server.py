@@ -295,7 +295,7 @@ async def test_check_setup_does_not_download_when_asked_not_to():
     report = await call("check_setup", download=False)
     assert set(report) == {"ready", "ffmpeg", "model", "blockers"}
     assert report["model"]["downloaded_just_now"] is False
-    assert report["model"]["cache_dir"].endswith("audiobook-creator/models")
+    assert report["model"]["cache_dir"].endswith("audiobook-creator/cache/models")
 
 
 async def test_start_synthesis_rejects_a_bad_script_before_touching_the_model():

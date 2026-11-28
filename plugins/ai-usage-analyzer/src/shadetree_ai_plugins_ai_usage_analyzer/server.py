@@ -57,16 +57,47 @@ for the full workflow these are meant to be called in.
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 
 from fastmcp import FastMCP
-from shadetree_ai_plugins_common import get_logger, state_dir
+from shadetree_ai_plugins_common import data_dir, get_logger, home_root, migrate_legacy
 
 from . import dashboard, export_data, local_data
 
-logger = get_logger("shadetree-ai-plugins-ai-usage-analyzer")
+_HOME = "ai-usage-analyzer"
+_LOGGER_NAME = "shadetree-ai-plugins-ai-usage-analyzer"
+# Everything the plugin writes (dashboard, history, export downloads and parsed
+# exports) lives in <home>/state/: history accumulates, and the export zip and
+# the dashboard are user-facing results that can't be rebuilt without the user.
+_STATE_ENTRIES = ("history.jsonl", "dashboard.html", "export-downloads", "export-parsed")
+
+
+def _migrate_legacy_layout() -> list[str]:
+    """Move older layouts into <home>/state/ and <home>/logs/, once.
+
+    Covers the pre-0.7.0 plugin name (claude-usage-analyzer), the pre-0.8.0 flat
+    files at the top of the home, and the old log dir. Runs before the logger
+    opens its file, so the renamed home isn't created first. Never overwrites.
+    """
+    root = home_root()
+    home = root / _HOME
+    old_log_dir = root / _LOGGER_NAME
+    moves = [(root / "claude-usage-analyzer", home)]
+    moves += [(home / entry, home / "state" / entry) for entry in _STATE_ENTRIES]
+    moves.append(
+        (old_log_dir / f"{_LOGGER_NAME}.log", home / "logs" / f"{_LOGGER_NAME}.log")
+    )
+    report = migrate_legacy(moves)
+    try:
+        old_log_dir.rmdir()  # only when the move left it empty
+    except OSError:
+        pass
+    return report
+
+
+_startup_migration = _migrate_legacy_layout()
+logger = get_logger(_LOGGER_NAME, home=_HOME)
 
 mcp = FastMCP(
     name="shadetree-ai-plugins-ai-usage-analyzer",
@@ -94,28 +125,20 @@ _WRITE_LOCAL = {
 }
 
 
+def _log_migration(report: list[str]) -> None:
+    for line in report:
+        if line.startswith("failed:"):
+            logger.warning("Could not move legacy data: %s", line)
+        else:
+            logger.info("Moved legacy data: %s", line)
+
+
+_log_migration(_startup_migration)
+
+
 def _default_state_dir() -> str:
-    override = os.environ.get("SHADETREE_AI_PLUGINS_AI_USAGE_ANALYZER_STATE_DIR")
-    if override:
-        return override
-    _migrate_legacy_state_dir()
-    return str(state_dir("ai-usage-analyzer"))
-
-
-def _migrate_legacy_state_dir() -> None:
-    """Carry state over from the plugin's pre-0.7.0 name, claude-usage-analyzer.
-
-    Moves the old directory into place once, only when the new one doesn't
-    exist yet, so dashboard history survives the rename. Never merges or
-    overwrites; a failed move just leaves the old directory where it was.
-    """
-    root = Path.home() / ".shadetree-ai-plugins"
-    legacy, current = root / "claude-usage-analyzer", root / "ai-usage-analyzer"
-    if legacy.is_dir() and not current.exists():
-        try:
-            legacy.rename(current)
-        except OSError:
-            logger.warning("Could not move legacy state dir %s to %s", legacy, current)
+    _log_migration(_migrate_legacy_layout())
+    return str(data_dir(_HOME, "state"))
 
 
 @mcp.tool(annotations=_READ_ONLY)

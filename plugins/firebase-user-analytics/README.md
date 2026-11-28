@@ -35,8 +35,19 @@ then install **firebase-user-analytics**. Requires [`uv`](https://docs.astral.sh
 - Read-only against Firebase; cannot modify or delete accounts.
 - The cache holds uid, email, display name, providers, timestamps and flags. It never
   holds password hashes or salts, photo URLs, custom claims or MFA details.
-- Cache, config and exports live in `~/.shadetree-ai-plugins/firebase-user-analytics/`
-  (directory 0700, files 0600). Aggregate tools return counts, not user rows.
+- Aggregate tools return counts, not user rows.
 - CSV exports neutralise spreadsheet formula injection in user-controlled cells.
+
+## Data location
+
+Everything lives in `~/.shadetree-ai-plugins/firebase-user-analytics/` (directory 0700,
+files 0600; `SHADETREE_AI_PLUGINS_HOME` moves the root):
+
+- `config.json`: project aliases
+- `cache/cache.db`: the SQLite user cache
+- `state/exports/`: CSV exports
+
+The home survives uninstall; delete `~/.shadetree-ai-plugins/firebase-user-analytics/`
+for a clean removal.
 
 See `skills/firebase-user-analytics/references/setup.md` for troubleshooting.

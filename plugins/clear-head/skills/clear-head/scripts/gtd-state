@@ -5,7 +5,8 @@
 #   GTD_REPO          owner/repo of the environment repo (required)
 #   GTD_RUN_TOKEN     token from `lock take`; required for every write except saving the user's choices
 #                     (pending set approved|skipped|kept, pending edit), and each call renews the lease
-#   GTD_STATE_DIR     state root, default ~/.local/state/gtd
+#   SHADETREE_AI_PLUGINS_HOME  plugin-home root, default ~/.shadetree-ai-plugins; state lives in
+#                     <root>/clear-head/state/<owner>-<repo>/state.db
 #   GTD_LEASE_MINUTES lease length, default 30
 #
 # Exit codes: 0 ok, 1 not found / no, 2 seen as intent only, 3 lock held, 4 lease lost or no token, 64 usage.
@@ -50,7 +51,21 @@ case "$1" in help|-h|--help) usage; exit 0 ;; esac
 [ -n "${GTD_REPO:-}" ] || die "set GTD_REPO=<owner>/<repo>"
 case "$GTD_REPO" in */*) ;; *) die "GTD_REPO must be <owner>/<repo>" ;; esac
 
-ROOT="${GTD_STATE_DIR:-$HOME/.local/state/gtd}"
+PLUGIN_HOME="${SHADETREE_AI_PLUGINS_HOME:-$HOME/.shadetree-ai-plugins}/clear-head"
+ROOT="$PLUGIN_HOME/state"
+mkdir -p "$ROOT" && chmod 700 "$PLUGIN_HOME" || die "cannot create $ROOT" 1
+
+# One-time move of the pre-0.2.0 state root, whichever home root is in use (tests and sandboxes set
+# HOME too). Each environment dir moves only when its target is absent: never overwrite.
+LEGACY="$HOME/.local/state/gtd"
+if [ -d "$LEGACY" ]; then
+  for old in "$LEGACY"/*; do
+    [ -e "$old" ] || continue
+    [ -e "$ROOT/${old##*/}" ] || mv "$old" "$ROOT/" || echo "gtd-state: failed to move $old" >&2
+  done
+  rmdir "$LEGACY" 2>/dev/null || true
+fi
+
 DIR="$ROOT/$(printf %s "$GTD_REPO" | tr '/' '-')"
 DB="$DIR/state.db"
 LEASE=$(( ${GTD_LEASE_MINUTES:-30} * 60 ))

@@ -3,6 +3,7 @@ import type { TurnUsage } from 'claude-code'
 
 import type { AlertsOption, CacheClock, ColdConfirm, Mode, ModeKind, Options, Usage, Window } from '../types'
 import { DEFAULT_HOURS, HOUR_CHOICES, clockTime, duration, handoffName, hoursLabel } from './format'
+import { join } from './tracker'
 
 export const MINUTE = 60_000
 export const HOUR = 60 * MINUTE
@@ -104,6 +105,8 @@ export function fromMeasure(e: {
 
 export type Parsed =
   | { kind: 'status' }
+  | { kind: 'settings' }
+  | { kind: 'config'; key: keyof Options; value: string | number | boolean }
   | { kind: 'error'; text: string }
   | { kind: 'set'; mode: ModeKind; hours?: number }
 
@@ -116,10 +119,12 @@ const WORDS: Record<string, ModeKind> = {
 }
 
 export function parseCommand(args: string): Parsed {
-  const [word, hoursText] = args.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const [word, hoursText, valueText] = args.trim().toLowerCase().split(/\s+/).filter(Boolean)
   if (!word || word === 'status') return { kind: 'status' }
+  if (word === 'settings') return { kind: 'settings' }
+  if (word === 'set') return parseSetting(hoursText, valueText)
   const mode = WORDS[word]
-  if (!mode) return { kind: 'error', text: 'Usage: /pilot off | warm [hours] | handoff | both [hours]' }
+  if (!mode) return { kind: 'error', text: 'Usage: /pilot off | warm [hours] | handoff | both [hours] | settings | set <setting> <value>' }
   if (hoursText === undefined) return { kind: 'set', mode }
   const hours = Number(hoursText.replace(/h$/, ''))
   if (!(hours >= 0.5 && hours <= 8)) return { kind: 'error', text: 'Hours must be between 0.5 and 8.' }
@@ -170,7 +175,7 @@ const COLD_MODES: readonly ColdConfirm[] = ['ask', 'warn', 'off']
 const KINDS: readonly ModeKind[] = ['off', 'warm', 'handoff', 'both']
 const ALERTS: readonly AlertsOption[] = ['all', 'stuck-only', 'off']
 
-/** The userConfig options with defaults filled and bad values ignored. */
+/** The settings from config.json with defaults filled and bad values ignored. */
 export function readOptions(o: Readonly<Record<string, unknown>> | undefined): Options {
   const cold = o?.coldConfirm as ColdConfirm
   const kind = o?.defaultMode as ModeKind
@@ -186,6 +191,74 @@ export function readOptions(o: Readonly<Record<string, unknown>> | undefined): O
     stuckMinutes: atLeastOne(o?.stuckMinutes, 10),
     warmWhileWaiting: o?.warmWhileWaiting === true,
   }
+}
+
+/** Every setting config.json holds, in the order /pilot settings lists them. */
+export const SETTING_KEYS: readonly (keyof Options)[] = [
+  'coldConfirm',
+  'cacheTaxTokens',
+  'defaultMode',
+  'hubAtStart',
+  'alerts',
+  'stuckFailures',
+  'stuckMinutes',
+  'warmWhileWaiting',
+]
+
+const PLUGIN = 'pilot-light'
+
+/**
+ * pilot-light's home, shared by every host on the machine: `$SHADETREE_AI_PLUGINS_HOME` (default
+ * `~/.shadetree-ai-plugins`), then `pilot-light`; built from the hook environment's HOME.
+ */
+export function homeOf(env: Readonly<Record<string, string | undefined>>): string {
+  const home = env.HOME
+  const root = env.SHADETREE_AI_PLUGINS_HOME || (home ? join(home, '.shadetree-ai-plugins') : '')
+  if (!root) throw new Error('pilot-light: no HOME to find the plugin home in')
+  const expanded = root.startsWith('~/') && home ? join(home, root.slice(2)) : root
+  return join(expanded, PLUGIN)
+}
+
+/** A JSON file's text as an object: missing, invalid or not an object is `{}`. */
+export function parseObject(text: string): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(text)
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** The settings 0.4 kept in a Claude settings.json under `pluginConfigs` (`pilot-light` or `pilot-light@<marketplace>`). */
+export function legacyOptions(settingsText: string): Record<string, unknown> | undefined {
+  const entry = entriesOf(parseObject(settingsText).pluginConfigs).find(([k]) => k === PLUGIN || k.startsWith(`${PLUGIN}@`))
+  const options = entriesOf((entry?.[1] as { options?: unknown } | undefined)?.options)
+  const known = options.filter(([k]) => (SETTING_KEYS as readonly string[]).includes(k))
+  return known.length > 0 ? Object.fromEntries(known) : undefined
+}
+
+/** The settings with `key` changed, or why the value doesn't fit. */
+export function changeSetting(current: Options, key: keyof Options, value: string | number | boolean): Options | string {
+  const changed = readOptions({ ...current, [key]: value })
+  return changed[key] === value ? changed : `${key} doesn't take ${String(value)}.`
+}
+
+/** What /pilot settings shows. */
+export function settingsText(o: Options, path: string): string {
+  const lines = SETTING_KEYS.map(k => `${k}: ${String(o[k])}`)
+  return ['pilot-light settings', ...lines, `Change one with /pilot set <setting> <value>. Saved in ${path}.`].join('\n')
+}
+
+function parseSetting(keyText: string | undefined, valueText: string | undefined): Parsed {
+  const key = SETTING_KEYS.find(k => k.toLowerCase() === keyText)
+  if (!key || valueText === undefined) return { kind: 'error', text: `Usage: /pilot set <setting> <value>; settings: ${SETTING_KEYS.join(', ')}` }
+  return { kind: 'config', key, value: settingValue(valueText) }
+}
+
+function settingValue(text: string): string | number | boolean {
+  if (text === 'true' || text === 'false') return text === 'true'
+  const n = Number(text)
+  return text !== '' && Number.isFinite(n) ? n : text
 }
 
 function atLeastOne(value: unknown, fallback: number): number {

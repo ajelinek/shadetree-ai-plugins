@@ -12,8 +12,9 @@ PACKAGE = "shadetree_ai_plugins_website_health"
 
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch, tmp_path):
-    """Fresh HOME (state dir) and an in-memory keychain for every test."""
+    """Fresh HOME and plugin home and an in-memory keychain for every test."""
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(tmp_path / ".shadetree-ai-plugins"))
     ring: dict = {}
 
     class MemoryKeyring:

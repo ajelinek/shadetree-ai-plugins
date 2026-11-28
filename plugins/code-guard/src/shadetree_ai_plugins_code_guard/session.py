@@ -5,17 +5,30 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import time
 from pathlib import Path
+
+from .config import plugin_home
 
 _MAX_AGE_S = 7 * 24 * 3600
 
 
 def state_dir() -> Path:
-    override = os.environ.get("CODE_GUARD_STATE_DIR")
-    base = Path(override) if override else Path.home() / ".shadetree-ai-plugins" / "code-guard"
-    d = base / "sessions"
-    d.mkdir(parents=True, exist_ok=True)
+    """`<plugin home>/state/sessions`; moves the pre-0.2 `<plugin home>/sessions` there once."""
+    home = plugin_home()
+    d = home / "state" / "sessions"
+    if d.is_dir():
+        return d
+    d.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(home, 0o700)
+    legacy = home / "sessions"
+    if legacy.is_dir():
+        try:
+            shutil.move(legacy, d)
+        except OSError:
+            pass  # fail open: start a fresh sessions dir, leave the old one in place
+    d.mkdir(exist_ok=True)
     return d
 
 

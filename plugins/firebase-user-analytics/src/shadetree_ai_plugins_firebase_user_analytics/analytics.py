@@ -195,9 +195,7 @@ def export_csv(db, alias, where, params, columns: list[str] | None, now=None) ->
     bad = [c for c in cols if c not in EXPORT_COLUMNS]
     if bad:
         raise FilterError(f"Unknown column(s) {bad}; allowed: {list(EXPORT_COLUMNS)}.")
-    directory = registry.root() / "exports"
-    directory.mkdir(exist_ok=True)
-    directory.chmod(0o700)
+    directory = registry.exports_dir()
     stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
     stem = re.sub(r"[^a-z0-9_-]", "", alias.lower()) or "project"
     path, n = directory / f"{stem}-{stamp}.csv", 1

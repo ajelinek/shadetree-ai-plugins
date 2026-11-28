@@ -1,6 +1,6 @@
 {
   "name": "clear-head",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Clear Head runs the Getting Things Done method across your configured sources (email, Teams, meetings, iMessage, GitHub, calendar) and keeps the task queue as GitHub issues in a private environment repo. Capture, cleanup, weekly review, and engage modes, with every source change proposed and approved before it happens.",
   "author": {
     "name": "ajelinek"

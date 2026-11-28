@@ -3,7 +3,6 @@ import importlib.util
 import json
 from pathlib import Path
 
-import keyring
 import pytest
 from fastmcp import Client
 
@@ -17,7 +16,6 @@ def server_module():
 
 async def test_mcp_tools_never_accept_or_return_api_keys(monkeypatch):
     module = server_module()
-    monkeypatch.setattr(keyring, "get_keyring", lambda: keyring.backends.fail.Keyring())
     async with Client(module.mcp) as client:
         tools = await client.list_tools()
         assert {tool.name for tool in tools} == {
@@ -33,7 +31,6 @@ async def test_mcp_tools_never_accept_or_return_api_keys(monkeypatch):
 
 async def test_missing_key_prevents_address_network_calls(monkeypatch):
     module = server_module()
-    monkeypatch.setattr(keyring, "get_keyring", lambda: keyring.backends.fail.Keyring())
     async with Client(module.mcp) as client:
         report = (await client.call_tool("investigate_email", {"email": "person@example.com"})).data
     assert report["ok"] is False
@@ -101,7 +98,6 @@ async def test_client_audit_rejects_invalid_input_before_key_or_network(
 async def test_client_audit_missing_key_is_setup_required_without_network(monkeypatch):
     module = server_module()
     calls = []
-    monkeypatch.setattr(keyring, "get_keyring", lambda: keyring.backends.fail.Keyring())
     monkeypatch.setattr(_module("_dns"), "query", fake_query(calls))
     report = await call_client_audit(module, {"target": "person@example.com"})
     assert report["ok"] is False
@@ -191,7 +187,6 @@ async def call_tool(module, name, args):
 
 async def test_analyze_headers_is_local_and_keyless(monkeypatch):
     module = server_module()
-    monkeypatch.setattr(keyring, "get_keyring", lambda: keyring.backends.fail.Keyring())
 
     def no_network(*args, **kwargs):
         raise AssertionError("analyze_headers must not query DNS")
@@ -214,7 +209,6 @@ async def test_analyze_headers_rejects_bad_input(raw):
 
 async def test_check_blocklists_keyless_with_explicit_resolver(monkeypatch):
     module = server_module()
-    monkeypatch.setattr(keyring, "get_keyring", lambda: keyring.backends.fail.Keyring())
     seen = []
 
     def query(name, rtype, **kwargs):

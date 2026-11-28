@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.0 — 2026-11-27
+
+- All data now lives in the shared plugin home's standard layout, the same
+  folder in Claude and Codex. On first use, existing files move once (never
+  overwriting anything already there):
+  - `~/.shadetree-ai-plugins/ai-usage-analyzer/dashboard.html` ->
+    `~/.shadetree-ai-plugins/ai-usage-analyzer/state/dashboard.html`
+  - `.../ai-usage-analyzer/history.jsonl` -> `.../ai-usage-analyzer/state/history.jsonl`
+  - `.../ai-usage-analyzer/export-downloads/` -> `.../ai-usage-analyzer/state/export-downloads/`
+  - `.../ai-usage-analyzer/export-parsed/` -> `.../ai-usage-analyzer/state/export-parsed/`
+  - `~/.shadetree-ai-plugins/shadetree-ai-plugins-ai-usage-analyzer/shadetree-ai-plugins-ai-usage-analyzer.log`
+    -> `.../ai-usage-analyzer/logs/shadetree-ai-plugins-ai-usage-analyzer.log`
+  - A pre-0.7.0 `~/.shadetree-ai-plugins/claude-usage-analyzer/` is still
+    picked up and lands in the same layout.
+- Removed the `SHADETREE_AI_PLUGINS_AI_USAGE_ANALYZER_STATE_DIR` override.
+  `SHADETREE_AI_PLUGINS_HOME` moves the `~/.shadetree-ai-plugins` root for
+  every plugin instead.
+- `check_data_access`'s `state_dir` now reports `<home>/state/`.
+- The README now says where data lives and that it survives uninstall.
+
 ## 0.7.3 — 2026-11-26
 
 - Removed the `py` SessionStart hook entry. On macOS/Linux it failed to spawn and showed `SessionStart:startup hook failed ... Executable not found in $PATH: "py"` on every startup. The `uv` check now runs through `python3` only.

@@ -19,7 +19,7 @@ export type ColdConfirm = 'ask' | 'warn' | 'off'
 
 export type AlertsOption = 'all' | 'stuck-only' | 'off'
 
-/** The userConfig options, as register(on, options) receives them. */
+/** The settings, as <home>/config.json holds them (defaults filled); changed with /pilot set. */
 export type Options = {
   coldConfirm: ColdConfirm
   cacheTaxTokens: number
@@ -96,7 +96,7 @@ export type ErrorStreak = { tool: string; key: string; count: number; last?: str
 /** A rate-limit stop and when it lifts. */
 export type Limit = { kind: '5h' | '7d'; resetsAt: string }
 
-/** One session's tracker record: sessions/YYYY-MM/<id>.json in the plugin's data folder. */
+/** One session's tracker record: state/sessions/YYYY-MM/<id>.json in the plugin home. */
 export type SessionRecord = {
   schemaVersion: number
   id: string

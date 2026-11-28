@@ -12,6 +12,8 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
+from shadetree_ai_plugins_common.storage import connect_sqlite
+
 from . import registry
 
 STALE_DAYS = 7
@@ -50,12 +52,12 @@ def parse_iso(value: str) -> datetime:
 
 class Store:
     def __init__(self, path: Path | None = None):
-        self.path = path or registry.root() / "cache.db"
+        self.path = path or registry.cache_path()
         created = not self.path.exists()
         if created:
             os.close(os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600))
         self.path.chmod(0o600)
-        self.db = sqlite3.connect(self.path)
+        self.db = connect_sqlite(self.path)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
 

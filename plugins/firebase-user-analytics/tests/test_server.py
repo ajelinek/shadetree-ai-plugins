@@ -129,3 +129,12 @@ def test_adc_info_never_exposes_secrets(tmp_path, monkeypatch):
     assert "SECRET" not in json.dumps(info) and "REFRESH" not in json.dumps(info)
     monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(tmp_path / "missing.json"))
     assert google_auth.adc_info()["found"] is False
+
+
+def test_config_written_atomically_to_plugin_home(home):
+    registry.upsert("one", "one-project-1")
+    path = home / "config.json"
+    assert registry.config_path() == path
+    assert json.loads(path.read_text())["projects"] == {"one": {"projectId": "one-project-1"}}
+    assert path.read_text().endswith("\n")
+    assert [p.name for p in home.iterdir() if p.name.startswith(".") or p.suffix == ".tmp"] == []

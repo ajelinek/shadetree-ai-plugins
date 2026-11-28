@@ -1,0 +1,70 @@
+{
+  "level": "warn",
+  "scope": {
+    "include": [
+      "**/*"
+    ],
+    "exclude": [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/build/**",
+      "**/vendor/**",
+      "**/.venv/**",
+      "**/*.min.*",
+      "**/*.generated.*",
+      "**/migrations/**"
+    ],
+    "max_file_kb": 512,
+    "languages": []
+  },
+  "checks": {
+    "complexity": {
+      "enabled": true,
+      "ccn": {
+        "enabled": true,
+        "warn": 10,
+        "error": 15
+      },
+      "nloc": {
+        "enabled": true,
+        "warn": 50,
+        "error": 100
+      },
+      "params": {
+        "enabled": true,
+        "warn": 5,
+        "error": 8
+      },
+      "nesting": {
+        "enabled": false,
+        "warn": 4,
+        "error": 6
+      },
+      "cognitive": {
+        "enabled": false,
+        "warn": 15,
+        "error": 25
+      },
+      "file_nloc": {
+        "enabled": true,
+        "warn": 500,
+        "error": 1000
+      }
+    },
+    "duplication": {
+      "enabled": true,
+      "min_lines": 6,
+      "min_tokens": 60,
+      "error_lines": 30,
+      "ignore_same_file": false,
+      "compare_scope": "project",
+      "max_project_files": 3000
+    }
+  },
+  "report": {
+    "only_changed": true,
+    "max_findings": 5,
+    "include_hint": true,
+    "log_file": ""
+  }
+}

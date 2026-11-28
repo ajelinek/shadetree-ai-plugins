@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from .setup_check import MODEL_FILE, VOICES_FILE
+from .setup_check import model_file, voices_file
 
 SAMPLE_RATE = 24000
 LINE_GAP_MS = 250  # silence between lines within a chapter (voice/beat changes)
@@ -89,7 +89,7 @@ def synthesize_to_wav(
     # polling during the (multi-second) model load still gets a percentage
     # instead of a null.
     progress(0, total, "loading TTS model")
-    kokoro = Kokoro(str(MODEL_FILE), str(VOICES_FILE))
+    kokoro = Kokoro(str(model_file()), str(voices_file()))
     lang = script.get("lang", "en-us")
 
     chapter_marks: list[dict] = []

@@ -30,7 +30,7 @@ Where the build differs from this design:
 - **Delta mode for duplication** is file-level (a touched file), not hunk-level.
 - **Repo rules:** the hook-backed shape is now documented in `CLAUDE.md` and
   `docs/plugin-authoring.md`.
-- **Not done:** marketplace entry; CHANGELOG date; the per-path `level = "off"` shortcut in `post_edit` only
+- **Not done:** marketplace entry; CHANGELOG date; the per-path `"level": "off"` shortcut in `post_edit` only
   short-circuits when no `[[paths]]` exist.
 
 ## 1. Decisions (settled by grilling, 2026-11-25)
@@ -42,7 +42,7 @@ Where the build differs from this design:
 | 3 | Plugin shape | **Python hook-backed** plugin (new shape, §4). Not a mod. A mod UI (e.g. a status-line readout) may come later as a separate plugin. |
 | 4 | "Block" meaning | **Post-edit "must fix."** After an edit, Claude is told it must address the finding; the Stop hook can refuse to let the turn end while `error`-level findings remain. No pre-edit rejection in v1. |
 | 5 | Runtime | `uv run --project ${CLAUDE_PLUGIN_ROOT} --locked`, same pattern as server-backed plugins. |
-| 6 | Project config location | **`.claude/code-guard.toml`** (your override of my repo-root suggestion). |
+| 6 | Project config location | **`.claude/code-guard.json`** (your override of my repo-root suggestion; JSON since 0.2.0, was `.toml`). |
 | 7 | Plugin name | `code-guard`. |
 | 8 | Lizard risk | **Pin in `uv.lock`, upgrade deliberately** as a versioned release with fixtures re-run. Keep lizard behind a thin analyzer interface so the engine can be swapped without touching config or reporting. |
 | 9 | Test files | **Included, same limits** as source (your override of my "looser limits" suggestion). A glob in `scope.exclude` skips them if wanted. No special test profile. |
@@ -114,7 +114,7 @@ plugins/code-guard/
   hooks/check_uv.py               # vendored, as in server-backed plugins
   pyproject.toml                  # deps: lizard (pinned via uv.lock)
   uv.lock                         # standalone, resolved with --locked
-  src/code_guard/
+  src/shadetree_ai_plugins_code_guard/
     __main__.py                   # entry point: `python -m code_guard <event>`
     runner.py                     # stdin parsing, fail-open, output formatting
     config.py                     # layering, validation
@@ -124,7 +124,7 @@ plugins/code-guard/
       base.py                     # Check interface (§6)
       complexity.py               # check #1 (lizard behind an analyzer interface)
       duplication.py              # check #2
-  config/defaults.toml
+    defaults.json                 # plugin defaults (packaged with the module)
   skills/code-guard/SKILL.md      # how to read reports; how to configure
   tests/
   README.md  CHANGELOG.md
@@ -191,7 +191,8 @@ block Claude. Catch everything, emit at most one warning line per session, exit
 ### 5.4 Session state
 
 PostToolUse appends touched file paths to a state file keyed by `session_id`
-under `state_dir("code-guard")` (`~/.shadetree-ai-plugins/code-guard/`), not
+under `<home>/state/sessions/` (`<home>` is
+`${SHADETREE_AI_PLUGINS_HOME:-~/.shadetree-ai-plugins}/code-guard`), not
 inside the plugin directory (which is wiped on update). Stop reads it, runs the
 turn checks, and clears it. Stale session files are pruned on SessionStart.
 
@@ -217,81 +218,104 @@ findings. Adding a check means one module and one config section.
 
 ### 7.1 Layers (later wins; maps merge, lists replace)
 
-1. Plugin defaults: `config/defaults.toml`.
-2. User: `~/.shadetree-ai-plugins/code-guard/config.toml`.
-3. Project: **`<project root>/.claude/code-guard.toml`** (committed).
-4. Project-local: `<project root>/.claude/code-guard.local.toml` (gitignored).
+1. Plugin defaults: `defaults.json` (inside the package).
+2. User: `<home>/config.json`, where `<home>` is
+   `${SHADETREE_AI_PLUGINS_HOME:-~/.shadetree-ai-plugins}/code-guard`.
+3. Project: **`<project root>/.claude/code-guard.json`** (committed).
+4. Project-local: `<project root>/.claude/code-guard.local.json` (gitignored).
 5. Environment: `CODE_GUARD_LEVEL=off|info|warn|strict` for one-off overrides.
 
 Project root is `cwd` from the hook payload, walking up to the nearest `.git`.
-TOML, because Python 3.12+ reads it with stdlib `tomllib` and it takes comments.
+JSON, per the repo-wide storage pattern (CLAUDE.md). Pre-0.2 `.toml` layers are
+converted to JSON once (only when the `.json` target is absent) and the old file
+is renamed to `<old>.migrated`; a legacy `<home>/sessions/` dir moves to
+`<home>/state/sessions/`.
 
 ### 7.2 Schema (defaults shown)
 
-```toml
-level = "warn"                 # off | info | warn | strict (preset, §8.2)
+Every layer is a JSON object. This is `defaults.json`, which is the source of
+truth; a layer only needs the keys it changes.
 
-[scope]
-include = ["**/*"]
-exclude = ["**/node_modules/**", "**/dist/**", "**/vendor/**",
-           "**/*.min.*", "**/*.generated.*", "**/migrations/**"]
-# Test files are included by default, with the same limits as source.
-# To skip them:  exclude += ["**/*.test.*", "**/test_*.py", "**/tests/**"]
-max_file_kb = 512
-languages = []                 # empty = every language lizard knows
-
-[checks.complexity]
-enabled = true
-[checks.complexity.ccn]
-warn = 10
-error = 15
-[checks.complexity.nloc]       # function length
-warn = 50
-error = 100
-[checks.complexity.params]
-warn = 5
-error = 8
-[checks.complexity.nesting]
-enabled = false                # needs lizard -Ens
-warn = 4
-error = 6
-[checks.complexity.cognitive]
-enabled = false                # needs lizard -Ecognitive
-warn = 15
-error = 25
-[checks.complexity.file_nloc]  # whole-file length
-warn = 500
-error = 1000
-
-[checks.duplication]
-enabled = true
-min_tokens = 70                # smallest duplicated block to report (spike to tune)
-min_lines = 6
-warn_blocks = 1                # duplicated blocks involving a touched file
-error_blocks = 3
-ignore_same_file = false       # also report duplicates inside one file
-compare_scope = "project"      # project | touched (only among files touched this turn)
-
-[report]
-only_changed = true            # delta mode, §8.3
-max_findings = 5               # cap per report
-include_hint = true
-log_file = ""                  # e.g. ".claude/code-guard.log.md"; empty = off
-
-# Per-language overrides: any check key can be overridden.
-[languages.python.checks.complexity.ccn]
-warn = 8
-
-# Per-path overrides: first matching block wins.
-[[paths]]
-glob = "scripts/**"
-level = "info"
-[[paths]]
-glob = "src/core/**"
-level = "strict"
-[paths.checks.complexity.ccn]
-error = 12
+```json
+{
+  "level": "warn",
+  "scope": {
+    "include": ["**/*"],
+    "exclude": ["**/node_modules/**", "**/dist/**", "**/build/**", "**/vendor/**",
+                "**/.venv/**", "**/*.min.*", "**/*.generated.*", "**/migrations/**"],
+    "max_file_kb": 512,
+    "languages": []
+  },
+  "checks": {
+    "complexity": {
+      "enabled": true,
+      "ccn":       { "enabled": true,  "warn": 10,  "error": 15 },
+      "nloc":      { "enabled": true,  "warn": 50,  "error": 100 },
+      "params":    { "enabled": true,  "warn": 5,   "error": 8 },
+      "nesting":   { "enabled": false, "warn": 4,   "error": 6 },
+      "cognitive": { "enabled": false, "warn": 15,  "error": 25 },
+      "file_nloc": { "enabled": true,  "warn": 500, "error": 1000 }
+    },
+    "duplication": {
+      "enabled": true,
+      "min_lines": 6,
+      "min_tokens": 60,
+      "error_lines": 30,
+      "ignore_same_file": false,
+      "compare_scope": "project",
+      "max_project_files": 3000
+    }
+  },
+  "report": {
+    "only_changed": true,
+    "max_findings": 5,
+    "include_hint": true,
+    "log_file": ""
+  }
+}
 ```
+
+What the keys mean (JSON has no comments, so they live here):
+
+- `level`: `off` | `info` | `warn` | `strict`, the enforcement preset (§8.2).
+- `scope.include` / `scope.exclude`: globs. A layer's list **replaces** the one
+  below it, so copy the defaults you want to keep. Test files are checked with
+  the same limits as source; to skip them, add `"**/*.test.*"`,
+  `"**/test_*.py"` and `"**/tests/**"` to `exclude`.
+- `scope.max_file_kb`: larger files are skipped. `scope.languages`: empty means
+  every language lizard knows.
+- `checks.complexity.*`: `warn`/`error` thresholds per metric. `nloc` is
+  function length and `file_nloc` whole-file length, in non-comment lines.
+  `nesting` (lizard `-Ens`) and `cognitive` (lizard `-Ecognitive`) are off by
+  default.
+- `checks.duplication.min_lines` / `min_tokens`: the smallest duplicated block
+  reported. A block of `error_lines` or more is an `error`, smaller ones `warn`.
+  `ignore_same_file: true` skips duplicates within one file. `compare_scope`:
+  `project` compares touched files against the whole project (up to
+  `max_project_files`), `touched` only among files touched this turn.
+- `report.only_changed`: delta mode (§8.3). `max_findings`: cap per report.
+  `include_hint`: add a fix suggestion. `log_file`: a project-relative path such
+  as `".claude/code-guard.log.md"`; empty is off.
+
+Optional keys with no default:
+
+```json
+{
+  "languages": {
+    "python": { "checks": { "complexity": { "ccn": { "warn": 8 } } } }
+  },
+  "paths": [
+    { "glob": "scripts/**", "level": "info" },
+    { "glob": "src/core/**", "level": "strict",
+      "checks": { "complexity": { "ccn": { "error": 12 } } } }
+  ],
+  "actions": { "warn": "context", "error": "block" }
+}
+```
+
+- `languages.<lang>`: overrides any check key for that language.
+- `paths`: the first block whose `glob` matches wins.
+- `actions`: overrides the `level` preset per severity (§8.2).
 
 ### 7.3 Config rules
 - Every key has a default, so an empty file is valid. Unknown keys produce one
@@ -320,15 +344,14 @@ or `error`.
 | `warn` (default) | tell Claude | tell Claude, ask for a fix | normal use |
 | `strict` | tell Claude, ask for a fix | **must fix** (block; Stop holds the turn open) | new code kept clean |
 
-An explicit `[actions]` table overrides the preset:
+An explicit `actions` object overrides the preset. Each value is `none`,
+`log`, `context` or `block`:
 
-```toml
-[actions]
-warn  = "context"      # log | context | block
-error = "block"
+```json
+{ "actions": { "warn": "context", "error": "block" } }
 ```
 
-### 8.3 Delta mode (`only_changed = true`)
+### 8.3 Delta mode (`"only_changed": true`)
 Reporting every old gnarly function each time Claude touches a file trains
 everyone to ignore the hook. By default:
 
@@ -367,7 +390,7 @@ to protect.
 - Integration: fixture files for Python, TS, Go, Java run through the real
   entry points with canned stdin JSON; assert exit code and JSON for both
   `post-edit` and `stop`.
-- Fail-open: bad TOML, lizard missing, unreadable/binary/huge files.
+- Fail-open: bad or non-object JSON, unconvertible legacy TOML, lizard missing, unreadable/binary/huge files.
 - Duplication fixtures: exact copy, renamed-variable copy, small shared
   boilerplate (should not fire), copy across languages (should not fire).
 - Timing guard: fail above about 500 ms for a post-edit run on a 2,000-line

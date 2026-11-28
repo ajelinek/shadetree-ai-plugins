@@ -23,6 +23,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from shadetree_ai_plugins_common import write_json_atomic
+
 from . import time_window
 
 FIRST_MESSAGE_PREVIEW_CHARS = 300
@@ -384,9 +386,7 @@ def parse_export(
         for uuid, meta in projects.items()
     }
     projects_index_path = out_path / "projects_index.json"
-    projects_index_path.write_text(
-        json.dumps(projects_index, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
+    write_json_atomic(projects_index_path, projects_index)
 
     memory_context_path = out_path / "memory_context.md"
     memory_context_path.write_text(memory_md, encoding="utf-8")
@@ -429,7 +429,7 @@ def parse_export(
         "notes": notes,
     }
     stats_path = out_path / "stats.json"
-    stats_path.write_text(json.dumps(stats, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_json_atomic(stats_path, stats)
 
     if stats["conversation_count"] < 10:
         scope = (

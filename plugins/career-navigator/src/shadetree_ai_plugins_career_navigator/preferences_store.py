@@ -1,41 +1,35 @@
-"""Reads/writes `student_preferences.json` — append-only freeform memory:
-reactions to specific presented careers, plus general notes that don't fit
-`student_profile.json`'s fixed schema. Never overwritten wholesale; only
-ever appended to.
+"""Reads/writes `state/student_preferences.json` in the plugin home —
+append-only freeform memory: reactions to specific presented careers, plus
+general notes that don't fit `student_profile.json`'s fixed schema. Never
+overwritten wholesale; only ever appended to.
 """
 
 from __future__ import annotations
 
-import json
-import os
+from pathlib import Path
 from typing import Any
 
-from shadetree_ai_plugins_common import state_dir
+from shadetree_ai_plugins_common import data_dir, read_json, write_json_atomic
+
+from .home import HOME, migrate
 
 REACTIONS = ("liked", "disliked", "neutral", "unspecified")
-
-
-def preferences_path() -> str:
-    override = os.environ.get("SHADETREE_AI_PLUGINS_CAREER_NAVIGATOR_PREFERENCES_PATH")
-    if override:
-        return override
-    return str(state_dir("career-navigator") / "student_preferences.json")
 
 
 def default_preferences() -> dict[str, Any]:
     return {"career_explorations": [], "general_notes": []}
 
 
+def preferences_path() -> Path:
+    migrate()
+    return data_dir(HOME, "state") / "student_preferences.json"
+
+
 def load_preferences() -> dict[str, Any]:
-    path = preferences_path()
-    if not os.path.exists(path):
-        return default_preferences()
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except (json.JSONDecodeError, OSError):
-        return default_preferences()
+    data = read_json(preferences_path(), {})
     prefs = default_preferences()
+    if not isinstance(data, dict):
+        return prefs
     if isinstance(data.get("career_explorations"), list):
         prefs["career_explorations"] = data["career_explorations"]
     if isinstance(data.get("general_notes"), list):
@@ -44,11 +38,7 @@ def load_preferences() -> dict[str, Any]:
 
 
 def save_preferences(prefs: dict[str, Any]) -> dict[str, Any]:
-    path = preferences_path()
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(prefs, f, indent=2, ensure_ascii=False)
-        f.write("\n")
+    write_json_atomic(preferences_path(), prefs)
     return prefs
 
 

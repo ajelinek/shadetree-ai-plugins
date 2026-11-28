@@ -2,10 +2,10 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 import { monthOf } from '../hooks/tracker'
-import { BAND, MINUTE, WRITE_1H, engine, files, run } from './engine'
+import { BAND, CONFIG, DATA, MINUTE, WRITE_1H, engine, files, run } from './engine'
 
 const SELF = 'sess-1'
-const SELF_PATH = `/data/sessions/${monthOf(0)}/${SELF}.json`
+const SELF_PATH = `${DATA}/sessions/${monthOf(0)}/${SELF}.json`
 
 function pane(bodyColumns: number, placement: 'dock' | 'inline' | 'widget' = 'dock') {
   return {
@@ -17,13 +17,14 @@ function pane(bodyColumns: number, placement: 'dock' | 'inline' | 'widget' = 'do
 }
 
 /** The engine with a disk, an open hub pane, and the calls the hub makes recorded. */
-type HubOpts = { sessions?: unknown[]; agents?: unknown[]; tool?: (e: any) => unknown }
+type HubOpts = { sessions?: unknown[]; agents?: unknown[]; tool?: (e: any) => unknown; config?: Record<string, unknown>; env?: Record<string, string> }
 
 const RAN = { result: { stdout: 'ok', stderr: '', interrupted: false } }
 
 function hubEngine(on: On, opts: HubOpts = {}) {
-  const { toasts, logs, submitted } = engine(on, { fs: false })
+  const { toasts, logs, submitted } = engine(on, { fs: false, env: opts.env })
   const disk = files(on)
+  if (opts.config) disk.set(CONFIG, JSON.stringify(opts.config))
   mock.store(on, {})
   const calls = { opened: [] as any[], notes: [] as string[], logs, copied: [] as string[], sent: [] as any[], submitted, mcp: [] as any[], runs: [] as string[][] }
   /** Whether the hub pane is open; a test closes it by setting this. */
@@ -53,6 +54,7 @@ function hubEngine(on: On, opts: HubOpts = {}) {
   on('process.run', (_: unknown, e: any) => {
     calls.runs.push([...e.argv])
     if (e.argv[0] === 'rm') disk.delete(e.argv[e.argv.length - 1])
+    if (e.argv[0] === 'mv') moveOnDisk(disk, e.argv[e.argv.length - 2], e.argv[e.argv.length - 1])
     return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('agent.list', () => ({ value: (opts.agents ?? []) as any }))
@@ -63,6 +65,15 @@ function hubEngine(on: On, opts: HubOpts = {}) {
   on('classic.PermissionRequest', () => ({}))
   on('tool.call', (_: unknown, e: any) => (opts.tool ? opts.tool(e) : RAN) as any)
   return { disk, toasts, calls, hubPane }
+}
+
+/** `mv from to` on the in-memory disk: the file, or every file under the folder. */
+function moveOnDisk(disk: Map<string, string>, from: string, to: string) {
+  for (const [k, v] of [...disk]) {
+    if (k !== from && !k.startsWith(`${from}/`)) continue
+    disk.delete(k)
+    disk.set(to + k.slice(from.length), v)
+  }
 }
 
 function self(disk: Map<string, string>) {
@@ -81,11 +92,11 @@ function other(id: string, over: Record<string, unknown> = {}, now = 0) {
 }
 
 function seed(disk: Map<string, string>, r: { id: string } & Record<string, unknown>) {
-  disk.set(`/data/sessions/${monthOf(0)}/${r.id}.json`, JSON.stringify(r))
+  disk.set(`${DATA}/sessions/${monthOf(0)}/${r.id}.json`, JSON.stringify(r))
 }
 
 function inboxOf(disk: Map<string, string>, id: string) {
-  return [...disk.entries()].filter(([k]) => k.startsWith(`/data/inbox/${id}/`)).map(([, v]) => JSON.parse(v))
+  return [...disk.entries()].filter(([k]) => k.startsWith(`${DATA}/inbox/${id}/`)).map(([, v]) => JSON.parse(v))
 }
 
 const PERMISSION = { kind: 'permission', toolUseId: 'toolu_p', text: 'Bash npm run db:migrate -- --env staging', since: new Date(-4 * MINUTE).toISOString() }
@@ -197,7 +208,7 @@ async function startWithInbox($: any, on: On, opts: HubOpts = {}) {
   const clock = mock.clock(on)
   const h = hubEngine(on, opts)
   await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
-  const put = (name: string, msg: unknown) => h.disk.set(`/data/inbox/${SELF}/${name}`, JSON.stringify(msg))
+  const put = (name: string, msg: unknown) => h.disk.set(`${DATA}/inbox/${SELF}/${name}`, JSON.stringify(msg))
   return { ...h, clock, put }
 }
 
@@ -282,7 +293,7 @@ test('an inbox close marks the session done and tells the person to exit', async
 
 test('an empty inbox file is skipped without a log', async ($, on) => {
   const { calls, clock, disk } = await startWithInbox($, on)
-  disk.set(`/data/inbox/${SELF}/1-a.json`, '')
+  disk.set(`${DATA}/inbox/${SELF}/1-a.json`, '')
   await clock.advance(10_000)
   expect(calls.logs.filter(l => l.includes('dropped'))).toEqual([])
 })
@@ -330,9 +341,9 @@ async function modeShown($: any) {
   return value
 }
 
-test('warmWhileWaiting keeps a warm cache warm while it waits on you, then puts the mode back', { options: { warmWhileWaiting: true } }, async ($, on) => {
+test('warmWhileWaiting keeps a warm cache warm while it waits on you, then puts the mode back', async ($, on) => {
   mock.clock(on)
-  hubEngine(on)
+  hubEngine(on, { config: { warmWhileWaiting: true } })
   cacheReply(on)
   await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
   await replyAndWait($)
@@ -352,9 +363,9 @@ test('without warmWhileWaiting a wait leaves the mode alone', async ($, on) => {
 
 // ---- opening the hub (§12, §13)
 
-test('hubAtStart opens the hub as the session starts', { options: { hubAtStart: true } }, async ($, on) => {
+test('hubAtStart opens the hub as the session starts', async ($, on) => {
   mock.clock(on)
-  const { calls } = hubEngine(on)
+  const { calls } = hubEngine(on, { config: { hubAtStart: true } })
   await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
   expect(calls.opened.map(o => o.id)).toEqual(['hub'])
 })
@@ -369,9 +380,9 @@ test('/hub widget opens the hub as a widget', async ($, on) => {
 
 // ---- alerts (§8)
 
-test('alerts all: entering Needs you notifies', { options: { alerts: 'all' } }, async ($, on) => {
+test('alerts all: entering Needs you notifies', async ($, on) => {
   mock.clock(on)
-  const { calls } = hubEngine(on)
+  const { calls } = hubEngine(on, { config: { alerts: 'all' } })
   await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
   await $.turn.start({ text: 'go', turnId: 't1' })
   await $.turn.complete({ reason: 'answer', answer: 'hi', durationMs: 10, isAborted: false, turnId: 't1' })
@@ -379,9 +390,9 @@ test('alerts all: entering Needs you notifies', { options: { alerts: 'all' } }, 
   expect(calls.notes[0]).toContain('Your turn')
 })
 
-test('alerts off: nothing notifies', { options: { alerts: 'off' } }, async ($, on) => {
+test('alerts off: nothing notifies', async ($, on) => {
   mock.clock(on)
-  const { calls } = hubEngine(on, { tool: () => ({ isError: true, result: 'boom', text: 'boom' }) })
+  const { calls } = hubEngine(on, { config: { alerts: 'off' }, tool: () => ({ isError: true, result: 'boom', text: 'boom' }) })
   await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
   await $.turn.start({ text: 'go', turnId: 't1' })
   for (let i = 0; i < 3; i++) await $.tool.call({ tool: 'Bash', command: 'npm test' })
@@ -539,7 +550,7 @@ test('Mark done on an Ended session writes its record directly', async ($, on) =
   const ui = await $.ui.mount({ ...pane(80), surface: 'desktop' })
   await ui.press({ key: 'row-gone' })
   await ui.press({ key: 'done' })
-  expect(JSON.parse(disk.get(`/data/sessions/${monthOf(0)}/gone.json`)!).dismissed).toBe(true)
+  expect(JSON.parse(disk.get(`${DATA}/sessions/${monthOf(0)}/gone.json`)!).dismissed).toBe(true)
   expect(inboxOf(disk, 'gone')).toEqual([])
   await ui.unmount()
 })
@@ -606,7 +617,7 @@ test('with the hub closed, the tick refreshes the band count only: no toasts, no
 })
 
 const CARD = { plugin: 'pilot-light', component: 'Pane', requestId: 'pilot-light-handoff', props: { title: 'Last handoff', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 12 }, view: {} } } as const
-const PEER = other('peer', { cwd: '/code/app', projectRoot: '/code/app', project: 'app', handoffPath: '/data/handoffs/x.md', handoffAt: new Date(-MINUTE).toISOString() })
+const PEER = other('peer', { cwd: '/code/app', projectRoot: '/code/app', project: 'app', handoffPath: `${DATA}/handoffs/x.md`, handoffAt: new Date(-MINUTE).toISOString() })
 
 async function chipFor($: any, on: On, r: Record<string, unknown>) {
   mock.clock(on)
@@ -621,7 +632,7 @@ test('the chip’s Mark done on a live session goes through its inbox', async ($
   const ui = await $.ui.mount({ ...CARD, surface: 'desktop' })
   await ui.press({ key: 'done' })
   expect(inboxOf(disk, 'peer')).toMatchObject([{ kind: 'complete' }])
-  expect(JSON.parse(disk.get(`/data/sessions/${monthOf(0)}/peer.json`)!).status).toBe('incomplete')
+  expect(JSON.parse(disk.get(`${DATA}/sessions/${monthOf(0)}/peer.json`)!).status).toBe('incomplete')
   await ui.unmount()
 })
 
@@ -629,7 +640,7 @@ test('the chip’s Dismiss on an Ended session writes its record directly', asyn
   const { disk } = await chipFor($, on, { ...PEER, live: { state: 'ended', since: new Date(-MINUTE).toISOString() } })
   const ui = await $.ui.mount({ ...CARD, surface: 'desktop' })
   await ui.press({ key: 'dismiss' })
-  expect(JSON.parse(disk.get(`/data/sessions/${monthOf(0)}/peer.json`)!).dismissed).toBe(true)
+  expect(JSON.parse(disk.get(`${DATA}/sessions/${monthOf(0)}/peer.json`)!).dismissed).toBe(true)
   expect(inboxOf(disk, 'peer')).toEqual([])
   await ui.unmount()
 })
@@ -647,4 +658,91 @@ test('Archive: an Ended desktop session is archived in the app; a live CLI one i
   expect(calls.mcp.some(c => c.tool === 'archive_session' && c.args.session_id === 'cli1')).toBe(false)
   expect(inboxOf(disk, 'cli1')).toMatchObject([{ kind: 'close' }])
   await ui.unmount()
+})
+
+// ---- the plugin home (shared with every host)
+
+const OLD = '/claude/plugins/data/pilot-light'
+
+test('the first start moves 0.4 data from CLAUDE_PLUGIN_DATA into the home, once, never over newer files', async ($, on) => {
+  mock.clock(on)
+  const h = hubEngine(on, { env: { HOME: '/home/u', CLAUDE_PLUGIN_DATA: OLD } })
+  h.disk.set(`${OLD}/sessions/2026-11/old.json`, JSON.stringify(other('old')))
+  h.disk.set(`${OLD}/handoffs/2026-11/h.md`, '# Handoff\n')
+  h.disk.set(`${OLD}/inbox/x/1-a.json`, '{}')
+  h.disk.set(`${DATA}/inbox/x/2-b.json`, '{}')
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  expect(h.disk.has(`${DATA}/sessions/2026-11/old.json`)).toBe(true)
+  expect(h.disk.get(`${DATA}/handoffs/2026-11/h.md`)).toBe('# Handoff\n')
+  expect(h.disk.has(`${OLD}/sessions/2026-11/old.json`)).toBe(false)
+  // inbox/ was already in the home: left where it is, nothing overwritten or merged.
+  expect(h.disk.has(`${OLD}/inbox/x/1-a.json`)).toBe(true)
+  expect(h.calls.runs).toContainEqual(['chmod', '700', '/home/u/.shadetree-ai-plugins/pilot-light'])
+  const moves = h.calls.runs.filter(r => r[0] === 'mv' && r[1] === `${OLD}/sessions`)
+  expect(moves.length).toBe(1)
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  expect(h.calls.runs.filter(r => r[0] === 'mv' && r[1] === `${OLD}/sessions`).length).toBe(1)
+})
+
+test('a moved handoff path in an older record points into the home', async ($, on) => {
+  mock.clock(on)
+  const h = hubEngine(on, { env: { HOME: '/home/u', CLAUDE_PLUGIN_DATA: OLD } })
+  seed(h.disk, other('peer', { cwd: '/code/app', projectRoot: '/code/app', project: 'app', handoffPath: `${OLD}/handoffs/2026-11/h.md`, handoffAt: new Date(-MINUTE).toISOString() }))
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  const out = await run($, 'where', '')
+  expect(out.text).toContain(`${DATA}/handoffs/2026-11/h.md`)
+  expect(out.text).not.toContain(OLD)
+})
+
+test('settings come from config.json, seeded once from the old pluginConfigs', async ($, on) => {
+  mock.clock(on)
+  const h = hubEngine(on)
+  const settings = { pluginConfigs: { 'pilot-light@shadetree-ai-plugins': { options: { alerts: 'all', stuckMinutes: 20, nope: 1 } } } }
+  h.disk.set('/home/u/.claude/settings.json', JSON.stringify(settings))
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  expect(JSON.parse(h.disk.get(CONFIG)!)).toEqual({ alerts: 'all', stuckMinutes: 20 })
+  // Seeded once: a later change in settings.json is not read again.
+  h.disk.set('/home/u/.claude/settings.json', JSON.stringify({ pluginConfigs: { 'pilot-light': { options: { alerts: 'off' } } } }))
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  expect(JSON.parse(h.disk.get(CONFIG)!).alerts).toBe('all')
+  expect((await run($, 'pilot', 'settings')).text).toContain('alerts: all')
+})
+
+test('an empty config.json is kept: pluginConfigs seed only a missing file', async ($, on) => {
+  mock.clock(on)
+  const h = hubEngine(on)
+  h.disk.set(CONFIG, '{}\n')
+  h.disk.set('/home/u/.claude/settings.json', JSON.stringify({ pluginConfigs: { 'pilot-light': { options: { alerts: 'all' } } } }))
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  expect(h.disk.get(CONFIG)).toBe('{}\n')
+  expect((await run($, 'pilot', 'settings')).text).toContain('alerts: stuck-only')
+})
+
+test('a config.json that is not valid JSON survives session start and /pilot set', async ($, on) => {
+  mock.clock(on)
+  const h = hubEngine(on)
+  const broken = '{ "alerts": "all", '
+  h.disk.set(CONFIG, broken)
+  h.disk.set('/home/u/.claude/settings.json', JSON.stringify({ pluginConfigs: { 'pilot-light': { options: { alerts: 'off' } } } }))
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  expect(h.disk.get(CONFIG)).toBe(broken)
+  expect((await run($, 'pilot', 'settings')).text).toContain('alerts: stuck-only')
+  const out = await run($, 'pilot', 'set stuckMinutes 15')
+  expect(out.text).toContain(CONFIG)
+  expect(out.text).toContain('left as it is')
+  expect(h.disk.get(CONFIG)).toBe(broken)
+  expect((await run($, 'pilot', 'settings')).text).toContain('stuckMinutes: 10')
+  expect([...h.disk.keys()].some(k => k.includes('.tmp-'))).toBe(false)
+})
+
+test('/pilot set changes a setting in config.json and keeps keys it does not know', async ($, on) => {
+  mock.clock(on)
+  const h = hubEngine(on, { config: { alerts: 'off', other: 'kept' } })
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  expect((await run($, 'pilot', 'set stuckMinutes 15')).text).toContain('stuckMinutes: 15')
+  expect(JSON.parse(h.disk.get(CONFIG)!)).toEqual({ alerts: 'off', other: 'kept', stuckMinutes: 15 })
+  expect((await run($, 'pilot', 'set alerts loud')).text).toContain("doesn't take")
+  expect((await run($, 'pilot', 'set nope 1')).text).toContain('Usage')
+  expect(JSON.parse(h.disk.get(CONFIG)!).alerts).toBe('off')
+  expect([...h.disk.keys()].some(k => k.includes('.tmp-'))).toBe(false)
 })

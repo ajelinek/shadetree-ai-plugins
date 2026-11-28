@@ -12,6 +12,8 @@ import {
   dueAt,
   isMiss,
   isWarmEligible,
+  homeOf,
+  legacyOptions,
   parseCommand,
   parseHub,
   readOptions,
@@ -173,4 +175,28 @@ test('keep warm while waiting needs mode off, a warm 1-hour cache and a context 
   expect(isWarmEligible({ ...base, now: 2 * HOUR })).toBe(false)
   expect(isWarmEligible({ ...base, cache: null })).toBe(false)
   expect(isWarmEligible({ ...base, ctxTokens: 1000 })).toBe(false)
+})
+
+test('the home is SHADETREE_AI_PLUGINS_HOME (or ~/.shadetree-ai-plugins), then pilot-light', () => {
+  expect(homeOf({ HOME: '/home/u' })).toBe('/home/u/.shadetree-ai-plugins/pilot-light')
+  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '/tmp/x/' })).toBe('/tmp/x/pilot-light')
+  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '~/p' })).toBe('/home/u/p/pilot-light')
+  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '' })).toBe('/home/u/.shadetree-ai-plugins/pilot-light')
+  expect(() => homeOf({})).toThrow('HOME')
+})
+
+test('the old pluginConfigs options are read from settings.json text, known keys only', () => {
+  const text = JSON.stringify({ pluginConfigs: { 'pilot-light@m': { options: { coldConfirm: 'warn', x: 1 } } } })
+  expect(legacyOptions(text)).toEqual({ coldConfirm: 'warn' })
+  expect(legacyOptions('{ not json')).toBeUndefined()
+  expect(legacyOptions(JSON.stringify({ pluginConfigs: { other: { options: { alerts: 'all' } } } }))).toBeUndefined()
+})
+
+test('/pilot settings and /pilot set <key> <value> parse, the key in any case', () => {
+  expect(parseCommand('settings')).toEqual({ kind: 'settings' })
+  expect(parseCommand('set StuckMinutes 15')).toEqual({ kind: 'config', key: 'stuckMinutes', value: 15 })
+  expect(parseCommand('set hubAtStart true')).toEqual({ kind: 'config', key: 'hubAtStart', value: true })
+  expect(parseCommand('set alerts stuck-only')).toEqual({ kind: 'config', key: 'alerts', value: 'stuck-only' })
+  expect(parseCommand('set nope 1').kind).toBe('error')
+  expect(parseCommand('set alerts').kind).toBe('error')
 })

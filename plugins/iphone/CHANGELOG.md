@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0 — 2026-11-27
+
+- Data now follows the shared plugin-home layout under
+  `~/.shadetree-ai-plugins/iphone/` (`SHADETREE_AI_PLUGINS_HOME` moves the root):
+  - `~/.shadetree-ai-plugins/iphone/trusted_contacts.json` -> the `trusted_contacts`
+    key of `~/.shadetree-ai-plugins/iphone/config.json`, written atomically. Converted
+    once on first use, only when that key is absent; the old file is renamed
+    `trusted_contacts.json.migrated`, never deleted.
+  - Server log `~/.shadetree-ai-plugins/shadetree-ai-plugins-iphone/shadetree-ai-plugins-iphone.log`
+    -> `~/.shadetree-ai-plugins/iphone/logs/shadetree-ai-plugins-iphone.log`. The old
+    folder is moved once to `~/.shadetree-ai-plugins/iphone/logs/legacy-shadetree-ai-plugins-iphone/`.
+- Removed the `SHADETREE_AI_PLUGINS_IPHONE_TRUSTED_CONTACTS_PATH` override; use
+  `SHADETREE_AI_PLUGINS_HOME` instead.
+- `imessage_trusted_list` now reports `config.json` as its `path`.
+- The home survives uninstall; the README says what to delete for a clean removal.
+
 ## 0.2.3 — 2026-11-26
 
 - Removed the `py` SessionStart hook entry. On macOS/Linux it failed to spawn and showed `SessionStart:startup hook failed ... Executable not found in $PATH: "py"` on every startup. The `uv` check now runs through `python3` only.

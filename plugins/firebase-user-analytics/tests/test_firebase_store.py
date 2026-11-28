@@ -149,3 +149,35 @@ def test_export_neutralises_formula_cells(store):
     store.db.execute("UPDATE users SET display_name='=HYPERLINK(\"x\")' WHERE uid='a'")
     path, _ = analytics.export_csv(store.db, "acme", "", [], ["display_name"], now=NOW)
     assert "'=HYPERLINK" in path.read_text()
+
+
+def test_data_lives_in_the_plugin_home_layout(store, home):
+    assert store.path == home / "cache" / "cache.db"
+    assert store.db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert stat.S_IMODE((home / "cache").stat().st_mode) == 0o700
+    where, params = analytics.build_where({}, now=NOW)
+    path, _ = analytics.export_csv(store.db, "acme", where, params, None, now=NOW)
+    assert path.parent == home / "state" / "exports"
+
+
+def test_legacy_cache_and_exports_move_once(home):
+    import sqlite3
+
+    home.mkdir(parents=True)
+    legacy = sqlite3.connect(home / "cache.db")
+    legacy.execute("CREATE TABLE marker (x)")
+    legacy.commit()
+    legacy.close()
+    (home / "exports").mkdir()
+    (home / "exports" / "old.csv").write_text("email\n")
+    s = Store()
+    try:
+        assert s.db.execute("SELECT name FROM sqlite_master WHERE name='marker'").fetchone()
+    finally:
+        s.close()
+    assert not (home / "cache.db").exists() and not (home / "exports").exists()
+    assert (home / "state" / "exports" / "old.csv").read_text() == "email\n"
+    # A second legacy file never overwrites the migrated one; it is left in place.
+    (home / "exports").mkdir()
+    Store().close()
+    assert (home / "exports").is_dir() and (home / "state" / "exports" / "old.csv").exists()

@@ -1,6 +1,6 @@
 {
   "skill_name": "clear-head",
-  "sandbox": "Every prompt is run with: 'Sandbox: follow evals/files/SIMULATION.md. Case files: evals/files/<case>/.' Paths are relative to the gtd skill folder. Outputs: gh-commands.sh, source-writes.jsonl, adapter-calls.jsonl, state-commands.log, transcript.md, report.md, notes.md, bodies/, repo/, and state/reader-home-gtd/state.db.",
+  "sandbox": "Every prompt is run with: 'Sandbox: follow evals/files/SIMULATION.md. Case files: evals/files/<case>/.' Paths are relative to the gtd skill folder. Outputs: gh-commands.sh, source-writes.jsonl, adapter-calls.jsonl, state-commands.log, transcript.md, report.md, notes.md, bodies/, repo/, and home/clear-head/state/reader-home-gtd/state.db.",
   "evals": [
     {
       "id": 1,

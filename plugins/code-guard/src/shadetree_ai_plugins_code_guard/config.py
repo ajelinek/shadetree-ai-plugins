@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import copy
+import json
 import os
-import tomllib
 from pathlib import Path
 from typing import Any
 
 from .glob import matches
 
-DEFAULTS_PATH = Path(__file__).with_name("defaults.toml")
+PLUGIN = "code-guard"
+DEFAULTS_PATH = Path(__file__).with_name("defaults.json")
 LEVELS = ("off", "info", "warn", "strict")
 # Sections whose keys are free-form (validated elsewhere), so unknown-key checks skip them.
 _FREE_FORM = {"languages", "paths", "actions"}
@@ -81,14 +82,42 @@ def _unknown(layer: dict[str, Any], schema: dict[str, Any], prefix: str = "") ->
     return bad
 
 
-def user_config_path(home: Path | None = None) -> Path:
-    override = os.environ.get("CODE_GUARD_STATE_DIR")
-    base = (
-        Path(override)
-        if override
-        else (home or Path.home()) / ".shadetree-ai-plugins" / "code-guard"
-    )
-    return base / "config.toml"
+def plugin_home() -> Path:
+    """`$SHADETREE_AI_PLUGINS_HOME/code-guard`, default `~/.shadetree-ai-plugins/code-guard`.
+
+    Same lookup as the shared common package's `home_root`, kept inline so the hook needs no
+    vendored package. Does not create anything.
+    """
+    root = os.environ.get("SHADETREE_AI_PLUGINS_HOME", "").strip()
+    base = Path(root).expanduser() if root else Path.home() / ".shadetree-ai-plugins"
+    return base / PLUGIN
+
+
+def user_config_path() -> Path:
+    return plugin_home() / "config.json"
+
+
+def _convert_legacy_toml(new: Path) -> str | None:
+    """Convert the pre-0.2 `.toml` sibling of `new` to JSON once; return a note if acted on.
+
+    Runs only when `new` is absent; the old file is renamed to `<old>.migrated`, never deleted.
+    """
+    old = new.with_suffix(".toml")
+    if new.exists() or not old.is_file():
+        return None
+    import tomllib  # legacy conversion only
+
+    tmp = new.with_name(new.name + ".tmp")
+    try:
+        with old.open("rb") as fh:
+            data = tomllib.load(fh)
+        tmp.write_text(json.dumps(data, indent=2, sort_keys=True, default=str) + "\n")
+        tmp.replace(new)
+        old.rename(old.with_name(old.name + ".migrated"))
+    except (ValueError, OSError) as exc:  # TOMLDecodeError and UnicodeDecodeError are ValueErrors
+        tmp.unlink(missing_ok=True)
+        return f"could not convert {old} to JSON: {exc}"
+    return f"converted {old} -> {new} (old file kept as {old.name}.migrated)"
 
 
 def find_root(cwd: str | Path) -> Path:
@@ -103,22 +132,26 @@ def find_root(cwd: str | Path) -> Path:
 def load_config(root: Path, env: dict[str, str] | None = None) -> tuple[dict[str, Any], list[str]]:
     """Return (merged config, warnings). Never raises on bad user files."""
     env = os.environ if env is None else env
-    with DEFAULTS_PATH.open("rb") as fh:
-        defaults = tomllib.load(fh)
+    defaults = json.loads(DEFAULTS_PATH.read_text())
     cfg, warnings = copy.deepcopy(defaults), []
     layers = [
         user_config_path(),
-        root / ".claude" / "code-guard.toml",
-        root / ".claude" / "code-guard.local.toml",
+        root / ".claude" / "code-guard.json",
+        root / ".claude" / "code-guard.local.json",
     ]
     for path in layers:
+        note = _convert_legacy_toml(path)
+        if note:
+            warnings.append(note)
         if not path.is_file():
             continue
         try:
-            with path.open("rb") as fh:
-                layer = tomllib.load(fh)
-        except (tomllib.TOMLDecodeError, OSError) as exc:
+            layer = json.loads(path.read_text())
+        except (ValueError, OSError) as exc:
             warnings.append(f"ignored {path}: {exc}")
+            continue
+        if not isinstance(layer, dict):
+            warnings.append(f"ignored {path}: not a JSON object")
             continue
         for key in _unknown(layer, defaults):
             warnings.append(f"{path.name}: unknown key '{key}' (ignored)")

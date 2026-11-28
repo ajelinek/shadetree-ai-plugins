@@ -6,8 +6,9 @@ committed to this repo.
 
 ## Storage
 
-Persisted at `~/.shadetree-ai-plugins/iphone/trusted_contacts.json` (via
-`shadetree_ai_plugins_common.state_dir("iphone")`), deliberately **outside** this plugin's own
+Persisted under the `trusted_contacts` key of
+`~/.shadetree-ai-plugins/iphone/config.json` (via
+`shadetree_ai_plugins_common.load_config("iphone", ...)`, written atomically), deliberately **outside** this plugin's own
 install directory: Claude Desktop's plugin cache can be replaced wholesale on an
 update, and a file living inside it would be lost along with it. The state
 directory survives plugin reinstalls/updates. `imessage_trusted_list`,
@@ -15,8 +16,10 @@ directory survives plugin reinstalls/updates. `imessage_trusted_list`,
 nothing needs to exist beforehand; it's created automatically the first time
 `imessage_trusted_add` runs.
 
-Override the path with the `SHADETREE_AI_PLUGINS_IPHONE_TRUSTED_CONTACTS_PATH` environment
-variable (mainly useful for tests — see `tests/test_server.py`).
+Set `SHADETREE_AI_PLUGINS_HOME` to move the root folder (tests point it at a temp
+dir — see `tests/test_server.py`). Before 0.3.0 the list lived in
+`~/.shadetree-ai-plugins/iphone/trusted_contacts.json`; it is converted into
+`config.json` once, on first use, and the old file renamed `trusted_contacts.json.migrated`.
 
 ## Schema
 

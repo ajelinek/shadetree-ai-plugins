@@ -106,6 +106,19 @@ Breach counts in the result are PII; Claude shows them but shouldn't save
 them anywhere. Chat results remain subject to the client app's retention
 policy.
 
+## Data location
+
+The API key lives only in the OS keychain (service
+`shadetree-ai-plugins:email-domain-reputation`). The plugin writes no local
+files today; anything it stores later goes under
+`~/.shadetree-ai-plugins/email-domain-reputation/` (set
+`SHADETREE_AI_PLUGINS_HOME` to move the root), with logs in its `logs/`
+folder.
+
+The home and the keychain entry survive uninstall; delete
+`~/.shadetree-ai-plugins/email-domain-reputation/` and the keychain entry for
+a clean removal.
+
 ## Limitations
 
 - Spamhaus, URIBL, and SURBL refuse or distort queries from large public

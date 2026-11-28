@@ -22,7 +22,7 @@ The goal is to build only what would still be worth keeping if the runtime or co
 | Skill | Installed skill folder | Method, disposition rules, repo commands, source templates, state script | The skill is updated |
 | Environment repo | Private GitHub repo, committed | `gtd.yml`, `sources/`, `context/` | You change setup or focus |
 | Issues | GitHub issues in that repo | Tasks, projects, waiting items, weekly priorities, decisions, source keys | Every run |
-| Local state | `~/.local/state/gtd/<owner>-<repo>/` on the Mac, not committed | Run lock, checkpoints, processed items, pending proposals | Every run |
+| Local state | `~/.shadetree-ai-plugins/clear-head/state/<owner>-<repo>/` on the Mac, not committed | Run lock, checkpoints, processed items, pending proposals | Every run |
 | Adapters | Installed skills, connectors, CLIs | Reading sources and carrying out approved actions | Outside this project |
 | Upstream skills | Other skills, such as zero-inbox | Hints about what needs action | On their own schedules |
 | Runtime | Local scheduled tasks on the Mac, Claude Duet | Scheduling, agent pickup | Outside this project |
@@ -299,8 +299,10 @@ Proposals follow the same rule. A drafted reply is shown in full before it is se
 Local state lives outside the skill folder, because installing or updating a skill can replace that folder. It is keyed by repo so home and work never mix.
 
 ```
-~/.local/state/gtd/<owner>-<repo>/state.db
+~/.shadetree-ai-plugins/clear-head/state/<owner>-<repo>/state.db
 ```
+
+Set `SHADETREE_AI_PLUGINS_HOME` to use another root. State from before 0.2.0 in `~/.local/state/gtd/` moves there once on first use, never overwriting an existing environment folder.
 
 GTD runs only on the Mac that holds this state. Scheduled capture uses local scheduled tasks there, which also keeps iMessage reachable.
 

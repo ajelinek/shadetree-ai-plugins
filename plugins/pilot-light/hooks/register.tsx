@@ -54,6 +54,7 @@ import {
   parseRecord,
   parseWhere,
   recentMonths,
+  relocated,
   sessionPath,
   statusColor,
   statusMark,
@@ -68,6 +69,10 @@ import {
 import {
   HOUR,
   HOUR_OPTIONS,
+  changeSetting,
+  homeOf,
+  legacyOptions,
+  settingsText,
   MINUTE,
   MODE_OPTIONS,
   OFF,
@@ -118,11 +123,102 @@ const FOOTER_SHORT = '1-9 open · a/b/c j i s m x · 0 ready'
 type HubElements = Pick<Elements['terminal'], 'Box' | 'Text' | 'Button' | 'Input'>
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'MultiEdit'])
 
-/** pilot-light's data folder (CLAUDE_PLUGIN_DATA), kept across updates. */
+/** What pilot-light 0.4 kept in CLAUDE_PLUGIN_DATA, moved into the home's state/ once. */
+const LEGACY_DIRS = ['sessions', 'handoffs', 'inbox'] as const
+
+/** pilot-light's state folder: <home>/state, shared by every host on the machine and kept across updates. */
 async function dataDir($: EngineInterface): Promise<string> {
-  const dir = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
-  if (!dir) throw new Error('pilot-light: no plugin data folder')
-  return dir
+  return join(homeOf(await $.process.hookEnv()), 'state')
+}
+
+async function configPath($: EngineInterface): Promise<string> {
+  return join(homeOf(await $.process.hookEnv()), 'config.json')
+}
+
+/**
+ * Once per load, before any record is read: the home made private, and each folder 0.4 kept in
+ * CLAUDE_PLUGIN_DATA moved into state/ where state/ has none yet (never over, never merged).
+ */
+async function migrateHome($: EngineInterface): Promise<string[]> {
+  const env = await $.process.hookEnv()
+  const home = homeOf(env)
+  const state = join(home, 'state')
+  await $.process.run(['mkdir', '-p', state]).catch(() => null)
+  await $.process.run(['chmod', '700', home]).catch(() => null)
+  const old = env.CLAUDE_PLUGIN_DATA
+  if (!old || old === home || old.startsWith(`${home}/`)) return []
+  const moved: string[] = []
+  for (const name of LEGACY_DIRS) {
+    const from = join(old, name)
+    const to = join(state, name)
+    if (!(await $.fs.exists(from)) || (await $.fs.exists(to))) continue
+    const r = await $.process.run(['mv', from, to]).catch(() => null)
+    moved.push(r?.exitCode === 0 ? `${from} -> ${to}` : `failed: ${from}`)
+  }
+  return moved
+}
+
+/** A record as read from disk, its handoff path moved with the 0.4 handoffs folder. */
+async function homed($: EngineInterface, r: SessionRecord): Promise<SessionRecord> {
+  const old = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
+  return old ? relocated(r, join(old, 'handoffs'), join(await dataDir($), 'handoffs')) : r
+}
+
+/**
+ * config.json's object; 'missing' when there is no file, 'invalid' when it can't be read or isn't a
+ * JSON object (left as it is: a hand-edit typo is never written over).
+ */
+async function readConfig($: EngineInterface): Promise<Record<string, unknown> | 'missing' | 'invalid'> {
+  const path = await configPath($)
+  if (!(await $.fs.exists(path).catch(() => true))) return 'missing'
+  const text = await $.fs.read(path).catch(() => null)
+  if (text === null) return 'invalid'
+  try {
+    const value: unknown = JSON.parse(text)
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : 'invalid'
+  } catch {
+    return 'invalid'
+  }
+}
+
+/** Writes config.json whole: a temp file beside it, then `mv` over it (a direct write when mv fails). */
+async function writeConfig($: EngineInterface, data: Record<string, unknown>): Promise<void> {
+  const path = await configPath($)
+  const sorted = Object.fromEntries(Object.entries(data).sort(([a], [b]) => a.localeCompare(b)))
+  const text = JSON.stringify(sorted, null, 2) + '\n'
+  const temp = `${path}.tmp-${Math.random().toString(36).slice(2, 8)}`
+  await $.fs.write(temp, text)
+  const r = await $.process.run(['mv', '-f', temp, path]).catch(() => null)
+  if (r?.exitCode === 0) return
+  await $.fs.write(path, text)
+  await removeFile($, temp)
+}
+
+/**
+ * The settings, defaults filled; with no config.json yet, seeded once from the pluginConfigs 0.4 read.
+ * An unreadable config.json gives the defaults and is never written.
+ */
+async function loadOptions($: EngineInterface): Promise<Options> {
+  const config = await readConfig($)
+  if (config === 'invalid') return readOptions(undefined)
+  if (config !== 'missing') return readOptions(config)
+  const home = (await $.process.hookEnv()).HOME
+  const settings = home ? await $.fs.read(join(home, '.claude', 'settings.json')).catch(() => '') : ''
+  const legacy = legacyOptions(settings)
+  if (legacy) await writeConfig($, legacy)
+  return readOptions(legacy)
+}
+
+/** /pilot set: the change saved into config.json (other keys kept), and live in this session. */
+async function saveSetting($: EngineInterface, key: keyof Options, value: string | number | boolean): Promise<string> {
+  const changed = changeSetting(opts, key, value)
+  if (typeof changed === 'string') return changed
+  const config = await readConfig($)
+  if (config === 'invalid') return `${await configPath($)} isn't a JSON object, so it was left as it is. Fix or remove it, then try again.`
+  await writeConfig($, { ...(config === 'missing' ? {} : config), [key]: value })
+  opts = changed
+  thresholds = thresholdsOf(opts)
+  return settingsText(opts, await configPath($))
 }
 
 async function saveRecord($: EngineInterface, r: SessionRecord): Promise<void> {
@@ -139,7 +235,7 @@ async function loadRecords($: EngineInterface, months: number): Promise<SessionR
     for (const entry of await $.fs.list(dir)) {
       if (entry.kind !== 'file' || !entry.name.endsWith('.json')) continue
       const r = parseRecord(await $.fs.read(join(dir, entry.name)).catch(() => ''))
-      if (r) out.push(r)
+      if (r) out.push(await homed($, r))
     }
   }
   return out
@@ -710,8 +806,8 @@ function thresholdsOf(o: Options) {
   return { stuckFailures: o.stuckFailures, stuckMinutes: o.stuckMinutes, alerts: o.alerts }
 }
 
-export const register: Register = (on, options) => {
-  opts = readOptions(options)
+export const register: Register = on => {
+  opts = readOptions(undefined)
   thresholds = thresholdsOf(opts)
   ctl = undefined
   lastWritten = null
@@ -724,6 +820,15 @@ export const register: Register = (on, options) => {
   let isInteractive = false
   on('session.start', async ($, e, next) => {
     isInteractive = e.isInteractive
+    // The home first: 0.4's data moved in and the settings read, before any record or option is used. Fail open.
+    try {
+      const moved = await migrateHome($)
+      if (moved.length > 0) void Promise.resolve($.ui.log(`pilot-light: moved into the plugin home: ${moved.join('; ')}`)).catch(() => undefined)
+      opts = await loadOptions($)
+      thresholds = thresholdsOf(opts)
+    } catch (err) {
+      void Promise.resolve($.ui.log(`pilot-light: settings off (${err instanceof Error ? err.message : String(err)})`)).catch(() => undefined)
+    }
     let timer: Timer | undefined
     let failures = 0
 
@@ -757,7 +862,7 @@ export const register: Register = (on, options) => {
       later(Math.max(0, due - (await $.clock.now())))
     }
 
-    /** Forks a handoff, writes it to the data folder and links it from this session's record. */
+    /** Forks a handoff, writes it to the plugin home and links it from this session's record. */
     const writeHandoff = async (why: 'expiry' | 'asked', focus?: string): Promise<{ path?: string; error?: string }> => {
       try {
         return await forkHandoff(why, focus)
@@ -884,17 +989,20 @@ export const register: Register = (on, options) => {
 
     await $.command.register({
       name: 'pilot',
-      description: 'pilot-light: off | warm [hours] | handoff | both [hours]; no argument shows status',
+      description: 'pilot-light: off | warm [hours] | handoff | both [hours] | settings | set <setting> <value>; no argument shows status',
     })
     await $.command.register({ name: 'handoff', description: 'pilot-light: write a handoff now, optionally aimed at a focus' })
     await $.command.register({ name: 'where', description: 'pilot-light: where you left off: this folder, all, or <project> [--all-time] [--done]' })
     await $.command.register({ name: 'hub', description: 'pilot-light: every session by what needs you; widget | snooze <minutes>' })
-    // Tracker: a record per session, in the data folder. Fail open: the band never depends on it.
+    // Tracker: a record per session, in the plugin home. Fail open: the band never depends on it.
     try {
       surface = e.surface === 'desktop' ? 'desktop' : 'cli'
       const id = await $.session.id()
       const now = await $.clock.now()
-      const kept = await read($, record)
+      const held = await read($, record)
+      // A reload onto this version keeps the record, whose handoff may sit in the moved 0.4 folder.
+      const kept = held ? await homed($, held) : null
+      if (kept && kept !== held) await update($, record, () => kept)
       if (!kept || kept.id !== id) {
         const fresh = withLive({ ...(await startRecord($)), surface }, 'idle', now)
         await update($, record, () => fresh)
@@ -1083,6 +1191,8 @@ export const register: Register = (on, options) => {
     const parsed = parseCommand(e.args)
     if (parsed.kind === 'status') return { text: (await ctl?.status()) ?? 'pilot-light is starting.' }
     if (parsed.kind === 'error') return { text: parsed.text }
+    if (parsed.kind === 'settings') return { text: settingsText(opts, await configPath($)) }
+    if (parsed.kind === 'config') return { text: await saveSetting($, parsed.key, parsed.value) }
     await ctl?.setMode(parsed.mode, parsed.hours)
     return { text: (await ctl?.status()) ?? '' }
   })
