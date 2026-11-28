@@ -41,7 +41,8 @@ def test_claude_plugin_data_is_the_home(no_home_env, monkeypatch):
 
 def test_claude_config_dir_moves_the_default(no_home_env, monkeypatch):
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", "~/cfg")
-    assert plugin_home("demo") == no_home_env / "cfg" / "plugins" / "data" / "demo-shadetree-ai-plugins"
+    expected = no_home_env / "cfg" / "plugins" / "data" / "demo-shadetree-ai-plugins"
+    assert plugin_home("demo") == expected
 
 
 def test_empty_env_vars_fall_back_to_default(no_home_env, monkeypatch):

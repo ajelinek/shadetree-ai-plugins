@@ -24,7 +24,7 @@ _DATA_KINDS = frozenset({"state", "cache", "logs"})
 
 
 def claude_data_root() -> Path:
-    """Return Claude's plugin data root, `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins/data` (not created)."""
+    """Return Claude's plugin data root, `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins/data`."""
     config_dir = os.environ.get(CONFIG_DIR_ENV)
     base = Path(config_dir).expanduser() if config_dir else Path.home() / ".claude"
     return base / "plugins" / "data"
