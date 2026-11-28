@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 — 2026-11-27
+
+- The band's cache time and the 5h reset now count down while you sit idle, and are right the moment you reopen an older session. In the terminal and the desktop app each is drawn by a small surface module (`hooks/countdown.tsx`) that works the time out from its end time once a minute, so it no longer waits for the band to be redrawn (before, it often moved only when you sent a prompt). Mobile and VS Code still draw them as text, refreshed every 30 s.
+- The band steps a minute at a time: under a minute reads `<1m` (`cache <1m`, `cold <1m ago`) instead of seconds.
+
 ## 0.6.0 — 2026-11-27
 
 - The Handoffs panel replaces the hub. **H** on the band (or `/handoffs`, `/handoffs all`) opens it in **This folder**: handoffs written from the current folder and everything under it, newest first, two lines each (status, title, folder, age; then the next step). **All handoffs** adds other folders, older snapshots of a session, and files whose folder can't be told.

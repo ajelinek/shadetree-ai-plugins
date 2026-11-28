@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { bar, countdown, duration, handoffName, hoursLabel, usedColor } from '../hooks/format'
+import { bar, countdown, duration, handoffName, hoursLabel, minutes, resetIn, usedColor } from '../hooks/format'
 import {
   CLOCK_LIMIT,
   HOUR,
@@ -46,6 +46,11 @@ test('durations and hour labels', async () => {
   expect(countdown(41 * MINUTE)).toBe('41m')
   expect(countdown(2 * HOUR + 5 * MINUTE)).toBe('2h05m')
   expect(countdown(76 * HOUR + 12 * MINUTE)).toBe('3d4h12m')
+  // The band steps a minute at a time.
+  expect(minutes(45_000)).toBe('<1m')
+  expect(minutes(41 * MINUTE)).toBe('41m')
+  expect(resetIn(45_000)).toBe('<1m')
+  expect(resetIn(2 * HOUR + 5 * MINUTE)).toBe('2h05m')
   expect(countdown(72 * HOUR)).toBe('3d0h00m')
   expect(hoursLabel(2.5)).toBe('2½h')
   expect(hoursLabel(3)).toBe('3h')

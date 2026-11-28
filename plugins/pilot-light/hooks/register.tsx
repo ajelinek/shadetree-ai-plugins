@@ -2,7 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { CacheClock, Handoff, HandoffScope, HandoffsView, Mode, ModeKind, Options, Usage } from '../types'
-import { clockTime, countdown, duration, fit, handoffName, usedColor } from './format'
+import type { CacheGauge, ResetGauge } from './countdown'
+import { clockTime, duration, fit, gaugeText, handoffName, resetIn, usedColor } from './format'
 import {
   baseName,
   chipOf,
@@ -704,26 +705,36 @@ export const register: Register = on => {
     const { Box, Text, Select, Button } = $.ui.resolve(e)
     const last = await chipNow($).catch(() => undefined)
 
+    // Terminal and desktop count times down on the surface itself (countdown.tsx), so they move while
+    // idle and are right when a session is reopened; mobile and vscode draw text at each redraw.
+    const live = (key: string, g: CacheGauge | ResetGauge) => {
+      if (e.surface !== 'terminal' && e.surface !== 'desktop') return null
+      const { Client } = $.ui.resolve(e)
+      return <Client key={key} module="./countdown.tsx" props={{ ...g, now }} />
+    }
+
     const gauge = (key: string, name: string, pct: number, resetsAt?: number, isGuess = false) => {
       const color = usedColor(pct)
+      if (resetsAt !== undefined && !isGuess) {
+        const drawn = live(key, { kind: 'reset', name, pct, color, resetsAt })
+        if (drawn) return drawn
+      }
       return (
         <Text key={key}>
           <Text dimColor>{name} </Text>
           <Text color={color} bold={pct >= 90}>
             {isGuess ? '~' : ''}{Math.round(pct)}%
           </Text>
-          {resetsAt !== undefined && <Text dimColor> {countdown(resetsAt - now)}</Text>}
+          {resetsAt !== undefined && <Text dimColor> {resetIn(resetsAt - now)}</Text>}
         </Text>
       )
     }
 
     let cacheGauge = null
     if (c) {
-      const left = c.at + c.ttlMs - now
-      const share = Math.max(0, left / c.ttlMs) * 100
-      const color = left <= 0 ? 'error' : share <= 20 ? '#f08a24' : 'success'
-      const value = left <= 0 ? `cold ${duration(-left)} ago` : `${c.isGuess ? '~' : ''}${duration(left)}`
-      cacheGauge = (
+      const g: CacheGauge = { kind: 'cache', endsAt: c.at + c.ttlMs, ttlMs: c.ttlMs, isGuess: c.isGuess }
+      const { value, color } = gaugeText(g, now)
+      cacheGauge = live('cache-gauge', g) ?? (
         <Text>
           <Text dimColor>cache </Text>
           <Text color={color}>{value}</Text>

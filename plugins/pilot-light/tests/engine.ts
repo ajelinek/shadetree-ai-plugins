@@ -23,11 +23,14 @@ export const BAND = {
   },
 } as const
 
+/** The wall clock at load: band tests start their mock clock here, as the countdowns read the wall clock. */
+export const T0 = Date.now()
+
 export const USAGE = {
   startedAt: 0,
   context: { tokens: 84_000, window: 200_000, percent: 42 },
   rateLimits: [
-    { kind: 'five_hour', percentUsed: 63, resetsAt: new Date(2 * 60 * MINUTE).toISOString() },
+    { kind: 'five_hour', percentUsed: 63, resetsAt: new Date(T0 + 2 * 60 * MINUTE).toISOString() },
     { kind: 'seven_day', percentUsed: 28 },
   ],
 }

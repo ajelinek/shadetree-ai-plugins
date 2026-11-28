@@ -82,3 +82,24 @@ export function slugify(text: string): string {
     .slice(0, 5)
   return words.length > 0 ? words.join('-') : 'session'
 }
+
+const MINUTE_MS = 60_000
+
+/** `duration` to the minute, the band's step: `<1m` under one. */
+export function minutes(ms: number): string {
+  return ms < MINUTE_MS ? '<1m' : duration(ms)
+}
+
+/** `countdown` to the minute, the band's step: `<1m` under one. */
+export function resetIn(ms: number): string {
+  return ms < MINUTE_MS ? '<1m' : countdown(ms)
+}
+
+/** What the cache gauge reads and its color, `now` ms. */
+export function gaugeText(p: { endsAt: number; ttlMs: number; isGuess: boolean }, now: number): { value: string; color: string } {
+  const left = p.endsAt - now
+  const share = Math.max(0, left / p.ttlMs) * 100
+  const color = left <= 0 ? 'error' : share <= 20 ? ORANGE : 'success'
+  const value = left <= 0 ? `cold ${minutes(-left)} ago` : `${p.isGuess ? '~' : ''}${minutes(left)}`
+  return { value, color }
+}

@@ -1,17 +1,17 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { monthOf } from '../hooks/handoffs'
-import { BAND, CONFIG, DATA, MINUTE, WRITE_1H, engine, files, run } from './engine'
+import { BAND, CONFIG, DATA, MINUTE, T0, WRITE_1H, engine, files, run } from './engine'
 
 test('the band shows the gauges and the mode picker, on every surface', async ($, on) => {
-  mock.clock(on)
+  mock.clock(on, { now: T0 })
   engine(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
     expect((await ui.find({ type: 'Text', text: /42%/ }))?.text).toContain('ctx')
-    expect((await ui.find({ type: 'Text', text: /63%/ }))?.text).toContain('5h 63% 2h00m')
+    expect((await ui.find({ type: 'Text', text: /63%/, in: 'five' }))?.text).toMatch(/^5h 63% (2h00m|1h59m)$/)
     expect((await ui.find({ type: 'Text', text: /28%/ }))?.text).toContain('7d')
     expect(await ui.find({ type: 'Select', key: 'mode' })).toBeTruthy()
     expect(await ui.find({ type: 'Select', key: 'hours' })).toBeFalsy()
@@ -20,11 +20,11 @@ test('the band shows the gauges and the mode picker, on every surface', async ($
 })
 
 test('a narrow terminal keeps the resets and divides gauges with pipes', async ($, on) => {
-  mock.clock(on)
+  mock.clock(on, { now: T0 })
   engine(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 72 }, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /63%/ }))?.text).toContain('2h00m')
+  expect((await ui.find({ type: 'Text', text: /63%/, in: 'five' }))?.text).toMatch(/(2h00m|1h59m)$/)
   expect(await ui.find({ type: 'Text', text: ' │ ' })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /▰|▱/ })).toBeFalsy()
   await ui.unmount()
@@ -267,8 +267,10 @@ function reopened(on: any, past: { clocks?: Record<string, unknown>; messages?: 
   return { stats, disk, logs }
 }
 
+/** The cache gauge as text. Mobile draws it as plain text from the hooks clock; the terminal and the
+ * desktop count down on the surface (countdown.test.tsx), against the wall clock these mock clocks are far from. */
 async function cacheText($: any): Promise<string | undefined> {
-  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'mobile' })
   const text = (await ui.find({ type: 'Text', text: /^cache / }))?.text
   await ui.unmount()
   return text
