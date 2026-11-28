@@ -119,6 +119,12 @@ def test_home_status_missing_config(home):
     }
 
 
+def test_home_status_does_not_create_the_home(home):
+    status = home_status("never-used")
+    assert not (home / "never-used").exists()
+    assert status["config"]["exists"] is False
+
+
 def test_home_status_valid_config(home):
     save_config("demo", {"a": 1})
     assert home_status("demo")["config"] == {

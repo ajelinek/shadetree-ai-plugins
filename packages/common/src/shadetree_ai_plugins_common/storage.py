@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from .paths import config_path
+from .paths import config_path, home_root
 
 
 def read_json(path: Path, default: Any) -> Any:
@@ -98,9 +98,9 @@ def home_status(name: str) -> dict[str, Any]:
     """Describe the plugin home and its `config.json` for a `check_setup` result.
 
     `valid` is False only when the file exists but is not a JSON object; a missing
-    file is valid (defaults apply). Never writes the config.
+    file is valid (defaults apply). Never writes or creates anything.
     """
-    path = config_path(name)
+    path = home_root() / name / "config.json"  # read-only: never creates the home
     exists = path.exists()
     valid = True
     if exists:
