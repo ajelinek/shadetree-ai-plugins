@@ -116,14 +116,10 @@ host. Say so in the README, with the path to delete for a clean removal.
 Use JSON, not TOML or YAML, for any file the plugin writes: the stdlib
 both reads and writes it, so skills-only scripts can too.
 
-**Migrating older plugins.** Plugins written before this rule use
-`~/.config/inbox-zero/`, `~/.local/state/gtd/`,
-`~/.cache/audiobook-creator/`, TOML/YAML config, per-plugin override
-variables, flat files at the top of the home, (code-guard) project
-TOML, and (pilot-light) `${CLAUDE_PLUGIN_DATA}` plus `pluginConfigs`.
-Move each one on its next release: on first run, move old files into
-the layout above if the target is empty, and note the move in the
-CHANGELOG.
+**No data migration.** Plugins start fresh in the layout above. Don't
+add code that finds, moves, converts or seeds from older locations or
+formats (`~/.config/…`, `~/.cache/…`, TOML/YAML, `${CLAUDE_PLUGIN_DATA}`,
+`pluginConfigs`); data from earlier versions is simply not carried over.
 
 ## Anatomy: server-backed plugin (`plugins/<name>/`)
 

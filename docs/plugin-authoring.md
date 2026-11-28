@@ -119,9 +119,6 @@ secrets"):
   other text the plugin rewrites (jsonl, md, html).
 - `storage.connect_sqlite(path)` — WAL mode and a busy timeout, so
   Claude and Codex can share the database.
-- `storage.migrate_legacy([(old, new), ...])` — run once at startup:
-  moves each old file or dir to its new place, skipping any pair whose
-  target exists, so a second run does nothing.
 
 ## `uv`-missing hook (server-backed plugins)
 

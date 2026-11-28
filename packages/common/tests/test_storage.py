@@ -10,7 +10,6 @@ from shadetree_ai_plugins_common.storage import (
     home_status,
     load_config,
     load_project_config,
-    migrate_legacy,
     read_json,
     save_config,
     update_config,
@@ -202,50 +201,3 @@ def test_connect_sqlite_closes_connection_when_pragma_fails(tmp_path, monkeypatc
     with pytest.raises(sqlite3.OperationalError, match="locked"):
         connect_sqlite(tmp_path / "x.sqlite3")
     assert fake.closed
-
-
-def test_migrate_moves_file_and_is_idempotent(tmp_path):
-    old = tmp_path / "old.json"
-    old.write_text("{}")
-    new = tmp_path / "home" / "state" / "old.json"
-    lines = migrate_legacy([(old, new)])
-    assert lines == [f"{old} -> {new}"]
-    assert new.read_text() == "{}" and not old.exists()
-    assert migrate_legacy([(old, new)]) == []
-
-
-def test_migrate_never_overwrites_existing_target(tmp_path):
-    old = tmp_path / "old.json"
-    old.write_text("old")
-    new = tmp_path / "new.json"
-    new.write_text("new")
-    assert migrate_legacy([(old, new)]) == []
-    assert old.read_text() == "old" and new.read_text() == "new"
-
-
-def test_migrate_moves_directories(tmp_path):
-    old = tmp_path / "legacy"
-    (old / "nested").mkdir(parents=True)
-    (old / "nested" / "f.txt").write_text("x")
-    new = tmp_path / "home" / "cache" / "models"
-    migrate_legacy([(old, new)])
-    assert (new / "nested" / "f.txt").read_text() == "x"
-    assert not old.exists()
-
-
-def test_migrate_failure_does_not_stop_the_rest(tmp_path, monkeypatch):
-    a, b = tmp_path / "a", tmp_path / "b"
-    a.write_text("a")
-    b.write_text("b")
-    real_move = storage.shutil.move
-
-    def flaky(src, dst):
-        if str(src) == str(a):
-            raise OSError("boom")
-        return real_move(src, dst)
-
-    monkeypatch.setattr(storage.shutil, "move", flaky)
-    lines = migrate_legacy([(a, tmp_path / "x" / "a"), (b, tmp_path / "x" / "b")])
-    assert lines[0].startswith(f"failed: {a}: ") and "boom" in lines[0]
-    assert lines[1] == f"{b} -> {tmp_path / 'x' / 'b'}"
-    assert a.exists()
