@@ -23,11 +23,14 @@ export const BAND = {
   },
 } as const
 
+/** The wall clock at load: band tests start their mock clock here, as the countdowns read the wall clock. */
+export const T0 = Date.now()
+
 export const USAGE = {
   startedAt: 0,
   context: { tokens: 84_000, window: 200_000, percent: 42 },
   rateLimits: [
-    { kind: 'five_hour', percentUsed: 63, resetsAt: new Date(2 * 60 * MINUTE).toISOString() },
+    { kind: 'five_hour', percentUsed: 63, resetsAt: new Date(T0 + 2 * 60 * MINUTE).toISOString() },
     { kind: 'seven_day', percentUsed: 28 },
   ],
 }
@@ -93,11 +96,16 @@ export function files(on: On, opts: FilesOpts = {}) {
     return { value: undefined }
   })
   on('fs.exists', (_: unknown, e: any) => ({ value: disk.has(e.path) || [...disk.keys()].some(k => k.startsWith(`${e.path}/`)) }))
-  on('fs.list', (_: unknown, e: any) => ({
-    value: [...disk.keys()]
-      .filter(k => k.startsWith(`${e.path}/`) && !k.slice(e.path.length + 1).includes('/'))
-      .map(k => ({ name: k.slice(e.path.length + 1), kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false })),
-  }))
+  on('fs.list', (_: unknown, e: any) => {
+    const names = new Map<string, 'file' | 'dir'>()
+    for (const k of disk.keys()) {
+      if (!k.startsWith(`${e.path}/`)) continue
+      const rest = k.slice(e.path.length + 1)
+      const slash = rest.indexOf('/')
+      names.set(slash < 0 ? rest : rest.slice(0, slash), slash < 0 ? 'file' : 'dir')
+    }
+    return { value: [...names].map(([name, kind]) => ({ name, kind, size: 1, mtimeMs: 0, isLink: false })) }
+  })
   on('fs.read', (_: unknown, e: any) => ({ value: disk.get(e.path) ?? '' }))
   on('process.run', (_: unknown, e: any) => {
     const argv: string[] = [...e.argv]

@@ -1,9 +1,9 @@
 // Pure decisions behind pilot-light: TTLs, when to act, command parsing, status text.
 import type { TurnUsage } from 'claude-code'
 
-import type { AlertsOption, CacheClock, ColdConfirm, Mode, ModeKind, Options, Usage, Window } from '../types'
+import type { CacheClock, ColdConfirm, Mode, ModeKind, Options, Usage, Window } from '../types'
 import { DEFAULT_HOURS, HOUR_CHOICES, clockTime, duration, handoffName, hoursLabel } from './format'
-import { join } from './tracker'
+import { join } from './handoffs'
 
 export const MINUTE = 60_000
 export const HOUR = 60 * MINUTE
@@ -131,29 +131,6 @@ export function parseCommand(args: string): Parsed {
   return { kind: 'set', mode, hours }
 }
 
-export type HubArgs = { kind: 'open'; isWidget: boolean } | { kind: 'snooze'; minutes: number } | { kind: 'error'; text: string }
-
-/** `/hub`, `/hub widget`, `/hub snooze <minutes>`. */
-export function parseHub(args: string): HubArgs {
-  const [word, arg] = args.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  if (word === 'snooze') {
-    const minutes = Number(arg)
-    return minutes > 0 ? { kind: 'snooze', minutes } : { kind: 'error', text: 'Usage: /hub snooze <minutes>' }
-  }
-  if (word && word !== 'widget') return { kind: 'error', text: 'Usage: /hub | /hub widget | /hub snooze <minutes>' }
-  return { kind: 'open', isWidget: word === 'widget' }
-}
-
-/**
- * Whether a wait on you should keep the cache warm (option warmWhileWaiting): no mode of the
- * person's own, a 1-hour cache still warm, and a context big enough that a cold send would cost.
- */
-export function isWarmEligible(a: { mode: Mode; cache: CacheClock | null; now: number; ctxTokens?: number; cacheTaxTokens: number }): boolean {
-  const c = a.cache
-  const isWarm = c !== null && c.ttlMs >= HOUR && a.now < c.at + c.ttlMs
-  return a.mode.kind === 'off' && isWarm && (a.ctxTokens ?? 0) >= a.cacheTaxTokens
-}
-
 export function statusText(m: Mode, c: CacheClock | null, now: number): string {
   const label = MODE_OPTIONS.find(o => o.value === m.kind)?.label ?? m.kind
   const lines = [`pilot-light: ${label}`]
@@ -173,23 +150,16 @@ export function statusText(m: Mode, c: CacheClock | null, now: number): string {
 
 const COLD_MODES: readonly ColdConfirm[] = ['ask', 'warn', 'off']
 const KINDS: readonly ModeKind[] = ['off', 'warm', 'handoff', 'both']
-const ALERTS: readonly AlertsOption[] = ['all', 'stuck-only', 'off']
 
 /** The settings from config.json with defaults filled and bad values ignored. */
 export function readOptions(o: Readonly<Record<string, unknown>> | undefined): Options {
   const cold = o?.coldConfirm as ColdConfirm
   const kind = o?.defaultMode as ModeKind
   const tax = Number(o?.cacheTaxTokens)
-  const alerts = o?.alerts as AlertsOption
   return {
     coldConfirm: COLD_MODES.includes(cold) ? cold : 'ask',
     cacheTaxTokens: Number.isFinite(tax) && tax >= 0 ? tax : 20_000,
     defaultMode: KINDS.includes(kind) ? kind : 'off',
-    hubAtStart: o?.hubAtStart === true,
-    alerts: ALERTS.includes(alerts) ? alerts : 'stuck-only',
-    stuckFailures: atLeastOne(o?.stuckFailures, 3),
-    stuckMinutes: atLeastOne(o?.stuckMinutes, 10),
-    warmWhileWaiting: o?.warmWhileWaiting === true,
   }
 }
 
@@ -198,11 +168,6 @@ export const SETTING_KEYS: readonly (keyof Options)[] = [
   'coldConfirm',
   'cacheTaxTokens',
   'defaultMode',
-  'hubAtStart',
-  'alerts',
-  'stuckFailures',
-  'stuckMinutes',
-  'warmWhileWaiting',
 ]
 
 const PLUGIN = 'pilot-light'
@@ -265,11 +230,6 @@ function settingValue(text: string): string | number | boolean {
   return text !== '' && Number.isFinite(n) ? n : text
 }
 
-function atLeastOne(value: unknown, fallback: number): number {
-  const n = Number(value)
-  return Number.isFinite(n) && n >= 1 ? n : fallback
-}
-
 export type ColdCheck = { kind: 'send' } | { kind: 'ask' | 'warn'; coldForMs: number; tokens: number }
 
 /** Whether a send now would re-cache a cold conversation big enough to pay the cache tax. */
@@ -293,7 +253,7 @@ export function kTokens(n: number): string {
 /** The dialog question (or toast) for a cold send. */
 export function coldText(check: { coldForMs: number; tokens: number }, handoffPath?: string): string {
   const head = `The prompt cache expired ${duration(check.coldForMs)} ago. Sending re-caches ~${kTokens(check.tokens)} tokens at about 2× the input price (a warm send is ~0.1×, estimate).`
-  const tail = handoffPath ? ` A handoff was saved before it expired: ${handoffPath} (Resume it from the band or /where in a fresh session).` : ''
+  const tail = handoffPath ? ` A handoff was saved before it expired: ${handoffPath} (Resume it from the Handoffs panel, H on the band, in a fresh session).` : ''
   return `${head}${tail}`
 }
 

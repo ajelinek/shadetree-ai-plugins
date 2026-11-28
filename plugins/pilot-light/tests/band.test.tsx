@@ -1,17 +1,17 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { monthOf } from '../hooks/tracker'
-import { BAND, CONFIG, DATA, MINUTE, WRITE_1H, engine, files, run } from './engine'
+import { monthOf } from '../hooks/handoffs'
+import { BAND, CONFIG, DATA, MINUTE, T0, WRITE_1H, engine, files, run } from './engine'
 
 test('the band shows the gauges and the mode picker, on every surface', async ($, on) => {
-  mock.clock(on)
+  mock.clock(on, { now: T0 })
   engine(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
     expect((await ui.find({ type: 'Text', text: /42%/ }))?.text).toContain('ctx')
-    expect((await ui.find({ type: 'Text', text: /63%/ }))?.text).toContain('5h 63% 2h00m')
+    expect((await ui.find({ type: 'Text', text: /63%/, in: 'five' }))?.text).toMatch(/^5h 63% (2h00m|1h59m)$/)
     expect((await ui.find({ type: 'Text', text: /28%/ }))?.text).toContain('7d')
     expect(await ui.find({ type: 'Select', key: 'mode' })).toBeTruthy()
     expect(await ui.find({ type: 'Select', key: 'hours' })).toBeFalsy()
@@ -20,11 +20,11 @@ test('the band shows the gauges and the mode picker, on every surface', async ($
 })
 
 test('a narrow terminal keeps the resets and divides gauges with pipes', async ($, on) => {
-  mock.clock(on)
+  mock.clock(on, { now: T0 })
   engine(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 72 }, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /63%/ }))?.text).toContain('2h00m')
+  expect((await ui.find({ type: 'Text', text: /63%/, in: 'five' }))?.text).toMatch(/(2h00m|1h59m)$/)
   expect(await ui.find({ type: 'Text', text: ' │ ' })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /▰|▱/ })).toBeFalsy()
   await ui.unmount()
@@ -267,8 +267,10 @@ function reopened(on: any, past: { clocks?: Record<string, unknown>; messages?: 
   return { stats, disk, logs }
 }
 
+/** The cache gauge as text. Mobile draws it as plain text from the hooks clock; the terminal and the
+ * desktop count down on the surface (countdown.test.tsx), against the wall clock these mock clocks are far from. */
 async function cacheText($: any): Promise<string | undefined> {
-  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'mobile' })
   const text = (await ui.find({ type: 'Text', text: /^cache / }))?.text
   await ui.unmount()
   return text
@@ -363,75 +365,58 @@ const HANDOFF_REPLY = {
   },
 }
 
-test('session start writes a tracker record to the plugin home', async ($, on) => {
-  mock.clock(on)
-  engine(on, { fs: false })
-  const disk = files(on)
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  const paths = [...disk.keys()].filter(k => k.startsWith(`${DATA}/sessions/`))
-  expect(paths.length).toBe(1)
-  const r = JSON.parse(disk.get(paths[0]!)!)
-  expect(r.schemaVersion).toBe(2)
-  expect(r.status).toBe('unknown')
-  expect(r.surface).toBe('desktop')
-  expect(r.live.state).toBe('idle')
-  expect(typeof r.beatAt).toBe('string')
-})
-
-test('/handoff writes a handoff now and links its status into the record', async ($, on) => {
+test('/handoff writes a handoff stamped with where and when it came from', async ($, on) => {
   mock.clock(on)
   engine(on, { fs: false })
   const disk = files(on)
   on('model.fork', () => HANDOFF_REPLY)
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
   const out = await run($, 'handoff', 'the refresh endpoint')
   expect(out.text).toContain(`${DATA}/handoffs/`)
-  expect(out.text).toContain('incomplete')
-  const rec = [...disk.entries()].find(([k]) => k.startsWith(`${DATA}/sessions/`))!
-  const r = JSON.parse(rec[1])
-  expect(r.status).toBe('incomplete')
-  expect(r.nextStep).toBe('fix refresh')
-  expect(r.handoffPath).toMatch(/auth-flow\.md$/)
+  expect(out.text).toContain('incomplete (refresh not done)')
+  const [path, text] = [...disk.entries()].find(([k]) => k.includes('/handoffs/'))!
+  expect(path).toMatch(/auth-flow\.md$/)
+  expect(text).toContain('cwd: /code/app\n')
+  expect(text).toContain('project: app\n')
+  expect(text).toContain('branch: main\n')
+  expect(text).toContain('sessionId: sess-1\n')
+  expect(text).toContain('trigger: asked\n')
+  // The model's own reason line is kept.
+  expect(text).toContain('reason: refresh not done\n')
+  expect(text).toContain('# Auth')
+  expect([...disk.keys()].some(k => k.includes('/sessions/'))).toBe(false)
 })
 
-test('/where lists another session’s open work, with its handoff path', async ($, on) => {
-  const clock = mock.clock(on)
-  engine(on, { fs: false })
-  const disk = files(on)
-  on('model.fork', () => HANDOFF_REPLY)
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await run($, 'handoff')
-  expect([...disk.keys()].some(k => k.includes('/handoffs/'))).toBe(true)
-  await clock.advance(60_000)
-  const out = await run($, 'where', 'all')
-  // The session's own record is left out of its own /where.
-  expect(out.text).toContain('No sessions found.')
-})
-
-test('the band shows a chip for another session’s handoff in this project, and /where lists it', async ($, on) => {
+test('the band has H for the panel and a chip for another session’s handoff under this folder', async ($, on) => {
   mock.clock(on)
   engine(on, { fs: false })
   const disk = files(on)
-  const now = 0 // the mocked clock starts at 0
-  const month = monthOf(now)
-  const other = {
-    schemaVersion: 1, id: 'older', cwd: '/code/app', projectRoot: '/code/app', project: 'app',
-    startedAt: new Date(now - 7200_000).toISOString(), lastActiveAt: new Date(now - 3600_000).toISOString(),
-    turns: 4, filesTouched: [], status: 'incomplete', slug: 'auth-flow', nextStep: 'fix refresh',
-    handoffPath: `${DATA}/handoffs/x.md`, handoffAt: new Date(now - 3600_000).toISOString(), tasks: { done: 3, total: 5 },
-  }
-  disk.set(`${DATA}/sessions/${month}/older.json`, JSON.stringify(other))
+  const month = monthOf(0)
+  disk.set(
+    `${DATA}/handoffs/${month}/handoff-x-auth-flow.md`,
+    '---\nslug: auth-flow\nstatus: incomplete\nnextStep: fix refresh\ncwd: /code/app/web\nsessionId: older\nwrittenAt: 1970-01-01T00:00:00.000Z\n---\n# Auth\n',
+  )
+  disk.set(`${DATA}/handoffs/${month}/handoff-y-elsewhere.md`, '---\nslug: elsewhere\nstatus: blocked\ncwd: /code/other\nsessionId: o2\n---\n# Other\n')
   await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
 
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
-    expect(await ui.find({ type: 'Button', key: 'chip' })).toBeTruthy()
-    expect(await ui.find({ type: 'Button', key: 'handoff' })).toBeTruthy()
-    expect((await ui.find({ type: 'Text', text: /auth-flow/ }))?.text).toContain('3/5')
+    expect(await ui.find({ type: 'Button', key: 'handoffs' })).toBeTruthy()
+    expect(await ui.find({ type: 'Button', key: 'handoff' })).toBeFalsy()
+    expect(await ui.find({ type: 'Button', key: 'hub' })).toBeFalsy()
+    expect((await ui.find({ type: 'Text', text: /auth-flow/ }))?.text).toContain('◐')
     await ui.unmount()
   }
-  const out = await run($, 'where')
-  expect(out.text).toContain('Open:')
-  expect(out.text).toContain('auth-flow')
-  expect(out.text).toContain('next: fix refresh')
+})
+
+test('no chip for this session’s own handoff', async ($, on) => {
+  mock.clock(on)
+  engine(on, { fs: false })
+  files(on)
+  on('model.fork', () => HANDOFF_REPLY)
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  await run($, 'handoff')
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Button', key: 'chip' })).toBeFalsy()
+  await ui.unmount()
 })

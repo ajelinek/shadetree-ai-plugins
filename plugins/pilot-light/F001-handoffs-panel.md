@@ -1,7 +1,7 @@
 ---
 feature: handoffs-panel
 fid: F001
-status: todo
+status: done
 ---
 
 # Handoffs Panel (F001) — High-Level Design
