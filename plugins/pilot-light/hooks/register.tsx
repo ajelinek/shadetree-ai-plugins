@@ -85,18 +85,24 @@ const FRESH = 'Fresh from handoff'
 /** How many rows get a digit hotkey. */
 const DIGITS = 9
 
+/** `~/.shadetree-ai-plugins/pilot-light`: one folder for every install of the plugin, served by the storage broker. */
+async function pluginHome($: EngineInterface): Promise<string> {
+  const [HOME, SHADETREE_AI_PLUGINS_HOME] = await Promise.all([$.env.get('HOME'), $.env.get('SHADETREE_AI_PLUGINS_HOME')])
+  return homeOf({ HOME, SHADETREE_AI_PLUGINS_HOME })
+}
+
 /** `<home>/state`: shared by every host on the machine and kept across updates. */
 async function dataDir($: EngineInterface): Promise<string> {
-  return join(homeOf(await $.process.hookEnv()), 'state')
+  return join(await pluginHome($), 'state')
 }
 
 async function configPath($: EngineInterface): Promise<string> {
-  return join(homeOf(await $.process.hookEnv()), 'config.json')
+  return join(await pluginHome($), 'config.json')
 }
 
 /** Once per load, before anything is read: state/ made and the home made private. */
 async function prepareHome($: EngineInterface): Promise<void> {
-  const home = homeOf(await $.process.hookEnv())
+  const home = await pluginHome($)
   await $.process.run(['mkdir', '-p', join(home, 'state')]).catch(() => null)
   await $.process.run(['chmod', '700', home]).catch(() => null)
 }

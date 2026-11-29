@@ -199,7 +199,7 @@ may not.
 
 PostToolUse records each touched file as its own small file,
 `<home>/state/sessions/<session_id>/<sha1 of path>.json`, written atomically
-(`<home>` is Claude's per-plugin data folder, `$CLAUDE_PLUGIN_DATA`),
+(`<home>` is `~/.shadetree-ai-plugins/code-guard/`),
 not inside the plugin directory (which is wiped on update). Records are
 append-only, so parallel hooks never read-modify-write a shared file. Stop
 reads the session's records, runs the turn checks, and deletes them. Session

@@ -81,7 +81,7 @@ the big context is never re-cached. It works the same from a phone. With
 
 ## Settings
 
-Settings live in `config.json` in Claude's data folder for this plugin (see
+Settings live in `~/.shadetree-ai-plugins/pilot-light/config.json` (see
 **Your data**; `/pilot settings` prints the path). You don't need to open it:
 
 - `/pilot settings` lists every setting and its value, and whether
@@ -129,7 +129,7 @@ percentage: leave room, since a turn that reaches 100% stops before the
 handoff can be written.
 
 ```
-<data folder>/state/handoffs/YYYY-MM/handoff-YYYYMMDD-HHMMSS-<slug>.md
+~/.shadetree-ai-plugins/pilot-light/state/handoffs/YYYY-MM/handoff-YYYYMMDD-HHMMSS-<slug>.md
 ```
 
 Each handoff opens with a short header the model writes (`slug`, `status`,
@@ -219,9 +219,12 @@ query them later.
 
 ## Your data
 
-Everything this plugin keeps is in Claude's data folder for it,
-`~/.claude/plugins/data/pilot-light-<marketplace>/` (`/pilot settings` prints
-the exact path):
+Everything this plugin keeps is in `~/.shadetree-ai-plugins/pilot-light/`,
+the folder every ShadeTree plugin shares, so every install of pilot-light
+(marketplace, dev, synced) sees the same handoffs and the
+[storage](../storage) plugin's `storage_*` tools can read them too
+(`/pilot settings` prints the path; `SHADETREE_AI_PLUGINS_HOME` moves the
+root):
 
 - `config.json` — the settings (`/pilot settings`, `/pilot set`)
 - `state/` — `handoffs/` (one file per handoff) and `clocks.json` (each session's cache clock)
@@ -230,8 +233,8 @@ the exact path):
 it wins. A file that can't be read is never written
 over: pilot-light logs it once and leaves it for you to fix or remove.
 
-Claude deletes the folder when you uninstall the plugin from its last scope;
-`claude plugin uninstall pilot-light --keep-data` keeps it.
+Uninstalling the plugin leaves the folder in place; delete
+`~/.shadetree-ai-plugins/pilot-light/` to remove your data.
 
 ## Why bother
 

@@ -2,7 +2,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-const DATA = '/home/u/.claude/plugins/data/code-guard-test'
+const DATA = '/home/u/.shadetree-ai-plugins/code-guard'
 const ASK = `${DATA}/state/toast/sess-1.json`
 
 const PANE = {
@@ -23,8 +23,8 @@ const STATS = {
 }
 
 type EngineOpts = {
-  /** CLAUDE_PLUGIN_DATA as the engine hands it over (default DATA). */
-  data?: string
+  /** HOME as the engine's environment gives it (default /home/u, so the home is DATA). */
+  home?: string
   /** false: the pane is not placed; 'rejects': $.ui.open itself fails. */
   placed?: boolean | 'rejects'
   run?: (argv: string[]) => { exitCode: number; stdout: string; stderr?: string }
@@ -38,7 +38,7 @@ function engine(on: On, opts: EngineOpts = {}) {
   mock.clock(on, { now: 1_764_400_000_000 })
   on('command.register', () => ({ value: { command: 'code-guard-stats' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: opts.data ?? DATA, CLAUDE_PLUGIN_ROOT: '/plugins/code-guard' } }))
+  on('env.get', (_: unknown, e: any) => ({ value: e.name === 'HOME' ? (opts.home ?? '/home/u') : undefined }))
   on('fs.write', (_: unknown, e: any) => (disk.set(e.path, e.text), { value: undefined }))
   on('fs.read', (_: unknown, e: any) => {
     if (!disk.has(e.path)) throw new Error('ENOENT')
@@ -150,8 +150,8 @@ test('a failed run shows its error; an unplaced panel answers in text', async ($
   await ui.unmount()
 })
 
-test('with no data folder, Stop asks for no summary and the Stop hook still runs once', async ($, on) => {
-  const { disk, toasts } = engine(on, { data: '' })
+test('with no HOME, Stop asks for no summary and the Stop hook still runs once', async ($, on) => {
+  const { disk, toasts } = engine(on, { home: '' })
   const ran = pythonStop(on, disk, 'code-guard this turn: 1 flagged')
   await $.session.start({ cwd: '/code/app', surface: 'terminal', isInteractive: true })
   await $.classic.Stop({ session_id: 'sess-1', stop_hook_active: false })
@@ -160,8 +160,8 @@ test('with no data folder, Stop asks for no summary and the Stop hook still runs
   expect(ran()).toBe(1)
 })
 
-test('a data folder of only "/" is no data folder: no ask is written at /state, and the Stop hook runs once', async ($, on) => {
-  const { disk } = engine(on, { data: '/' })
+test('a HOME of only "/" gives no home: no ask is written at /state, and the Stop hook runs once', async ($, on) => {
+  const { disk } = engine(on, { home: '/' })
   const ran = pythonStop(on, disk, 'code-guard this turn: 1 flagged')
   await $.session.start({ cwd: '/code/app', surface: 'terminal', isInteractive: true })
   await $.classic.Stop({ session_id: 'sess-1', stop_hook_active: false })

@@ -121,7 +121,7 @@ test('handoff writes the handoff file before the cache expires', async ($, on) =
 
   await clock.advance(56 * MINUTE)
   expect(written.length).toBe(1)
-  expect(written[0]).toMatch(/^\/home\/u\/\.claude\/plugins\/data\/pilot-light-test\/state\/handoffs\/\d{4}-\d{2}\/handoff-\d{8}-\d{6}-pilot-light-build\.md$/)
+  expect(written[0]).toMatch(/^\/home\/u\/\.shadetree-ai-plugins\/pilot-light\/state\/handoffs\/\d{4}-\d{2}\/handoff-\d{8}-\d{6}-pilot-light-build\.md$/)
   // One per idle stretch.
   await clock.advance(30 * MINUTE)
   expect(written.length).toBe(1)

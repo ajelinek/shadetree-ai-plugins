@@ -1,9 +1,10 @@
 """The plugin home and how code-guard writes inside it.
 
-The home is Claude's per-plugin data folder, `$CLAUDE_PLUGIN_DATA`: code-guard is code-only (hooks
-and commands, no skill reading its files), so it needs no shared ShadeTree root. Claude hands it to
-every hook; the skill passes it to `doctor` / `set`. Kept across updates; Claude removes it when the
-plugin is uninstalled from its last scope.
+The home is `<root>/code-guard/`, where the root is `$SHADETREE_AI_PLUGINS_HOME` if set, else
+`~/.shadetree-ai-plugins`: the one folder every ShadeTree plugin keeps its data in, which the
+storage plugin's broker serves. Same names and semantics as the shared common package's `paths` /
+`storage` helpers, kept inline so the hook needs no vendored package. Kept across updates and
+uninstalls.
 """
 
 from __future__ import annotations
@@ -18,7 +19,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 PLUGIN = "code-guard"
-DATA_ENV = "CLAUDE_PLUGIN_DATA"
+HOME_ENV = "SHADETREE_AI_PLUGINS_HOME"
+DEFAULT_ROOT = "~/.shadetree-ai-plugins"
 LOG_MAX_BYTES = 256 * 1024
 EVENTS_MAX_BYTES = 1024 * 1024
 STALE_AFTER_S = 7 * 24 * 3600  # per-session records untouched this long belong to ended sessions
@@ -27,24 +29,38 @@ _DATA_KINDS = frozenset({"state", "cache", "logs", "db"})
 
 
 class NoPluginData(RuntimeError):
-    """`$CLAUDE_PLUGIN_DATA` is unset, so there is nowhere to keep data."""
+    """No home folder can be found (HOME unset and no `$SHADETREE_AI_PLUGINS_HOME`)."""
+
+
+def plugins_root() -> Path:
+    """The root holding every plugin home, not created.
+
+    `$SHADETREE_AI_PLUGINS_HOME` if set, else `~/.shadetree-ai-plugins`; raises `NoPluginData`
+    when `~` can't be expanded.
+    """
+    try:
+        return Path(os.environ.get(HOME_ENV) or DEFAULT_ROOT).expanduser()
+    except RuntimeError as exc:
+        raise NoPluginData(f"no HOME, so code-guard has no data folder ({exc})") from exc
 
 
 def plugin_home() -> Path:
-    """The plugin home, `$CLAUDE_PLUGIN_DATA`, not created; raises `NoPluginData` when unset."""
-    value = os.environ.get(DATA_ENV)
-    if not value:
-        raise NoPluginData(f"{DATA_ENV} is not set, so code-guard has no data folder")
-    return Path(value).expanduser()
+    """The plugin home, `<root>/code-guard/`, not created."""
+    return plugins_root() / PLUGIN
 
 
 def state_dir() -> Path:
     """Return (creating if needed, mode 0700) the plugin home itself, not its `state/` folder.
 
-    The name predates the `state/` subfolder; `data_dir("state")` is that folder.
+    A root it creates is 0700 too. The name predates the `state/` subfolder;
+    `data_dir("state")` is that folder.
     """
-    d = plugin_home()
-    d.mkdir(parents=True, exist_ok=True)
+    root = plugins_root()
+    if not root.exists():
+        root.mkdir(parents=True, exist_ok=True)
+        root.chmod(0o700)
+    d = root / PLUGIN
+    d.mkdir(exist_ok=True)
     d.chmod(0o700)
     return d
 

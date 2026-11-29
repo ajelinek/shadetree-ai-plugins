@@ -9,10 +9,23 @@ function safeId(sessionId: string): string {
   return (sessionId || 'default').replace(/[^A-Za-z0-9_-]/g, '_')
 }
 
-/** Where the mod asks for, and the Stop hook leaves, this session's end-of-turn summary; undefined without a data folder. */
-export function toastPath(data: string | undefined, sessionId: string): string | undefined {
-  const home = (data ?? '').replace(/\/+$/, '')
-  return home ? `${home}/state/toast/${safeId(sessionId)}.json` : undefined
+/**
+ * code-guard's home, as `home.py` finds it: `<root>/code-guard`, where the root is
+ * `$SHADETREE_AI_PLUGINS_HOME` if set, else `~/.shadetree-ai-plugins` (a leading `~` expands to
+ * HOME). Undefined when neither gives a folder.
+ */
+export function homeOf(env: Readonly<Record<string, string | undefined>>): string | undefined {
+  const home = (env.HOME ?? '').replace(/\/+$/, '')
+  const given = env.SHADETREE_AI_PLUGINS_HOME
+  const expanded = given === '~' || given?.startsWith('~/') ? (home ? home + given.slice(1) : '') : given
+  const root = (expanded || (home && `${home}/.shadetree-ai-plugins`) || '').replace(/\/+$/, '')
+  return root ? `${root}/code-guard` : undefined
+}
+
+/** Where the mod asks for, and the Stop hook leaves, this session's end-of-turn summary; undefined without a home. */
+export function toastPath(home: string | undefined, sessionId: string): string | undefined {
+  const dir = (home ?? '').replace(/\/+$/, '')
+  return dir ? `${dir}/state/toast/${safeId(sessionId)}.json` : undefined
 }
 
 /** The summary the Stop hook left in answer to the ask made at `asked`, or undefined. */

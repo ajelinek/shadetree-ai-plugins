@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 — 2026-11-29
+
+- Data moves to `~/.shadetree-ai-plugins/code-guard/`, the folder every ShadeTree plugin shares and the storage plugin serves, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). `SHADETREE_AI_PLUGINS_HOME` moves the root. Earlier data is not moved; the plugin starts fresh.
+- The skill's `doctor`, `set` and `stats` commands find the home themselves; nothing is passed in.
+- The mod finds the home from `HOME` in Claude's environment, and runs `stats` without overriding its environment.
+- The folder now stays when you uninstall the plugin; delete it to remove your data.
+
 ## 0.5.0 — 2026-11-29
 
 - Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}`, which every hook is given, instead of `~/.shadetree-ai-plugins/code-guard/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope (`--keep-data` keeps it).

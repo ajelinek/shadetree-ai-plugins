@@ -404,8 +404,9 @@ def test_stats_rejects_bad_arguments(project, monkeypatch):
         assert code == 1 and "usage:" in text
 
 
-def test_events_without_plugin_data_fail_open(project, monkeypatch, capsys):
-    monkeypatch.delenv("CLAUDE_PLUGIN_DATA")
+def test_events_without_a_home_fail_open(project, monkeypatch, capsys):
+    monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME")
+    monkeypatch.setattr("os.path.expanduser", lambda p: p)
     configure(project, LOW)
     (project / "t.js").write_text(BRANCHY)
     err = io.StringIO()
@@ -556,16 +557,16 @@ def test_stop_strict_block_survives_every_bookkeeping_step_failing(project, monk
     ]
 
 
-def test_no_plugin_data_in_bookkeeping_still_skips_the_hook_with_one_note(
+def test_no_home_in_bookkeeping_still_skips_the_hook_with_one_note(
     project, monkeypatch, capsys
 ):
     configure(project, LOW)
     (project / "t.js").write_text(BRANCHY)
-    monkeypatch.setattr(outcomes, "track", fail_with(NoPluginData("no data folder")))
+    monkeypatch.setattr(outcomes, "track", fail_with(NoPluginData("no home")))
     err, out = io.StringIO(), io.StringIO()
     payload = io.StringIO(json.dumps(edit_payload(project, "t.js")))
     assert main(["post-edit"], payload, out, err) == 0
-    assert err.getvalue() == "code-guard: skipped (NoPluginData: no data folder)\n"
+    assert err.getvalue() == "code-guard: skipped (NoPluginData: no home)\n"
     assert out.getvalue() == "" and capsys.readouterr().err == ""
 
 

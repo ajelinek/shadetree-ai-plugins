@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 — 2026-11-29
+
+- Data moves to `~/.shadetree-ai-plugins/pilot-light/`, the folder every ShadeTree plugin shares and the storage plugin serves, instead of Claude's per-plugin data folder. Every install (marketplace, dev, synced) now reads and writes the same handoffs; before, each had its own `CLAUDE_PLUGIN_DATA` folder, so the Handoffs panel showed none written by another install. Earlier data is not moved; the plugin starts fresh.
+- The home is found from `HOME` (or `SHADETREE_AI_PLUGINS_HOME`, which moves the root) in Claude's own environment, read with `$.env.get`, not from the hook environment, which has no `HOME`.
+- The folder now stays when you uninstall the plugin; delete it to remove your data.
+
 ## 0.10.0 — 2026-11-29
 
 - Fix: the band, `/pilot settings` and the Handoffs panel failed with "no HOME to find the plugin home in" — the hook environment never carries HOME.

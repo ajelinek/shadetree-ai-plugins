@@ -2,9 +2,9 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Stats } from '../types'
-import { answerOf, parseArgs, parseStats, resolvedRate, statsArgv, statsText, toastPath } from '../hooks/logic'
+import { answerOf, homeOf, parseArgs, parseStats, resolvedRate, statsArgv, statsText, toastPath } from '../hooks/logic'
 
-const DATA = '/home/u/.claude/plugins/data/code-guard-test'
+const DATA = '/home/u/.shadetree-ai-plugins/code-guard'
 
 const STATS: Stats = {
   days: 30,
@@ -16,6 +16,19 @@ const STATS: Stats = {
   history: `${DATA}/state/events.jsonl`,
 }
 
+test('the home is <root>/code-guard: SHADETREE_AI_PLUGINS_HOME, else ~/.shadetree-ai-plugins', async () => {
+  expect(homeOf({ HOME: '/home/u' })).toBe(DATA)
+  expect(homeOf({ HOME: '/home/u/' })).toBe(DATA)
+  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '/tmp/x/' })).toBe('/tmp/x/code-guard')
+  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '~/elsewhere' })).toBe('/home/u/elsewhere/code-guard')
+  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '~' })).toBe('/home/u/code-guard')
+  expect(homeOf({ SHADETREE_AI_PLUGINS_HOME: '/tmp/x' })).toBe('/tmp/x/code-guard')
+  expect(homeOf({})).toBeUndefined()
+  expect(homeOf({ HOME: '' })).toBeUndefined()
+  expect(homeOf({ SHADETREE_AI_PLUGINS_HOME: '~/x' })).toBeUndefined()
+  expect(homeOf({ HOME: '/', SHADETREE_AI_PLUGINS_HOME: '/' })).toBeUndefined()
+})
+
 test('the ask file sits in the data folder under state/toast, named for the session', async () => {
   expect(toastPath(DATA, 'sess-1')).toBe(`${DATA}/state/toast/sess-1.json`)
   expect(toastPath(`${DATA}//`, 'sess-1')).toBe(`${DATA}/state/toast/sess-1.json`)
@@ -26,7 +39,7 @@ test('the ask file is named for the session as the Python names it: unsafe chara
   expect(toastPath(DATA, '')).toBe(`${DATA}/state/toast/default.json`)
 })
 
-test('there is no ask file without a data folder: missing, empty, or only slashes', async () => {
+test('there is no ask file without a home: missing, empty, or only slashes', async () => {
   expect(toastPath(undefined, 'sess-1')).toBeUndefined()
   expect(toastPath('', 'sess-1')).toBeUndefined()
   expect(toastPath('/', 'sess-1')).toBeUndefined()

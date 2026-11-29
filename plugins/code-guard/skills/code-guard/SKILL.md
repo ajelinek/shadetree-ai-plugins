@@ -33,7 +33,7 @@ code-guard: 2 findings in src/billing/invoice.ts
 ## Configuring
 
 Layers, later wins: plugin defaults, user
-`config.json` in Claude's data folder for this plugin (`doctor` prints it), project
+`~/.shadetree-ai-plugins/code-guard/config.json` (`doctor` prints it), project
 `<project>/.claude/code-guard.json` (commit it), local `<project>/.claude/code-guard.local.json`
 (gitignore it), env `CODE_GUARD_LEVEL`. All layers are JSON objects; maps merge, lists replace.
 
@@ -71,11 +71,11 @@ Full key list with defaults: `../../src/shadetree_ai_plugins_code_guard/defaults
 
 ## Running the command
 
-The steps below run the hook's own package, the same way the hooks do, with the same data
-folder the hooks are given. Run it from the user's project directory, exactly as written:
+The steps below run the hook's own package, the same way the hooks do; it finds code-guard's
+home itself. Run it from the user's project directory, exactly as written:
 
 ```sh
-CLAUDE_PLUGIN_DATA="${CLAUDE_PLUGIN_DATA}" uv run --project "${CLAUDE_PLUGIN_ROOT}" --locked --quiet python -P -m shadetree_ai_plugins_code_guard <command>
+uv run --project "${CLAUDE_PLUGIN_ROOT}" --locked --quiet python -P -m shadetree_ai_plugins_code_guard <command>
 ```
 
 ## Check setup

@@ -3,9 +3,9 @@ import type { On } from 'claude-code'
 
 export const MINUTE = 60_000
 
-/** The person's home, and pilot-light's data folder (CLAUDE_PLUGIN_DATA): where every file the tests check lands. */
+/** The person's home, and pilot-light's home under the shared ShadeTree root: where every file the tests check lands. */
 export const HOME = '/home/u'
-export const PLUGIN_HOME = `${HOME}/.claude/plugins/data/pilot-light-test`
+export const PLUGIN_HOME = `${HOME}/.shadetree-ai-plugins/pilot-light`
 export const DATA = `${PLUGIN_HOME}/state`
 export const CONFIG = `${PLUGIN_HOME}/config.json`
 
@@ -45,7 +45,7 @@ export const WRITE_1H = {
   ephemeral_5m_input_tokens: 0,
 }
 
-/** `env` is what `$.process.hookEnv()` answers; `config` is config.json's content (with the engine's own fs); `usage` replaces USAGE. */
+/** `env` is what `$.env.get` answers (default: HOME only); `config` is config.json's content (with the engine's own fs); `usage` replaces USAGE. */
 export type EngineOpts = { fs?: false; env?: Record<string, string>; config?: Record<string, unknown>; usage?: unknown }
 
 export function engine(on: On, opts: EngineOpts = {}) {
@@ -57,9 +57,9 @@ export function engine(on: On, opts: EngineOpts = {}) {
     submitted.push(e.text)
     return { text: e.text }
   })
-  // The plugin home is CLAUDE_PLUGIN_DATA; HOME (from the engine's environment) only shortens paths shown.
-  on('process.hookEnv', () => ({ value: opts.env ?? { CLAUDE_PLUGIN_DATA: PLUGIN_HOME } }))
-  on('env.get', (_: unknown, e: any) => ({ value: e.name === 'HOME' ? HOME : undefined }))
+  // The plugin home is built from HOME (or SHADETREE_AI_PLUGINS_HOME), read from the engine's environment.
+  const env = opts.env ?? { HOME }
+  on('env.get', (_: unknown, e: any) => ({ value: env[e.name] }))
   on('vcs.detect', () => ({ vcs: 'git', root: '/code/app', mainRoot: null, revision: null, branch: 'main', defaultBranch: null, remote: null }))
   on('session.cwd', () => ({ value: '/code/app' }))
   if (opts.fs !== false) {

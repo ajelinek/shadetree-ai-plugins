@@ -4,7 +4,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Stats, StatsView } from '../types'
-import { answerOf, DAY_CHOICES, parseArgs, parseStats, resolvedRate, statsArgv, statsText, toastPath } from './logic'
+import { answerOf, DAY_CHOICES, homeOf, parseArgs, parseStats, resolvedRate, statsArgv, statsText, toastPath } from './logic'
 
 const PANE = 'code-guard-stats'
 const COMMAND = 'code-guard-stats'
@@ -17,8 +17,7 @@ async function load($: EngineInterface): Promise<void> {
   const v = await update($, view, s => ({ ...s, isLoading: true }))
   let next: Pick<StatsView, 'stats' | 'error'>
   try {
-    const env = await $.process.hookEnv()
-    const r = await $.process.run(statsArgv($.plugin.root, v.scope, v.days), { env, timeoutMs: 60_000 })
+    const r = await $.process.run(statsArgv($.plugin.root, v.scope, v.days), { timeoutMs: 60_000 })
     const parsed = r.exitCode === 0 ? parseStats(r.stdout) : { error: (r.stderr || r.stdout).trim() || `stats exited ${r.exitCode}` }
     next = 'error' in parsed ? { error: parsed.error } : { stats: parsed, error: undefined }
   } catch (err) {
@@ -30,6 +29,12 @@ async function load($: EngineInterface): Promise<void> {
 async function change($: EngineInterface, to: Partial<Pick<StatsView, 'scope' | 'days'>>): Promise<void> {
   await update($, view, s => ({ ...s, ...to }))
   await load($)
+}
+
+/** code-guard's home (`~/.shadetree-ai-plugins/code-guard`), from the engine's environment; undefined without one. */
+async function pluginHome($: EngineInterface): Promise<string | undefined> {
+  const [HOME, SHADETREE_AI_PLUGINS_HOME] = await Promise.all([$.env.get('HOME'), $.env.get('SHADETREE_AI_PLUGINS_HOME')])
+  return homeOf({ HOME, SHADETREE_AI_PLUGINS_HOME })
 }
 
 /**
@@ -53,7 +58,7 @@ export const register: Register = on => {
 
   // Above code-guard's Python Stop hook: ask for the summary, let the hook run, toast its answer.
   on('classic.Stop', async ($, e, next) => {
-    const path = await $.process.hookEnv().then(env => toastPath(env.CLAUDE_PLUGIN_DATA, e.session_id), () => undefined)
+    const path = await pluginHome($).then(home => toastPath(home, e.session_id), () => undefined)
     if (!path) return next(e)
     const asked = await $.clock.now()
     const isAsked = await writeAtomic($, path, JSON.stringify({ asked })).then(() => true, () => false)

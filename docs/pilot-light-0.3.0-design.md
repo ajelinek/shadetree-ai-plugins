@@ -2,7 +2,7 @@
 
 > **Superseded in 0.6.0:** the hub, `/where`, session records and the inbox were removed; handoffs now stamp their own folder and session, and the Handoffs panel lists them. See [F001](../plugins/pilot-light/F001-handoffs-panel.md).
 
-> **Storage since 0.10.0:** everything is in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}`, from `$.process.hookEnv()` — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `userConfig` or `$.store`). See the [README](../plugins/pilot-light/README.md#your-data).
+> **Storage since 0.11.0:** everything is in `~/.shadetree-ai-plugins/pilot-light/` (the shared ShadeTree root, found from `HOME` via `$.env.get`) — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `userConfig` or `$.store`). See the [README](../plugins/pilot-light/README.md#your-data).
 
 pilot-light becomes the one home for **session continuity**. It records where
 every session left off, writes handoffs (automatically or on demand), shows
@@ -19,7 +19,7 @@ puts a live view next to the chat, which this mod can do.
 | Topic | Decision |
 |---|---|
 | Home | Everything lives in pilot-light. Retire `plugins/handoff`. |
-| Storage | pilot-light's own `CLAUDE_PLUGIN_DATA` folder (from `$.process.hookEnv()`). Never `$TMPDIR`. |
+| Storage | `~/.shadetree-ai-plugins/pilot-light/`, the shared ShadeTree root. Never `$TMPDIR`. |
 | Unit | One JSON file per session, in folders by month. No index and no SQLite. DuckDB can read the files later. |
 | Metadata | Always written by hooks, with no model calls. |
 | Handoff triggers | Cache-expiry mode (existing), a band button, and `/handoff [focus]`. **Not** on `/clear` and **not** at session end. |
@@ -35,7 +35,7 @@ puts a live view next to the chat, which this mod can do.
 ## 2. Data folder
 
 ```
-${CLAUDE_PLUGIN_DATA}/
+~/.shadetree-ai-plugins/pilot-light/
   sessions/2026-11/<session-id>.json
   handoffs/2026-11/handoff-20261126-143012-<slug>.md
 ```

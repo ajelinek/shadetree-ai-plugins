@@ -135,20 +135,29 @@ def test_prune_drops_stale_sessions(home):
     assert sorted(p.name for p in sessions.iterdir()) == ["new"]
 
 
-def test_home_is_claude_plugin_data(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path / "pd"))
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(tmp_path / "ignored"))
-    assert plugin_home.state_dir() == tmp_path / "pd"
-    assert session.sessions_dir() == tmp_path / "pd" / "state" / "sessions"
+def test_home_is_under_the_shared_root(monkeypatch, tmp_path):
+    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(tmp_path / "root"))
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path / "ignored"))
+    assert plugin_home.state_dir() == tmp_path / "root" / "code-guard"
+    assert session.sessions_dir() == tmp_path / "root" / "code-guard" / "state" / "sessions"
+    assert oct((tmp_path / "root").stat().st_mode & 0o777) == "0o700"
 
 
-@pytest.mark.parametrize("value", [None, ""])
-def test_no_plugin_data_raises(monkeypatch, value):
-    if value is None:
-        monkeypatch.delenv("CLAUDE_PLUGIN_DATA")
-    else:
-        monkeypatch.setenv("CLAUDE_PLUGIN_DATA", value)
-    with pytest.raises(plugin_home.NoPluginData, match="CLAUDE_PLUGIN_DATA"):
+def test_home_defaults_to_dot_shadetree_ai_plugins(monkeypatch, tmp_path):
+    monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert plugin_home.plugin_home() == tmp_path / ".shadetree-ai-plugins" / "code-guard"
+
+
+def no_home(monkeypatch):
+    """No SHADETREE_AI_PLUGINS_HOME and a `~` that can't be expanded."""
+    monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME")
+    monkeypatch.setattr("os.path.expanduser", lambda p: p)
+
+
+def test_no_home_raises(monkeypatch):
+    no_home(monkeypatch)
+    with pytest.raises(plugin_home.NoPluginData, match="HOME"):
         plugin_home.state_dir()
     plugin_home.log_line("never raises")
 
