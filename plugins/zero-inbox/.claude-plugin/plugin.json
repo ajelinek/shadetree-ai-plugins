@@ -1,6 +1,6 @@
 {
   "name": "zero-inbox",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Set up Inbox Zero with per-account retention rules. Scan for missing or conflicting retention labels, flag actionable mail, mark mail waiting on an event or date, add email details to calendar events, archive with retention, and move expired archive mail to recoverable trash. Uses your connected mailbox and supports dry runs.",
   "author": {
     "name": "ajelinek"

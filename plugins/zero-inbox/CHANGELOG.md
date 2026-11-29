@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 — 2026-11-28
+
+- A message can carry both `zb-action-event` and `zb-action-required` when it depends on a date and also needs a separate action, such as a payment, form, or reply. When the date passes or the calendar entry is updated, only `zb-action-event` is removed. The message stays in the Inbox until the action is done.
+
 ## 0.5.0 — 2026-11-28
 
 - `process` reads in two passes: a quick pass on sender, subject, and preview, then the full thread for anything still uncertain. Mail is never left untouched on metadata alone, and the report gives a reason for each message left untouched.

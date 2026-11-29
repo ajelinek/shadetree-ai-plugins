@@ -18,15 +18,17 @@ Note every future date the thread depends on, such as an event, appointment, dea
 
 ## Choose an outcome
 
-1. **Wait on an event or date.** Mark with `zb-action-event` instead of `zb-action-required` and keep the message in the Inbox when it depends on a future date. This covers invitations, appointments, reservations, registrations, school or community events, deadlines, deliveries, schedule changes, and RSVPs. Skip the marker when every date in the thread has already passed. If a calendar connector is available, look for a matching calendar entry (see [Calendar details](#calendar-details)).
-2. **Keep for action.** Flag other requests, obligations, likely follow-up, and unclear requests that may need attention with `zb-action-required`. An unresolved order dispute qualifies. Keep already flagged mail in the Inbox and call out stale flags.
+Outcomes 1 and 2 can both apply. Mark a message with both `zb-action-event` and `zb-action-required` when it depends on a future date and also needs a separate action, such as a payment, form, or reply.
+
+1. **Wait on an event or date.** Mark with `zb-action-event` and keep the message in the Inbox when it depends on a future date. This covers invitations, appointments, reservations, registrations, school or community events, deadlines, deliveries, schedule changes, and RSVPs. Skip the marker when every date in the thread has already passed. If a calendar connector is available, look for a matching calendar entry (see [Calendar details](#calendar-details)).
+2. **Keep for action.** Flag requests, obligations, likely follow-up, and unclear requests that may need attention with `zb-action-required`. An unresolved order dispute qualifies. Keep already flagged mail in the Inbox and call out stale flags.
 3. **Keep a standout promotion.** Leave verified, relevant offers untouched. Check terms and known interests. A free offer costs $0 without a required purchase, fee, or subscription. A paid deal needs an unusually strong discount against a credible normal price. Unclear pricing or unverified savings can fit a routine promotion label.
 4. **Archive with retention.** For mail requiring no follow-up, choose a clearly matching label. If several fit, choose the longest duration, with indefinite retention longest. Reuse a single exact marker that matches the chosen label. Leave mail with a different or additional retention marker in the Inbox and report the conflict. Mail already past expiry can still be archived for a later cleanup run.
 5. **Leave untouched.** Use this only after a full read leaves the evidence or policy fit uncertain, including a tie between equally applicable labels of the same duration. Give the reason for each message in the report.
 
 ## Release passed dates
 
-For each Inbox message already marked `zb-action-event`, reread the thread to find its last relevant date. Once that date is before today, remove `zb-action-event` and archive the message with a retention label chosen as in outcome 4. If no label clearly fits, or a newer message in the thread adds an open request or a later date, keep it in the Inbox and report it. Keep the message marked when its date is unclear, and report it as stale.
+For each Inbox message already marked `zb-action-event`, reread the thread to find its last relevant date. Once that date is before today, remove `zb-action-event`. If the message also has `zb-action-required`, keep it in the Inbox and stop there. Otherwise archive the message with a retention label chosen as in outcome 4. If no label clearly fits, or a newer message in the thread adds an open request or a later date, keep it in the Inbox and report it. Keep the message marked when its date is unclear, and report it as stale.
 
 ## Calendar details
 
@@ -45,7 +47,7 @@ When a calendar connector is available, search the user's calendar by date and t
 
   Change only that section and leave the rest of the description as it is. If the section exists, merge the new details into it, drop duplicates, and refresh the `Updated` date. Never change the event's time, place, title, or attendees, and never create, delete, or RSVP to events. If the email's time or place differs from the entry, add a `- Differs from email:` line and keep the message marked `zb-action-event`.
 
-  Once the update is confirmed, or the entry already holds every detail, the message needs no follow-up. Archive it under outcome 4 and remove `zb-action-event` if it has one. If the update fails or the entry can't be edited, keep the message marked `zb-action-event` and report it.
+  Once the update is confirmed, or the entry already holds every detail, remove `zb-action-event` if it has one. If the message also has `zb-action-required`, keep it in the Inbox. Otherwise it needs no follow-up, so archive it under outcome 4. If the update fails or the entry can't be edited, keep the message marked `zb-action-event` and report it.
 
 A dry run makes no calendar writes. It reports the event it found and the exact lines it would add.
 
