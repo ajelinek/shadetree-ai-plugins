@@ -5,6 +5,7 @@
 - Data moves back to one ShadeTree root, `~/.shadetree-ai-plugins/pilot-light/`, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). Earlier data is not moved; the plugin starts fresh.
 - The folder now stays when you uninstall the plugin; delete it to remove your data.
 - The handoff chip moves to a second line of the band, shown only when another session's handoff is waiting, so the first line keeps to the gauges.
+- The band no longer shows "waits for first reply" next to the mode before the first reply; the note appears once something is scheduled.
 
 ## 0.8.0 — 2026-11-28
 

@@ -781,9 +781,9 @@ export const register: Register = on => {
     }
 
     let note = ''
-    if (m.kind !== 'off') {
-      if (!c) note = 'waits for first reply'
-      else if (m.kind === 'handoff') {
+    // Before the first reply there's no cache clock, so nothing is scheduled and nothing shows.
+    if (m.kind !== 'off' && c) {
+      if (m.kind === 'handoff') {
         note = m.handoffFor === c.at ? '✎ saved' : `at ${clockTime(c.at + c.ttlMs - marginFor(c.ttlMs))}`
       } else if (m.until !== undefined) {
         note = `${m.kind === 'both' ? 'handoff' : 'until'} ${clockTime(m.until)}`
