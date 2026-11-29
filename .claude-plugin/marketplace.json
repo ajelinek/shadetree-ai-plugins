@@ -70,6 +70,11 @@
       "name": "pilot-light",
       "source": "./plugins/pilot-light",
       "description": "One-row band: context, 5-hour and 7-day usage, and the prompt-cache clock, with keep-warm and handoff modes; and the Handoffs panel: find, read, resume and delete saved handoffs for this folder or every folder. Off by default; needs Claude Code with mods (2.1.327+)."
+    },
+    {
+      "name": "code-guard",
+      "source": "./plugins/code-guard",
+      "description": "Checks the code Claude writes: per-function complexity, length, parameters and nesting after every edit (lizard, ~30 languages), and cross-file duplicate code at the end of each turn. Layered JSON config, severity levels, and delta mode so it only reports what the current work made worse. Requires uv."
     }
   ]
 }
