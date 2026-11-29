@@ -6,7 +6,7 @@ The policy lives in the plugin home, `~/.shadetree-ai-plugins/zero-inbox/config.
 
 - `accounts` is a list of entries with `email`, a nonempty `labels` list, and an optional nonempty `provider` service identifier. Entries sharing an email address need distinct providers.
 - Each label has a unique `label` with its exact mailbox marker name, `months` as a positive integer or explicit `null` for indefinite retention, a nonempty `description` explaining when to use it, and one or more `examples` with nonempty `subject` and `body`. Use synthetic examples when generating config.
-- Configured retention names use `zb-retain-` plus a nonempty suffix of lowercase letters, digits, or hyphens. Treat every existing `zb-retain-` name as a retention marker, including retired names. The action marker is `zb-action-required`.
+- Configured retention names use `zb-retain-` plus a nonempty suffix of lowercase letters, digits, or hyphens. Treat every existing `zb-retain-` name as a retention marker, including retired names. The action marker is `zb-action-required`. The event marker is `zb-action-event`, for mail waiting on an event or date. Neither is a retention marker.
 
 ## Resolve an account
 

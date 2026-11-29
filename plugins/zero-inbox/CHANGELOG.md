@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 — 2026-11-28
+
+- `process` reads in two passes: a quick pass on sender, subject, and preview, then the full thread for anything still uncertain. Mail is never left untouched on metadata alone, and the report gives a reason for each message left untouched.
+- `process` weighs thread state and age. A thread is likely done if the user's own reply is last or it has been quiet for weeks. It needs action if someone else's question is last and unanswered.
+- New `zb-action-event` marker, used instead of `zb-action-required`, for mail waiting on a future event or date: invitations, appointments, reservations, deadlines, deliveries, and schedule changes. The mail stays in the Inbox until the date passes. Then `process` removes the marker and archives it with a retention label.
+- With a calendar connector, `process` finds the matching event and adds the email's useful details to a `🤖 jelly-bot-details` section of its description. Once that is done, the email is archived. It never changes the event's time, place, or attendees, and never creates, deletes, or RSVPs to events. A dry run shows the lines it would add.
+- `cleanup` skips mail carrying `zb-action-event`, as it does `zb-action-required`.
+- `doctor` reports whether a calendar connector can read and update events.
+
 ## 0.4.0 — 2026-11-28
 
 - Data moves back to one ShadeTree root, `~/.shadetree-ai-plugins/zero-inbox/`, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). Earlier data is not moved; the plugin starts fresh.

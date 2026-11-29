@@ -6,7 +6,8 @@ Keep the mailbox read-only throughout setup and doctor.
 
 1. Resolve the mailbox and check its policy in `config.json` (see [configuration rules](configuration.md)). Verify marker lookup and Inbox and Archive access using metadata or minimal listings. An empty mailbox can pass. Check advertised write capabilities and whether any missing markers can be created on apply.
 2. For schedules, check that the scheduled runtime has the `storage_*` tools when that can be checked. Report access you could not verify.
-3. In doctor mode, report process and cleanup readiness separately. Distinguish verified reads from advertised writes and stop before editing.
+3. Check whether a calendar connector is available and can read and update event descriptions. It is optional.
+4. In doctor mode, report process and cleanup readiness separately, plus calendar readiness. Distinguish verified reads from advertised writes and stop before editing.
 
 ## Doctor
 
