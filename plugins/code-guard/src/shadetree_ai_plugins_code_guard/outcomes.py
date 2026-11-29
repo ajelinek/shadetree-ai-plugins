@@ -77,29 +77,41 @@ def _lines(path: Path) -> list[str]:
         return []
 
 
-def _resolve(path: Path, old: dict[str, Any]) -> tuple[str, str | None]:
-    """("fixed" or "silenced", what it measures now) for a finding no longer reported."""
+def _resolve(path: Path, old: dict[str, Any]) -> tuple[str, dict[str, int] | str | None]:
+    """("fixed" or "silenced", what it measures now) for a finding no longer reported: the
+    flagged metrics' current values, "removed" when the function is gone, or None."""
     if old.get("check") == "complexity":
         found = measure(path, old.get("symbol"), int(old.get("occurrence") or 0))
         if found is None:
             return "fixed", "removed"
         start, now = found
-        after = _values({k: now[k] for k in old.get("metrics") or {} if k in now}) or None
+        after = {k: now[k] for k in old.get("metrics") or {} if k in now} or None
         return ("silenced" if ignored(_lines(path), start) else "fixed"), after
     if ignored(_lines(path), int(old.get("line") or 1)):
         return "silenced", None
     return "fixed", None
 
 
-def _emit(session_id: str, root: Path, event: str, old: dict[str, Any], after: str | None) -> None:
+def _emit(
+    session_id: str,
+    root: Path,
+    event: str,
+    old: dict[str, Any],
+    after: dict[str, int] | str | None,
+) -> None:
+    metrics = old.get("metrics") or {}
     record = {
         "ts": round(time.time(), 3),
         "event": event,
         "session": session_id,
         "project": str(root),
         **{k: old.get(k) for k in ("path", "check", "symbol", "line", "severity", "detail")},
-        "before": _values(old.get("metrics") or {}) or old.get("detail"),
-        "after": after,
+        "before": _values(metrics) or old.get("detail"),
+        "after": _values(after) if isinstance(after, dict) else after,
+        "metrics": {
+            label: [value, after.get(label) if isinstance(after, dict) else None]
+            for label, value in metrics.items()
+        },
     }
     name = f"{time.time_ns()}-{os.getpid()}-{next(_seq)}.json"
     write_json_atomic(_turn_dir(session_id) / name, record)

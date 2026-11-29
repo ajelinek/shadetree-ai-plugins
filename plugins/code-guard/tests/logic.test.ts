@@ -2,7 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Stats } from '../types'
-import { answerOf, homeOf, parseArgs, parseStats, resolvedRate, statsArgv, statsText, toastPath } from '../hooks/logic'
+import { answerOf, homeOf, parseArgs, parseStats, resolvedRate, statsArgv, statsText, toastLine, toastPath, trend, withRow } from '../hooks/logic'
 
 const DATA = '/home/u/.shadetree-ai-plugins/code-guard'
 
@@ -47,7 +47,27 @@ test('there is no ask file without a home: missing, empty, or only slashes', asy
 })
 
 test('the answer is the text the Stop hook left for this very ask', async () => {
-  expect(answerOf(JSON.stringify({ asked: 42, text: 'code-guard this turn: 1 flagged' }), 42)).toBe('code-guard this turn: 1 flagged')
+  expect(answerOf(JSON.stringify({ asked: 42, text: 'code-guard this turn: 1 flagged' }), 42)).toEqual({ text: 'code-guard this turn: 1 flagged' })
+  const summary = { flagged: 1, fixed: 0, silenced: 0, still_open: 1, more: 0, items: [] }
+  expect(answerOf(JSON.stringify({ asked: 42, text: 't', summary }), 42)).toEqual({ text: 't', summary })
+  expect(answerOf(JSON.stringify({ asked: 42, text: 't', summary: { items: 'no' } }), 42)).toEqual({ text: 't' })
+})
+
+test('a toast line joins the summary lines, which a toast cannot break', async () => {
+  expect(toastLine('code-guard this turn: 1 fixed\n  fixed  f (a.py)  CCN 9 → CCN 2\n')).toBe('code-guard this turn: 1 fixed · fixed  f (a.py)  CCN 9 → CCN 2')
+})
+
+test('a metric is better when it went down, worse up, unknown when not measured again', async () => {
+  expect(trend([29, 7])).toBe('better')
+  expect(trend([9, 12])).toBe('worse')
+  expect(trend([9, 9])).toBe('same')
+  expect(trend([18, null])).toBeUndefined()
+})
+
+test('summary rows keep the newest few', async () => {
+  const s = { flagged: 1, fixed: 0, silenced: 0, still_open: 1, more: 0, items: [] }
+  const rows = withRow(withRow(withRow({}, 'turn-1', s, 2), 'turn-2', s, 2), 'turn-3', s, 2)
+  expect(Object.keys(rows)).toEqual(['turn-2', 'turn-3'])
 })
 
 test('no answer for an older ask, an empty or missing text, or a file that is not JSON', async () => {

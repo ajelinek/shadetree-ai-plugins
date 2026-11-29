@@ -59,7 +59,7 @@ Layers, later wins: plugin defaults, user
   lines; `nesting` and `cognitive` are off by default.
 - `checks.duplication.compare_scope`: `project` | `touched`. `report.log_file`: a project-relative
   path such as `.claude/code-guard.log.md`; empty is off. `report.turn_summary`: `toast` (default:
-  a toast where code-guard's mod runs, else a chat line), `chat` (always a chat line) or `off`
+  a colored transcript row where code-guard's mod runs, else a chat line), `chat` (always a chat line) or `off`
   (history for `stats` is still kept). Either way the summary is for the user and never reaches
   you.
 

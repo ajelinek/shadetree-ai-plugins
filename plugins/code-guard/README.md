@@ -18,9 +18,10 @@ because of their own failure: any error is swallowed and the hook exits 0.
 At the end of each turn in which it reported something, code-guard tells you what happened:
 `code-guard this turn: 2 flagged, 1 fixed, 1 silenced, 1 still open`, with each fix's metrics
 before and after (`CCN 19, params 8 → CCN 7, params 3`). In Claude Code with mods on, this is a
-toast over the transcript; elsewhere (Claude Desktop, Cowork, mods off) it is a line in the chat.
-Either way it is shown to you only and never sent to Claude. `report.turn_summary` picks `toast`
-(the default), `chat` or `off`.
+colored row in the transcript, each metric marked ▼ (better), ▲ (worse) or = (same), or a one-line
+toast where no row can be placed; elsewhere (Claude Desktop, Cowork, mods off) it is a line in the
+chat. Either way it is shown to you only and never sent to Claude. `report.turn_summary` picks
+`toast` (the default: the mod's row), `chat` or `off`.
 
 Type `/code-guard-stats` (`/code-guard-stats all 7` for every project, last 7 days) to open the
 stats panel beside the chat: totals, the share resolved, each check, recent fixes and the

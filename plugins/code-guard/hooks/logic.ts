@@ -1,5 +1,5 @@
 // Pure helpers for the mod: no `$` here.
-import type { Stats, StatsScope } from '../types'
+import type { MetricPair, Stats, StatsScope, TurnRows, TurnSummary } from '../types'
 
 const PACKAGE = 'shadetree_ai_plugins_code_guard'
 export const DAY_CHOICES = [7, 30, 90] as const
@@ -28,14 +28,37 @@ export function toastPath(home: string | undefined, sessionId: string): string |
   return dir ? `${dir}/state/toast/${safeId(sessionId)}.json` : undefined
 }
 
-/** The summary the Stop hook left in answer to the ask made at `asked`, or undefined. */
-export function answerOf(text: string, asked: number): string | undefined {
+/** What the Stop hook left in answer to the ask made at `asked`: its text, and its summary as data when it sent one. */
+export type Answer = { text: string; summary?: TurnSummary }
+
+/** The answer the Stop hook left to the ask made at `asked`, or undefined. */
+export function answerOf(text: string, asked: number): Answer | undefined {
   try {
     const back = JSON.parse(text)
-    return back?.asked === asked && typeof back.text === 'string' && back.text ? back.text : undefined
+    if (back?.asked !== asked || typeof back.text !== 'string' || !back.text) return undefined
+    const s = back.summary
+    const isSummary = s && typeof s === 'object' && Array.isArray(s.items)
+    return isSummary ? { text: back.text, summary: s as TurnSummary } : { text: back.text }
   } catch {
     return undefined
   }
+}
+
+/** The summary as one line for a toast, which draws no line breaks. */
+export function toastLine(text: string): string {
+  return text.split('\n').map(line => line.trim()).filter(Boolean).join(' · ')
+}
+
+/** Whether a metric went down (better: every code-guard metric is lower-is-better), up, or stayed. */
+export function trend([before, after]: MetricPair): 'better' | 'worse' | 'same' | undefined {
+  if (after === null || after === undefined) return undefined
+  return after < before ? 'better' : after > before ? 'worse' : 'same'
+}
+
+/** The rows with `summary` added under `id`, keeping the newest `cap` (ids sort by time). */
+export function withRow(rows: TurnRows, id: string, summary: TurnSummary, cap = 30): TurnRows {
+  const ids = [...Object.keys(rows).filter(k => k !== id), id].sort().slice(-cap)
+  return Object.fromEntries(ids.map(k => [k, k === id ? summary : rows[k]!]))
 }
 
 /** The `stats` command the panel runs, as the hooks run code-guard. */

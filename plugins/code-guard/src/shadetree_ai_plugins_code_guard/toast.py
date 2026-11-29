@@ -27,8 +27,11 @@ def toast_path(session_id: str) -> Path:
     return toast_dir() / f"{safe_id(session_id)}.json"
 
 
-def hand_off(session_id: str, text: str, now: float | None = None) -> bool:
-    """Give `text` to the mod if it asked this turn; False means show it in chat instead."""
+def hand_off(
+    session_id: str, text: str, summary: dict | None = None, now: float | None = None
+) -> bool:
+    """Give `text`, and `summary` for the mod to draw, to the mod if it asked this turn; False
+    means show it in chat instead."""
     path = toast_path(session_id)
     ask = read_json(path)
     asked = ask.get("asked") if isinstance(ask, dict) else None
@@ -36,7 +39,7 @@ def hand_off(session_id: str, text: str, now: float | None = None) -> bool:
         return False
     if abs((time.time() if now is None else now) - asked / 1000) > _FRESH_S:
         return False
-    write_json_atomic(path, {"asked": asked, "text": text})
+    write_json_atomic(path, {"asked": asked, "text": text, "summary": summary})
     return True
 
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 — 2026-11-29
+
+- The end-of-turn summary in Claude Code is now a colored, bordered row placed in the transcript instead of a one-line toast: counts in color (fixed green, flagged yellow, still open red), then each finding with its metrics before → after, marked ▼ (better), ▲ (worse) or = (same). A finding flagged and fixed in the same turn is listed once, as fixed.
+- Where no row can be placed, the summary is still toasted, now joined into one line (a toast draws no line breaks, which showed as `�`).
+- Outcome records in `state/events.jsonl` gain `metrics`: each flagged metric as `[before, after]`.
+
 ## 0.6.0 — 2026-11-29
 
 - Data moves to `~/.shadetree-ai-plugins/code-guard/`, the folder every ShadeTree plugin shares and the storage plugin serves, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). `SHADETREE_AI_PLUGINS_HOME` moves the root. Earlier data is not moved; the plugin starts fresh.

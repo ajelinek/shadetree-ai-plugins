@@ -451,6 +451,12 @@ def test_turn_summary_goes_to_the_mods_toast_when_it_asked(project, home):
     assert end_turn(project) is None
     handed = json.loads(path.read_text())
     assert "1 flagged, 1 fixed, 0 still open" in handed["text"] and "asked" in handed
+    summary = handed["summary"]
+    assert (summary["flagged"], summary["fixed"], summary["still_open"]) == (1, 1, 0)
+    [item] = summary["items"]  # flagged then fixed in one turn shows once, as fixed
+    assert item["event"] == "fixed" and item["path"] == "t.js"
+    for before, after in item["metrics"].values():
+        assert after is None or after < before
 
 
 def test_findings_still_reach_chat_when_the_summary_is_toasted(project, home):

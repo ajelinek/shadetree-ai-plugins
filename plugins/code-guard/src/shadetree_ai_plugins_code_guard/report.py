@@ -81,6 +81,38 @@ def format_turn_summary(events: list[dict], still_open: int) -> str:
     return "\n".join(lines)
 
 
+def _latest(events: list[dict]) -> list[dict]:
+    """Each finding's last event this turn (flagged then fixed shows as fixed), newest first."""
+    seen: dict[tuple, dict] = {}
+    for e in events:
+        seen.pop(key := (e.get("check"), e.get("path"), e.get("symbol")), None)
+        seen[key] = e
+    return list(seen.values())[::-1]
+
+
+def turn_summary_data(events: list[dict], still_open: int) -> dict | None:
+    """The turn summary as data for the mod to draw: counts, then each finding's latest event
+    with its metrics as `[before, after]` pairs (after is None when not measured)."""
+    counts = _tally(events)
+    if not any(counts.values()):
+        return None
+    latest = _latest([e for e in events if e.get("event") in counts])
+    items = [
+        {
+            "event": e["event"],
+            "check": e.get("check"),
+            "path": e.get("path"),
+            "symbol": e.get("symbol"),
+            "before": e.get("before"),
+            "after": e.get("after"),
+            "metrics": e.get("metrics") or {},
+        }
+        for e in latest[:_LIST_CAP]
+    ]
+    more = max(0, len(latest) - _LIST_CAP)
+    return {**counts, "still_open": still_open, "items": items, "more": more}
+
+
 def stats_data(events: list[dict], days: int, project: str | None, history: Path) -> dict:
     """What `stats` shows, as data: totals, per check, recent fixes, most-flagged files, plus
     the project they cover (None for every project) and the history file they come from."""

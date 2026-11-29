@@ -15,7 +15,7 @@ from .config import find_root, load_config
 from .context import Context
 from .home import NoPluginData, log_line
 from .levels import action_for
-from .report import append_log, format_report, format_turn_summary
+from .report import append_log, format_report, format_turn_summary, turn_summary_data
 
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit"}
 
@@ -149,8 +149,10 @@ def _turn_summary(sid: str, cfg: dict[str, Any]) -> str:
     where = cfg["report"]["turn_summary"]
     if where == "off":
         return ""
-    text = format_turn_summary(events, outcomes.open_count(sid))
-    if text and where == "toast" and toast.hand_off(sid, text):
+    still_open = outcomes.open_count(sid)
+    text = format_turn_summary(events, still_open)
+    data = turn_summary_data(events, still_open)
+    if text and where == "toast" and toast.hand_off(sid, text, data):
         return ""
     return text
 

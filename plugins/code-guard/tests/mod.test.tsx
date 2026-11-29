@@ -27,6 +27,8 @@ type EngineOpts = {
   home?: string
   /** false: the pane is not placed; 'rejects': $.ui.open itself fails. */
   placed?: boolean | 'rejects'
+  /** false: no surface draws a row $.ui.place puts in the transcript. */
+  rowPlaced?: boolean
   run?: (argv: string[]) => { exitCode: number; stdout: string; stderr?: string }
 }
 
@@ -35,6 +37,7 @@ function engine(on: On, opts: EngineOpts = {}) {
   const disk = new Map<string, string>()
   const toasts: string[] = []
   const runs: string[][] = []
+  const rows: string[] = []
   mock.clock(on, { now: 1_764_400_000_000 })
   on('command.register', () => ({ value: { command: 'code-guard-stats' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -50,6 +53,10 @@ function engine(on: On, opts: EngineOpts = {}) {
     return { value: opts.placed === false ? { isPlaced: false, reason: 'too narrow' } : { isPlaced: true } }
   })
   on('ui.close', () => ({ value: undefined }))
+  on('ui.place', (_: unknown, e: any) => {
+    rows.push(e.id)
+    return { value: opts.rowPlaced === false ? { isPlaced: false, reason: 'no surface' } : { isPlaced: true, requestId: `req-${e.id}` } }
+  })
   on('process.run', (_: unknown, e: any) => {
     const argv = [...e.argv] as string[]
     runs.push(argv)
@@ -57,7 +64,7 @@ function engine(on: On, opts: EngineOpts = {}) {
     const r = opts.run?.(argv) ?? { exitCode: 0, stdout: JSON.stringify(STATS) }
     return { value: { stderr: '', ...r, isStdoutTruncated: false, isStderrTruncated: false } }
   })
-  return { disk, toasts, runs }
+  return { disk, toasts, runs, rows }
 }
 
 /** `mv from to` on the in-memory disk: the file, or every file under the folder; its exit code. */
@@ -77,13 +84,13 @@ function run($: any, args: string): Promise<{ text: string }> {
   return $.command.run({ command: 'code-guard-stats', args, origin: { kind: 'user' }, presentation: 'text' })
 }
 
-/** Stands in for code-guard's Python Stop hook: answers a fresh ask with `text`. */
-function pythonStop(on: On, disk: Map<string, string>, text: string | null) {
+/** Stands in for code-guard's Python Stop hook: answers a fresh ask with `text` (and `summary`). */
+function pythonStop(on: On, disk: Map<string, string>, text: string | null, summary?: unknown) {
   let ran = 0
   on('classic.Stop', () => {
     ran += 1
     const ask = disk.has(ASK) ? JSON.parse(disk.get(ASK)!) : null
-    if (ask && text) disk.set(ASK, JSON.stringify({ asked: ask.asked, text }))
+    if (ask && text) disk.set(ASK, JSON.stringify({ asked: ask.asked, text, summary }))
     return {}
   })
   return () => ran
@@ -96,6 +103,54 @@ test('the end-of-turn summary the Stop hook hands back is toasted, and the hook 
   await $.classic.Stop({ session_id: 'sess-1', stop_hook_active: false })
   expect(toasts).toEqual(['code-guard this turn: 1 flagged, 1 fixed, 0 still open'])
   expect(ran()).toBe(1)
+})
+
+const SUMMARY = {
+  flagged: 1,
+  fixed: 1,
+  silenced: 0,
+  still_open: 1,
+  more: 0,
+  items: [
+    { event: 'fixed', check: 'complexity', path: 'demo.py', symbol: 'process_order', before: 'CCN 29, params 9', after: 'CCN 7, params 9', metrics: { CCN: [29, 7], params: [9, 9] } },
+    { event: 'flagged', check: 'complexity', path: 'b.py', symbol: 'grow', before: 'CCN 18', after: null, metrics: { CCN: [18, null] } },
+  ],
+}
+const SUMMARY_TEXT = 'code-guard this turn: 1 flagged, 1 fixed, 1 still open\n  fixed     process_order (demo.py)  CCN 29, params 9 → CCN 7, params 9'
+const ROW_ID = 'turn-1764400000000'
+
+test('a summary is placed in the transcript as a colored row with better / same marks, and not toasted', async ($, on) => {
+  const { disk, toasts, rows } = engine(on)
+  pythonStop(on, disk, SUMMARY_TEXT, SUMMARY)
+  await $.session.start({ cwd: '/code/app', surface: 'terminal', isInteractive: true })
+  await $.classic.Stop({ session_id: 'sess-1', stop_hook_active: false })
+  expect(rows).toEqual([ROW_ID])
+  expect(toasts).toEqual([])
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ plugin: 'code-guard', surface, component: 'Placed', props: { id: ROW_ID, plugin: 'code-guard' } })
+    expect(await ui.find({ type: 'Text', text: /^1 fixed$/ })).toMatchObject({ props: { color: 'green' } })
+    expect(await ui.find({ type: 'Text', text: /^1 still open$/ })).toMatchObject({ props: { color: 'red' } })
+    expect(await ui.find({ type: 'Text', text: /^7 ▼$/ })).toMatchObject({ props: { color: 'green' } })
+    expect(await ui.find({ type: 'Text', text: /^9 =$/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /^⚑ flagged \s*$/ })).toMatchObject({ props: { color: 'yellow' } })
+    await ui.unmount()
+  }
+})
+
+test("another plugin's placed row, or an unknown id, is left to draw itself", async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/code/app', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ plugin: 'code-guard', surface: 'terminal', component: 'Placed', props: { id: ROW_ID, plugin: 'other' } })
+  expect(await ui.find({ type: 'Text', text: /code-guard/ })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('where no row is placed, the summary is toasted as one line', async ($, on) => {
+  const { disk, toasts } = engine(on, { rowPlaced: false })
+  pythonStop(on, disk, SUMMARY_TEXT, SUMMARY)
+  await $.session.start({ cwd: '/code/app', surface: 'terminal', isInteractive: true })
+  await $.classic.Stop({ session_id: 'sess-1', stop_hook_active: false })
+  expect(toasts).toEqual(['code-guard this turn: 1 flagged, 1 fixed, 1 still open · fixed     process_order (demo.py)  CCN 29, params 9 → CCN 7, params 9'])
 })
 
 test('no toast when the Stop hook had nothing to say, or answered an older ask', async ($, on) => {

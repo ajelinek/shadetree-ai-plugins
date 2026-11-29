@@ -1,16 +1,19 @@
-// code-guard's mod: the end-of-turn summary as a toast, and the /code-guard-stats panel.
+// code-guard's mod: the end-of-turn summary as a colored row in the transcript (a toast where no
+// row can be placed), and the /code-guard-stats panel.
 // The checks themselves are the Python command hooks beside this module (hooks.json).
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Stats, StatsView } from '../types'
-import { answerOf, DAY_CHOICES, homeOf, parseArgs, parseStats, resolvedRate, statsArgv, statsText, toastPath } from './logic'
+import type { MetricPair, Stats, StatsView, TurnItem, TurnRows, TurnSummary } from '../types'
+import type { Answer } from './logic'
+import { answerOf, DAY_CHOICES, homeOf, parseArgs, parseStats, resolvedRate, statsArgv, statsText, toastLine, toastPath, trend, withRow } from './logic'
 
 const PANE = 'code-guard-stats'
 const COMMAND = 'code-guard-stats'
 const TOAST_MS = 8000
 const EMPTY: StatsView = { scope: 'project', days: 30, isLoading: false }
 const view = atom({ plugin: 'code-guard', key: 'stats' } as const, EMPTY, { shape: 'stats-1' })
+const turns = atom({ plugin: 'code-guard', key: 'turns' } as const, {} as TurnRows, { shape: 'turns-1' })
 
 /** Runs `stats --json` for the view's scope and days, and keeps what it came to. */
 async function load($: EngineInterface): Promise<void> {
@@ -50,6 +53,21 @@ async function writeAtomic($: EngineInterface, path: string, text: string): Prom
   throw new Error(`couldn't save ${path}`)
 }
 
+/**
+ * Shows the Stop hook's answer: its summary as a row placed in the transcript, drawn by the
+ * `Placed` hook below; a toast of its text as one line where it sent no summary or no row is placed.
+ */
+async function show($: EngineInterface, answer: Answer, asked: number): Promise<void> {
+  const summary = answer.summary
+  if (summary) {
+    const id = `turn-${asked}`
+    await update($, turns, rows => withRow(rows, id, summary))
+    const placed = await $.ui.place({ id }).catch(() => null)
+    if (placed?.isPlaced) return
+  }
+  $.ui.toast(toastLine(answer.text), { timeoutMs: TOAST_MS })
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: COMMAND, description: 'code-guard: open the stats panel: [all] [days]', argumentHint: '[all] [days]' })
@@ -64,8 +82,8 @@ export const register: Register = on => {
     const isAsked = await writeAtomic($, path, JSON.stringify({ asked })).then(() => true, () => false)
     const result = await next(e)
     if (isAsked) {
-      const text = answerOf(await $.fs.read(path).catch(() => ''), asked)
-      if (text) $.ui.toast(text, { timeoutMs: TOAST_MS })
+      const answer = answerOf(await $.fs.read(path).catch(() => ''), asked)
+      if (answer) await show($, answer, asked).catch(() => undefined)
     }
     return result
   }).catch(($, e, next) => next(e)) // replay-safe: the Stop hook beneath runs once
@@ -81,6 +99,12 @@ export const register: Register = on => {
     }
     return { text: 'code-guard: stats open.' }
   }).catch(() => ({ text: 'code-guard: the stats panel could not open.' }))
+
+  on('ui.render', { component: 'Placed' }, async ($, e, next) => {
+    const rows = e.props.plugin === 'code-guard' ? await read($, turns) : {}
+    const summary = rows[e.props.id]
+    return summary ? turnRow(summary, $.ui.resolve(e)) : next(e)
+  })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
@@ -111,6 +135,70 @@ export const register: Register = on => {
 }
 
 type Els = Pick<ReturnType<EngineInterface['ui']['resolve']>, 'Box' | 'Text'>
+
+const EVENT_LOOK: Record<TurnItem['event'], { mark: string; color: string }> = {
+  fixed: { mark: '✓', color: 'green' },
+  silenced: { mark: '◌', color: 'blue' },
+  flagged: { mark: '⚑', color: 'yellow' },
+}
+const TREND_LOOK = { better: { mark: '▼', color: 'green' }, worse: { mark: '▲', color: 'red' }, same: { mark: '=', color: 'gray' } } as const
+
+/** One metric: `CCN 29 → 7 ▼`, green down / red up / gray the same; flagged ones as their value. */
+function metric(label: string, pair: MetricPair, item: TurnItem, { Text }: Els) {
+  const t = trend(pair)
+  if (!t) {
+    const color = item.event === 'flagged' ? 'yellow' : undefined
+    return <Text key={`m-${label}`}><Text dimColor>{`${label} `}</Text><Text bold color={color}>{String(pair[0])}</Text></Text>
+  }
+  const look = TREND_LOOK[t]
+  return (
+    <Text key={`m-${label}`}>
+      <Text dimColor>{`${label} ${pair[0]} → `}</Text>
+      <Text bold color={look.color}>{`${pair[1]} ${look.mark}`}</Text>
+    </Text>
+  )
+}
+
+/** One finding's line and, under it, its metrics. */
+function turnItem(item: TurnItem, i: number, els: Els) {
+  const { Box, Text } = els
+  const look = EVENT_LOOK[item.event] ?? EVENT_LOOK.flagged
+  const metrics = Object.entries(item.metrics ?? {})
+  const isRemoved = item.after === 'removed'
+  return (
+    <Box key={`item-${i}`} flexDirection="column" paddingLeft={2}>
+      <Text>
+        <Text bold color={look.color}>{`${look.mark} ${item.event.padEnd(8)}`}</Text>
+        <Text bold>{` ${item.symbol ?? item.check ?? ''}`}</Text>
+        <Text dimColor>{item.path ? `  ${item.path}` : ''}</Text>
+      </Text>
+      <Box flexDirection="row" flexWrap="wrap" columnGap={3} paddingLeft={11}>
+        {isRemoved && <Text color="green">removed ▼</Text>}
+        {!isRemoved && metrics.map(([label, pair]) => metric(label, pair, item, els))}
+        {!isRemoved && metrics.length === 0 && item.before && <Text dimColor>{item.before}</Text>}
+      </Box>
+    </Box>
+  )
+}
+
+/** The end-of-turn summary row: colored counts, then each finding with better / worse marks. */
+function turnRow(s: TurnSummary, els: Els) {
+  const { Box, Text } = els
+  const count = (n: number, label: string, color: string) => n > 0 && <Text key={`c-${label}`} bold color={color}>{`${n} ${label}`}</Text>
+  return (
+    <Box flexDirection="column" borderStyle="round" borderColor={s.still_open ? 'yellow' : 'green'} paddingX={1}>
+      <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
+        <Text bold color="cyan">code-guard</Text>
+        {count(s.fixed, 'fixed', 'green')}
+        {count(s.silenced, 'silenced', 'blue')}
+        {count(s.flagged, 'flagged', 'yellow')}
+        <Text bold color={s.still_open ? 'red' : 'green'}>{s.still_open ? `${s.still_open} still open` : '0 open ✓'}</Text>
+      </Box>
+      {s.items.map((item, i) => turnItem(item, i, els))}
+      {s.more > 0 && <Text dimColor>{`  … and ${s.more} more`}</Text>}
+    </Box>
+  )
+}
 
 /** The stats themselves: totals, per check, recent fixes, most-flagged files. */
 function body(s: Stats, { Box, Text }: Els, width: number) {
