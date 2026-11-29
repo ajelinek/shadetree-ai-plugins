@@ -121,7 +121,7 @@ test('handoff writes the handoff file before the cache expires', async ($, on) =
 
   await clock.advance(56 * MINUTE)
   expect(written.length).toBe(1)
-  expect(written[0]).toMatch(/^\/home\/u\/\.shadetree-ai-plugins\/pilot-light\/state\/handoffs\/\d{4}-\d{2}\/handoff-\d{8}-\d{6}-pilot-light-build\.md$/)
+  expect(written[0]).toMatch(/^\/home\/u\/\.claude\/plugins\/data\/pilot-light-test\/state\/handoffs\/\d{4}-\d{2}\/handoff-\d{8}-\d{6}-pilot-light-build\.md$/)
   // One per idle stretch.
   await clock.advance(30 * MINUTE)
   expect(written.length).toBe(1)
@@ -404,7 +404,7 @@ test('the band has H for the panel and a chip for another session’s handoff un
     expect(await ui.find({ type: 'Button', key: 'handoffs' })).toBeTruthy()
     expect(await ui.find({ type: 'Button', key: 'handoff' })).toBeFalsy()
     expect(await ui.find({ type: 'Button', key: 'hub' })).toBeFalsy()
-    expect((await ui.find({ type: 'Text', text: /auth-flow/ }))?.text).toContain('◐')
+    expect((await ui.find({ type: 'Text', text: /auth-flow/ }))?.text).toContain('🚧')
     // The chip sits on its own second line, not among the gauges.
     expect(await ui.find({ type: 'Box', key: 'handoff-line' })).toBeTruthy()
     await ui.unmount()
@@ -421,5 +421,88 @@ test('no chip for this session’s own handoff', async ($, on) => {
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Button', key: 'chip' })).toBeFalsy()
   expect(await ui.find({ type: 'Box', key: 'handoff-line' })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('a handoff is noted in the transcript with its path, so a remote client sees it', async ($, on) => {
+  mock.clock(on)
+  engine(on, { fs: false })
+  files(on)
+  const session = mock.session(on)
+  on('model.fork', () => HANDOFF_REPLY)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.unmount()
+  // /handoff's own output says where it went; the panel's Write (and expiry, limit) add a notice.
+  await run($, 'handoff')
+  expect(session.appended().length).toBe(0)
+  const panel = { plugin: 'pilot-light', component: 'Pane', requestId: 'handoffs', props: { title: 'Handoffs', isFocused: true, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as const
+  await run($, 'handoffs')
+  const pane = await $.ui.mount({ ...panel, surface: 'terminal' })
+  await pane.press({ key: 'write' })
+  await pane.unmount()
+  for (let i = 0; i < 50; i++) await new Promise(r => setTimeout(r, 0))
+  const rows = session.appended()
+  expect(rows.length).toBe(1)
+  expect(rows[0]!.message.type).toBe('system')
+  const text = (rows[0]!.message.content[0] as { text: string }).text
+  expect(text).toContain(`${DATA}/handoffs/`)
+  expect(text).toContain('written on request')
+  expect(text).toContain('/handoffs resume latest')
+})
+
+test('a cold send with a handoff saved offers a fresh session from it, which clears and resumes with the message', async ($, on) => {
+  const clock = mock.clock(on)
+  const { submitted } = engine(on, { fs: false })
+  files(on)
+  on('model.fork', () => HANDOFF_REPLY)
+  const cleared: string[] = []
+  on('command.run', { command: 'clear' }, () => {
+    cleared.push('clear')
+    return { text: '' }
+  })
+  const asked = answerAsk(on, 'Fresh from handoff')
+  await startWith($, on, WRITE_1H)
+  await pilot($, 'handoff')
+  await clock.advance(56 * MINUTE)
+  await clock.advance(30 * MINUTE)
+  const r = await submit($, 'what about the tests?')
+  expect(asked[0]).toContain(`${DATA}/handoffs/`)
+  expect(asked[0]).toContain('fresh session')
+  expect(r.drop).toContain('fresh session')
+  for (let i = 0; i < 50; i++) await new Promise(r => setTimeout(r, 0))
+  expect(cleared).toEqual(['clear'])
+  const last = submitted.at(-1)!
+  expect(last).toMatch(/^Resume from handoff .*auth-flow\.md/)
+  expect(last).toContain('what about the tests?')
+})
+
+test('without a saved handoff the cold dialog keeps Send and Cancel only', async ($, on) => {
+  const clock = mock.clock(on)
+  engine(on)
+  const options: string[][] = []
+  on('tool.call', { tool: 'AskUserQuestion' }, (_: unknown, e: any) => {
+    options.push(e.questions[0].options.map((o: any) => o.label))
+    return { result: { questions: e.questions, answers: { [e.questions[0].question]: 'Send' } } }
+  })
+  await startWith($, on, WRITE_1H)
+  await clock.advance(2 * 60 * MINUTE)
+  await submit($)
+  expect(options).toEqual([['Send', 'Cancel']])
+})
+
+test('/clear drops the cache clock, so the new conversation starts with no gauge', async ($, on) => {
+  const clock = mock.clock(on)
+  engine(on)
+  on('session.end', () => ({ sessionId: 'sess-1' }))
+  await startWith($, on, WRITE_1H)
+  await clock.advance(10 * MINUTE)
+  const before = await $.ui.mount({ ...BAND, surface: 'mobile' })
+  expect(await before.find({ type: 'Text', text: /cache/ })).toBeTruthy()
+  await before.unmount()
+  await $.session.end({ reason: 'clear' } as any)
+  const ui = await $.ui.mount({ ...BAND, surface: 'mobile' })
+  expect(await ui.find({ type: 'Text', text: /cache/ })).toBeFalsy()
   await ui.unmount()
 })

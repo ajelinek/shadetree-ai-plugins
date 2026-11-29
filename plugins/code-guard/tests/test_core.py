@@ -7,8 +7,8 @@ import pytest
 from shadetree_ai_plugins_code_guard import home as plugin_home
 from shadetree_ai_plugins_code_guard import session
 from shadetree_ai_plugins_code_guard.config import deep_merge, effective, load_config
-from shadetree_ai_plugins_code_guard.glob import matches
 from shadetree_ai_plugins_code_guard.levels import action_for
+from shadetree_ai_plugins_code_guard.pathglob import matches
 
 
 def test_glob():
@@ -62,6 +62,13 @@ def test_bad_json_or_non_object_is_a_warning_not_an_error(project):
     (project / ".claude" / "code-guard.json").write_text("[1, 2]")
     cfg, warnings = load_config(project)
     assert cfg["level"] == "warn" and warnings
+
+
+def test_report_that_is_not_an_object_warns_and_uses_the_defaults(project, home):
+    write_json(home / "config.json", {"report": 5})
+    cfg, warnings = load_config(project)
+    assert "report must be a JSON object; using the defaults" in warnings
+    assert cfg["report"]["turn_summary"] == "toast"
 
 
 def test_language_and_path_overrides(project):
@@ -128,32 +135,22 @@ def test_prune_drops_stale_sessions(home):
     assert sorted(p.name for p in sessions.iterdir()) == ["new"]
 
 
-def test_default_home_is_under_user_home(monkeypatch, tmp_path):
-    monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME")
-    monkeypatch.setenv("HOME", str(tmp_path / "u"))
-    data = tmp_path / "u" / ".shadetree-ai-plugins" / "code-guard"
-    assert session.sessions_dir() == data / "state" / "sessions"
+def test_home_is_claude_plugin_data(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path / "pd"))
+    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(tmp_path / "ignored"))
+    assert plugin_home.state_dir() == tmp_path / "pd"
+    assert session.sessions_dir() == tmp_path / "pd" / "state" / "sessions"
 
 
-def test_claude_plugin_data_is_ignored(monkeypatch, tmp_path):
-    monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME")
-    monkeypatch.setenv("HOME", str(tmp_path / "u"))
-    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path / "pd"))  # ignored
-    assert plugin_home.state_dir() == tmp_path / "u" / ".shadetree-ai-plugins" / "code-guard"
-
-
-@pytest.mark.parametrize(
-    ("value", "expected"), [("~", "code-guard"), ("~/x", "x/code-guard"), ("~/x/", "x/code-guard")]
-)
-def test_home_env_expands_tilde_like_common(monkeypatch, tmp_path, value, expected):
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", value)
-    assert plugin_home.state_dir() == tmp_path / expected
-
-
-def test_home_env_is_not_stripped(monkeypatch, tmp_path):
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", f"{tmp_path}/sp ")
-    assert plugin_home.state_dir() == Path(f"{tmp_path}/sp ") / "code-guard"
+@pytest.mark.parametrize("value", [None, ""])
+def test_no_plugin_data_raises(monkeypatch, value):
+    if value is None:
+        monkeypatch.delenv("CLAUDE_PLUGIN_DATA")
+    else:
+        monkeypatch.setenv("CLAUDE_PLUGIN_DATA", value)
+    with pytest.raises(plugin_home.NoPluginData, match="CLAUDE_PLUGIN_DATA"):
+        plugin_home.state_dir()
+    plugin_home.log_line("never raises")
 
 
 def test_data_dirs_and_config_path(home):

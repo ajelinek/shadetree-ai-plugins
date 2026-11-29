@@ -2,7 +2,7 @@
 
 > **Superseded in 0.6.0:** the hub, `/where`, session records and the inbox were removed; handoffs now stamp their own folder and session, and the Handoffs panel lists them. See [F001](../plugins/pilot-light/F001-handoffs-panel.md).
 
-> **Storage since 0.9.0:** everything is in `~/.shadetree-ai-plugins/pilot-light/` (`$SHADETREE_AI_PLUGINS_HOME/pilot-light` when set; paths below written as `${CLAUDE_PLUGIN_DATA}` mean this folder) — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `userConfig` or `$.store`). See the [README](../plugins/pilot-light/README.md#your-data).
+> **Storage since 0.10.0:** everything is in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}`, from `$.process.hookEnv()` — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `userConfig` or `$.store`). See the [README](../plugins/pilot-light/README.md#your-data).
 
 pilot-light becomes the one home for **session continuity**. It records where
 every session left off, writes handoffs (automatically or on demand), shows

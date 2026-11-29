@@ -1,6 +1,6 @@
 {
   "name": "pilot-light",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "One-row band: context, 5-hour and 7-day usage, and the prompt-cache clock, with keep-warm and handoff modes and an automatic handoff near the usage limits; and the Handoffs panel: find, read, resume and delete saved handoffs for this folder or every folder.",
   "author": {
     "name": "ajelinek"

@@ -3,9 +3,9 @@ import type { On } from 'claude-code'
 
 export const MINUTE = 60_000
 
-/** The person's home, and pilot-light's home under it: where every file the tests check lands. */
+/** The person's home, and pilot-light's data folder (CLAUDE_PLUGIN_DATA): where every file the tests check lands. */
 export const HOME = '/home/u'
-export const PLUGIN_HOME = `${HOME}/.shadetree-ai-plugins/pilot-light`
+export const PLUGIN_HOME = `${HOME}/.claude/plugins/data/pilot-light-test`
 export const DATA = `${PLUGIN_HOME}/state`
 export const CONFIG = `${PLUGIN_HOME}/config.json`
 
@@ -57,8 +57,9 @@ export function engine(on: On, opts: EngineOpts = {}) {
     submitted.push(e.text)
     return { text: e.text }
   })
-  // The plugin home is built from HOME.
-  on('process.hookEnv', () => ({ value: opts.env ?? { HOME } }))
+  // The plugin home is CLAUDE_PLUGIN_DATA; HOME (from the engine's environment) only shortens paths shown.
+  on('process.hookEnv', () => ({ value: opts.env ?? { CLAUDE_PLUGIN_DATA: PLUGIN_HOME } }))
+  on('env.get', (_: unknown, e: any) => ({ value: e.name === 'HOME' ? HOME : undefined }))
   on('vcs.detect', () => ({ vcs: 'git', root: '/code/app', mainRoot: null, revision: null, branch: 'main', defaultBranch: null, remote: null }))
   on('session.cwd', () => ({ value: '/code/app' }))
   if (opts.fs !== false) {

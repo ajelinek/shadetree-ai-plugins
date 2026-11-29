@@ -61,6 +61,9 @@ def test_set_refuses_invalid_value_unknown_key_bad_level_and_bad_layer(project, 
         ["set", "project", "level", '"loud"'],
         ["set", "team", "level", '"off"'],
         ["set", "project", "level"],
+        ["set", "project", "report.turn_summary", "true"],
+        ["set", "project", "report", '{"turn_summary": "x"}'],
+        ["set", "project", "report", "5"],
     ):
         code, text = run(args, monkeypatch, project)
         assert code != 0 and "nothing written" in text, args

@@ -11,12 +11,16 @@ import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import lizard
 
 from .. import gitutil
-from ..glob import matches
+from ..pathglob import matches
 from .base import Finding, ignored
+
+if TYPE_CHECKING:
+    from ..context import Context
 
 _COMMENT = ("//", "#", "*", "/*", "--", "'''", '"""', "<!--")
 _TRIVIAL = re.compile(r"^[\s{}()\[\];,]*$|^(end|else|else:|try:|finally:|begin|do)$")
@@ -31,6 +35,7 @@ class _Source:
     rel: str
     lines: list[str]  # raw lines, for ignore markers
     sig: list[tuple[int, str]]  # (1-based line number, normalized text)
+    keys: list[int]  # hash of each `window`-line run of `sig`, by start index
 
 
 def _significant(text: str) -> tuple[list[str], list[tuple[int, str]]]:
@@ -44,7 +49,11 @@ def _significant(text: str) -> tuple[list[str], list[tuple[int, str]]]:
     return raw, sig
 
 
-def _enumerate(ctx, cfg: dict) -> list[Path]:
+def _window_keys(sig: list[tuple[int, str]], window: int) -> list[int]:
+    return [hash(tuple(t for _, t in sig[i : i + window])) for i in range(len(sig) - window + 1)]
+
+
+def _enumerate(ctx: Context, dup_cfg: dict[str, Any]) -> list[Path]:
     names = gitutil.list_files(ctx.root)
     if names is None:
         names = []
@@ -59,7 +68,7 @@ def _enumerate(ctx, cfg: dict) -> list[Path]:
         if lizard.get_reader_for(rel) is None:
             continue
         paths.append(ctx.root / rel)
-        if len(paths) >= int(cfg["max_project_files"]):
+        if len(paths) >= int(dup_cfg["max_project_files"]):
             break
     return paths
 
@@ -68,20 +77,20 @@ class DuplicationCheck:
     name = "duplication"
     phase = "turn"
 
-    def run(self, ctx, files: list[Path]) -> list[Finding]:
-        base = ctx.cfg["checks"]["duplication"]
-        if not base.get("enabled", True):
+    def run(self, ctx: Context, files: list[Path]) -> list[Finding]:
+        dup_cfg = ctx.cfg["checks"]["duplication"]
+        if not dup_cfg.get("enabled", True):
             return []
         started = time.monotonic()
         touched = {p.resolve() for p in files if ctx.in_scope(p)}
         touched = {p for p in touched if ctx.eff(p).get("level") != "off"}
         if not touched:
             return []
-        if base["compare_scope"] == "touched":
+        if dup_cfg["compare_scope"] == "touched":
             corpus = sorted(touched)
         else:
-            corpus = sorted({p.resolve() for p in _enumerate(ctx, base)} | touched)
-        window = int(base["min_lines"])
+            corpus = sorted({p.resolve() for p in _enumerate(ctx, dup_cfg)} | touched)
+        window = int(dup_cfg["min_lines"])
         sources: list[_Source] = []
         for path in corpus:
             if not ctx.in_scope(path):
@@ -91,11 +100,10 @@ class DuplicationCheck:
             except OSError:
                 continue
             if len(sig) >= window:
-                sources.append(_Source(ctx.rel(path), raw, sig))
+                sources.append(_Source(ctx.rel(path), raw, sig, _window_keys(sig, window)))
         index: dict[int, list[tuple[int, int]]] = {}
         for sid, src in enumerate(sources):
-            for i in range(len(src.sig) - window + 1):
-                key = hash(tuple(t for _, t in src.sig[i : i + window]))
+            for i, key in enumerate(src.keys):
                 index.setdefault(key, []).append((sid, i))
         rel_touched = {ctx.rel(p) for p in touched}
         findings: list[Finding] = []
@@ -105,14 +113,21 @@ class DuplicationCheck:
             if time.monotonic() - started > _TIME_BUDGET_S:
                 ctx.warnings.append("duplication scan stopped early (time budget)")
                 break
-            findings += self._file_findings(sid, sources, index, window, base, rel_touched)
+            findings += self._file_findings(sid, sources, index, window, dup_cfg, rel_touched)
         return findings
 
-    def _file_findings(self, sid, sources, index, window, cfg, rel_touched) -> list[Finding]:
+    def _file_findings(
+        self,
+        sid: int,
+        sources: list[_Source],
+        index: dict[int, list[tuple[int, int]]],
+        window: int,
+        dup_cfg: dict[str, Any],
+        rel_touched: set[str],
+    ) -> list[Finding]:
         src = sources[sid]
         runs: dict[tuple[int, int], list[int]] = {}  # (other sid, offset) -> window starts
-        for i in range(len(src.sig) - window + 1):
-            key = hash(tuple(t for _, t in src.sig[i : i + window]))
+        for i, key in enumerate(src.keys):
             hits = index.get(key, [])
             if len(hits) > _MAX_OCCURRENCES:
                 continue
@@ -121,7 +136,7 @@ class DuplicationCheck:
                     continue
                 other = sources[osid]
                 if osid == sid:
-                    if cfg["ignore_same_file"] or j < i or j - i < window:
+                    if dup_cfg["ignore_same_file"] or j < i or j - i < window:
                         continue
                 elif other.rel in rel_touched and other.rel < src.rel:
                     continue  # reported from the other file's side
@@ -136,7 +151,7 @@ class DuplicationCheck:
             for first, last in _merge(starts):
                 size = last - first + window
                 tokens = sum(len(_TOKEN.findall(t)) for _, t in src.sig[first : first + size])
-                if tokens < int(cfg["min_tokens"]):
+                if tokens < int(dup_cfg["min_tokens"]):
                     continue
                 a0, a1 = src.sig[first][0], src.sig[first + size - 1][0]
                 b0, b1 = other.sig[first + offset][0], other.sig[first + offset + size - 1][0]
@@ -147,9 +162,10 @@ class DuplicationCheck:
                         check=self.name,
                         path=src.rel,
                         line=a0,
-                        severity="error" if size >= int(cfg["error_lines"]) else "warn",
+                        severity="error" if size >= int(dup_cfg["error_lines"]) else "warn",
                         message=f"lines {a0}-{a1} match {other.rel}:{b0}-{b1} ({size} lines)",
                         hint="Consider extracting a shared helper.",
+                        key=f"{other.rel}:{b0}",
                     )
                 )
                 if len(out) >= _MAX_BLOCKS_PER_FILE:

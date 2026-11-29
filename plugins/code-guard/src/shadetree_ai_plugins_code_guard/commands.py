@@ -1,23 +1,27 @@
-"""User commands (`doctor`, `set`): run from the project directory, print plain text."""
+"""User commands (`doctor`, `set`, `stats`): run from the project directory, print plain text."""
 
 from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any, TextIO
 
 from .config import (
-    LEVELS,
     find_root,
+    invalid_value,
     layer_paths,
     load_config,
     read_layer,
     unknown_keys,
 )
 from .home import plugin_home, write_json_atomic
+from .outcomes import events_path, read_events
+from .report import format_stats, stats_data
 
 SET_USAGE = "usage: python -m shadetree_ai_plugins_code_guard set user|project|local <key> <json>"
+STATS_USAGE = "usage: python -m shadetree_ai_plugins_code_guard stats [--days N] [--all] [--json]"
 
 
 def doctor(args: list[str], cwd: Path, out: TextIO) -> int:
@@ -68,8 +72,9 @@ def set_value(args: list[str], cwd: Path, out: TextIO) -> int:
     bad = unknown_keys(nested)
     if bad:
         return _refuse(out, f"unknown key '{bad[0]}'")
-    if key == "level" and value not in LEVELS:
-        return _refuse(out, f"level must be one of {', '.join(LEVELS)}")
+    problem = invalid_value(nested)
+    if problem:
+        return _refuse(out, problem)
     path = paths[layer_name]
     layer, problem = read_layer(path)
     if problem:
@@ -87,4 +92,33 @@ def set_value(args: list[str], cwd: Path, out: TextIO) -> int:
     return 0
 
 
-COMMANDS = {"doctor": doctor, "set": set_value}
+def stats(args: list[str], cwd: Path, out: TextIO) -> int:
+    """Print what code-guard flagged and what was fixed or silenced after, from its history.
+
+    `--json` prints the same as one JSON object, for code-guard's stats panel.
+    """
+    days, every, as_json, rest = 30, False, False, list(args)
+    while rest:
+        arg = rest.pop(0)
+        if arg == "--all":
+            every = True
+        elif arg == "--json":
+            as_json = True
+        elif arg == "--days" and rest and rest[0].isdecimal() and int(rest[0]) > 0:
+            days = int(rest.pop(0))
+        else:
+            print(STATS_USAGE, file=out)
+            return 1
+    root = find_root(cwd)
+    project = None if every else str(root)
+    events = read_events(time.time() - days * 86400, project)
+    data = stats_data(events, days, project, events_path())
+    if as_json:
+        print(json.dumps(data), file=out)
+        return 0
+    where = "in every project" if every else f"in {root}"
+    print(format_stats(data, where), file=out)
+    return 0
+
+
+COMMANDS = {"doctor": doctor, "set": set_value, "stats": stats}

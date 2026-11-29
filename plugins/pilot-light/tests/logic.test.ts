@@ -152,17 +152,12 @@ test('remembered clocks keep only the newest entries, dropping malformed ones', 
   expect(rememberClock({ s1: clock(1) }, 's1', clock(2))).toEqual({ s1: clock(2) })
 })
 
-test('the home is SHADETREE_AI_PLUGINS_HOME/pilot-light, else ~/.shadetree-ai-plugins/pilot-light', () => {
-  expect(homeOf({ HOME: '/home/u' })).toBe('/home/u/.shadetree-ai-plugins/pilot-light')
-  expect(homeOf({ HOME: '/home/u', CLAUDE_PLUGIN_DATA: '/pd' })).toBe('/home/u/.shadetree-ai-plugins/pilot-light')
-  expect(homeOf({ HOME: '/home/u', CLAUDE_PLUGIN_DATA: '/pd', SHADETREE_AI_PLUGINS_HOME: '/tmp/x' })).toBe('/tmp/x/pilot-light')
-  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '/tmp/x/' })).toBe('/tmp/x/pilot-light')
-  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '~/p' })).toBe('/home/u/p/pilot-light')
-  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '~' })).toBe('/home/u/pilot-light')
-  // Read as given, like common: no trimming.
-  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: ' /x' })).toBe(' /x/pilot-light')
-  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '' })).toBe('/home/u/.shadetree-ai-plugins/pilot-light')
-  expect(() => homeOf({})).toThrow('HOME')
+test('the home is CLAUDE_PLUGIN_DATA; nothing else names it', () => {
+  expect(homeOf({ CLAUDE_PLUGIN_DATA: '/pd/pilot-light-x' })).toBe('/pd/pilot-light-x')
+  expect(homeOf({ CLAUDE_PLUGIN_DATA: '/pd/pilot-light-x/' })).toBe('/pd/pilot-light-x')
+  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '/tmp/x', CLAUDE_PLUGIN_DATA: '/pd' })).toBe('/pd')
+  expect(() => homeOf({ HOME: '/home/u' })).toThrow('CLAUDE_PLUGIN_DATA')
+  expect(() => homeOf({ CLAUDE_PLUGIN_DATA: '' })).toThrow('CLAUDE_PLUGIN_DATA')
 })
 
 test('/pilot settings and /pilot set <key> <value> parse, the key in any case', () => {

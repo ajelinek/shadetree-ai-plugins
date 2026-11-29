@@ -4,17 +4,18 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TextIO
 
-from . import session
+from . import outcomes, session, toast
 from .checks import CHECKS, Finding
 from .commands import COMMANDS
 from .config import find_root, load_config
 from .context import Context
-from .home import log_line
+from .home import NoPluginData, log_line
 from .levels import action_for
-from .report import append_log, format_report
+from .report import append_log, format_report, format_turn_summary
 
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit"}
 
@@ -41,12 +42,37 @@ def _log(ctx: Context, buckets: dict[str, list[Finding]], phase: str) -> None:
         append_log(ctx.root / log_file, _report(ctx, everything, phase))
 
 
+def _message(*parts: str | None) -> dict[str, Any]:
+    """`{"systemMessage": <non-empty parts, one per line>}`, or `{}` when every part is empty."""
+    text = "\n".join(filter(None, parts))
+    return {"systemMessage": text} if text else {}
+
+
 def _with_notes(ctx: Context, out: dict[str, Any]) -> dict[str, Any]:
     """Add config warnings as a user-visible `systemMessage`, next to any findings."""
     if ctx.warnings:
-        notes = [f"code-guard: {w}" for w in ctx.warnings]
-        out["systemMessage"] = "\n".join(filter(None, [out.get("systemMessage"), *notes]))
+        out.update(_message(out.get("systemMessage"), *(f"code-guard: {w}" for w in ctx.warnings)))
     return out
+
+
+def _skip_note(exc: Exception, what: str = "") -> str:
+    return f"{what} skipped ({type(exc).__name__}: {exc})".lstrip()
+
+
+def _guarded[T](what: str, step: Callable[[], T], default: T) -> T:
+    """Run a bookkeeping step so its failure can't drop findings: log it, note it, use `default`.
+
+    `NoPluginData` still propagates: with no home the whole hook is skipped, with one note.
+    """
+    try:
+        return step()
+    except NoPluginData:
+        raise
+    except Exception as exc:  # noqa: BLE001 - fail open by design
+        note = _skip_note(exc, what)
+        print(f"code-guard: {note}", file=sys.stderr)
+        log_line(note)
+        return default
 
 
 def post_edit(payload: dict[str, Any]) -> dict[str, Any] | None:
@@ -64,7 +90,8 @@ def post_edit(payload: dict[str, Any]) -> dict[str, Any] | None:
         return None
     if not ctx.in_scope(path):
         return None
-    session.touch(payload.get("session_id", ""), str(path.resolve()))
+    sid = payload.get("session_id", "")
+    session.touch(sid, str(path.resolve()))
     findings: list[Finding] = []
     for check in CHECKS:
         if check.phase == "edit":
@@ -72,6 +99,7 @@ def post_edit(payload: dict[str, Any]) -> dict[str, Any] | None:
     buckets = _decide(ctx, findings)
     _log(ctx, buckets, "edit")
     shown = buckets["context"] + buckets["block"]
+    _guarded("outcomes", lambda: outcomes.track(sid, ctx, [path], "edit", shown), None)
     if not shown:
         return _with_notes(ctx, {}) or None
     text = _report(ctx, shown, "edit")
@@ -82,13 +110,15 @@ def post_edit(payload: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def stop(payload: dict[str, Any]) -> dict[str, Any] | None:
-    session.prune()
-    touched = [Path(p) for p in session.pop(payload.get("session_id", ""))]
+    _guarded("session prune", session.prune, None)
+    _guarded("toast prune", toast.prune, None)
+    sid = payload.get("session_id", "")
+    touched = [Path(p) for p in session.pop(sid)]
     touched = [p for p in touched if p.is_file()]
-    if not touched:
-        return None
     root = find_root(payload.get("cwd") or ".")
     cfg, warnings = load_config(root)
+    if not touched:  # still report outcomes the edit hook recorded; no config notes
+        return _message(_guarded("turn summary", lambda: _turn_summary(sid, cfg), "")) or None
     ctx = Context(root, cfg, warnings)
     findings: list[Finding] = []
     for check in CHECKS:
@@ -97,12 +127,32 @@ def stop(payload: dict[str, Any]) -> dict[str, Any] | None:
     buckets = _decide(ctx, findings)
     _log(ctx, buckets, "turn")
     shown = buckets["context"] + buckets["block"]
+    _guarded("outcomes", lambda: outcomes.track(sid, ctx, touched, "turn", shown), None)
+    summary = _guarded("turn summary", lambda: _turn_summary(sid, cfg), "")
     if not shown:
-        return _with_notes(ctx, {}) or None
+        return _with_notes(ctx, _message(summary)) or None
     text = _report(ctx, shown, "turn")
     if buckets["block"] and not payload.get("stop_hook_active"):
-        return _with_notes(ctx, {"decision": "block", "reason": text})
-    return _with_notes(ctx, {"systemMessage": text})  # `context` at Stop is a user-visible notice
+        return _with_notes(ctx, {"decision": "block", "reason": text, **_message(summary)})
+    # `context` at Stop is a user-visible notice
+    return _with_notes(ctx, _message(text, summary))
+
+
+def _turn_summary(sid: str, cfg: dict[str, Any]) -> str:
+    """This turn's flagged / fixed / silenced counts for the chat or the mod's toast; clears the
+    turn's events.
+
+    Empty when there is nothing to say, when `report.turn_summary` is `off`, or when it is
+    `toast` and code-guard's mod took the text to show as a toast instead.
+    """
+    events = outcomes.pop_turn(sid)
+    where = cfg["report"]["turn_summary"]
+    if where == "off":
+        return ""
+    text = format_turn_summary(events, outcomes.open_count(sid))
+    if text and where == "toast" and toast.hand_off(sid, text):
+        return ""
+    return text
 
 
 HANDLERS = {"post-edit": post_edit, "stop": stop}
@@ -117,7 +167,11 @@ def main(
     argv = sys.argv[1:] if argv is None else argv
     stdin, stdout, stderr = stdin or sys.stdin, stdout or sys.stdout, stderr or sys.stderr
     if argv and argv[0] in COMMANDS:
-        return COMMANDS[argv[0]](argv[1:], Path.cwd(), stdout)
+        try:
+            return COMMANDS[argv[0]](argv[1:], Path.cwd(), stdout)
+        except NoPluginData as exc:
+            print(f"code-guard: {exc}; run it as the code-guard skill shows", file=stdout)
+            return 1
     handler = HANDLERS.get(argv[0]) if argv else None
     if handler is None:
         usage = f"post-edit|stop|{'|'.join(COMMANDS)}"
@@ -128,7 +182,7 @@ def main(
         payload = json.loads(raw) if raw.strip() else {}
         result = handler(payload)
     except Exception as exc:  # noqa: BLE001 - fail open by design
-        note = f"skipped ({type(exc).__name__}: {exc})"
+        note = _skip_note(exc)
         print(f"code-guard: {note}", file=stderr)
         log_line(f"{argv[0]}: {note}")
         return 0

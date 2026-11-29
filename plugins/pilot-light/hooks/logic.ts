@@ -176,16 +176,14 @@ export const SETTING_KEYS: readonly (keyof Options)[] = [
 const PLUGIN = 'pilot-light'
 
 /**
- * pilot-light's home: `<root>/pilot-light`, where the root is `$SHADETREE_AI_PLUGINS_HOME` if set,
- * else `~/.shadetree-ai-plugins`, built from the hook environment's HOME. A leading `~` expands to HOME.
+ * pilot-light's home: Claude's per-plugin data folder, `$CLAUDE_PLUGIN_DATA`, which
+ * `$.process.hookEnv()` names (and makes). A code-only plugin: no skill reads it, so it needs no
+ * shared ShadeTree root. Kept across updates; Claude removes it when the plugin is uninstalled.
  */
 export function homeOf(env: Readonly<Record<string, string | undefined>>): string {
-  const home = env.HOME
-  const expand = (p: string): string =>
-    !home ? p : p === '~' ? home : p.startsWith('~/') ? join(home, p.slice(2)) : p
-  if (env.SHADETREE_AI_PLUGINS_HOME) return join(expand(env.SHADETREE_AI_PLUGINS_HOME), PLUGIN)
-  if (!home) throw new Error('pilot-light: no HOME to find the plugin home in')
-  return join(home, '.shadetree-ai-plugins', PLUGIN)
+  const data = env.CLAUDE_PLUGIN_DATA
+  if (!data) throw new Error('pilot-light: no CLAUDE_PLUGIN_DATA to keep its data in')
+  return data.replace(/\/+$/, '') || '/'
 }
 
 /** Where an atomic write puts `path`'s text first: a dot-named temp file beside it, which no reader picks up. */
@@ -254,10 +252,10 @@ export function kTokens(n: number): string {
   return n >= 1000 ? `${Math.round(n / 1000)}k` : String(n)
 }
 
-/** The dialog question (or toast) for a cold send. */
+/** The dialog question (or toast) for a cold send; with a handoff saved since the last reply, its path. */
 export function coldText(check: { coldForMs: number; tokens: number }, handoffPath?: string): string {
   const head = `The prompt cache expired ${duration(check.coldForMs)} ago. Sending re-caches ~${kTokens(check.tokens)} tokens at about 2× the input price (a warm send is ~0.1×, estimate).`
-  const tail = handoffPath ? ` A handoff was saved before it expired: ${handoffPath} (Resume it from the Handoffs panel, H on the band, in a fresh session).` : ''
+  const tail = handoffPath ? ` A handoff of this conversation is saved: ${handoffPath}.` : ''
   return `${head}${tail}`
 }
 

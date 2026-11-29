@@ -65,6 +65,7 @@
     "only_changed": true,
     "max_findings": 5,
     "include_hint": true,
+    "turn_summary": "toast",
     "log_file": ""
   }
 }

@@ -2,8 +2,12 @@ import io
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
+import pytest
+from shadetree_ai_plugins_code_guard import outcomes, runner, session, toast
+from shadetree_ai_plugins_code_guard.home import NoPluginData
 from shadetree_ai_plugins_code_guard.runner import main, post_edit, stop
 
 
@@ -251,3 +255,408 @@ def test_crash_is_logged_to_plugin_home(home):
     main(["post-edit"], io.StringIO("{not json"), io.StringIO(), io.StringIO())
     line = (home / "logs" / "code-guard.log").read_text().splitlines()[-1]
     assert "post-edit" in line and "skipped" in line
+
+
+def test_hook_survives_project_files_shadowing_stdlib(project):
+    """A project's own `glob.py` / `json.py` must not replace the stdlib inside the hook."""
+    hooks = json.loads((Path(__file__).parents[1] / "hooks" / "hooks.json").read_text())
+    for event in ("PostToolUse", "Stop"):
+        args = hooks["hooks"][event][0]["hooks"][0]["args"]
+        py_args = args[args.index("python") + 1 :]
+        assert py_args[0] == "-P", f"{event} hook must run python with -P"
+        for name in ("glob.py", "json.py"):
+            (project / name).write_text("raise ImportError('shadowed stdlib')\n")
+        (project / "ok.js").write_text(SIMPLE)
+        payload = json.dumps(edit_payload(project, "ok.js"))
+        done = subprocess.run(
+            [sys.executable, *py_args], cwd=project, input=payload, capture_output=True, text=True
+        )
+        assert done.returncode == 0, done.stderr
+        assert "Traceback" not in done.stderr
+
+
+# --- outcomes: what happened after a report, and `stats` ---
+
+LOW = {"checks": {"complexity": {"ccn": {"warn": 3, "error": 99}}}}
+
+
+def end_turn(project, sid="s"):
+    return stop({"session_id": sid, "cwd": str(project)})
+
+
+def events(home):
+    path = home / "state" / "events.jsonl"
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def write_and_edit(project, name, text, sid="s"):
+    (project / name).write_text(text)
+    return post_edit(edit_payload(project, name, sid))
+
+
+def test_fix_after_report_is_summarized_with_before_and_after(project, home):
+    configure(project, LOW)
+    write_and_edit(project, "t.js", BRANCHY)
+    write_and_edit(project, "t.js", "function tangled(a) {\n  return a\n}\n")
+    out = end_turn(project)
+    text = out["systemMessage"]
+    assert "code-guard this turn: 1 flagged, 1 fixed, 0 still open" in text
+    assert "fixed     tangled (t.js)  CCN 9 → CCN 1" in text
+    kinds = [(e["event"], e["symbol"], e["project"]) for e in events(home)]
+    assert kinds == [("flagged", "tangled", str(project)), ("fixed", "tangled", str(project))]
+    assert end_turn(project) is None  # the turn's events were cleared
+
+
+def test_unfixed_finding_stays_open_and_resolves_in_a_later_turn(project):
+    configure(project, LOW)
+    write_and_edit(project, "t.js", BRANCHY)
+    write_and_edit(project, "t.js", BRANCHY + "\n// still tangled\n")  # still reported: no event
+    assert "1 flagged, 1 still open" in end_turn(project)["systemMessage"]
+    write_and_edit(project, "t.js", SIMPLE)
+    text = end_turn(project)["systemMessage"]
+    assert "code-guard this turn: 1 fixed, 0 still open" in text
+    assert "tangled (t.js)  CCN 9 → removed" in text
+
+
+def test_ignore_marker_counts_as_silenced_not_fixed(project, home):
+    configure(project, LOW)
+    write_and_edit(project, "t.js", BRANCHY)
+    write_and_edit(project, "t.js", "// code-guard: ignore\n" + BRANCHY)
+    text = end_turn(project)["systemMessage"]
+    assert "1 flagged, 1 silenced, 0 still open" in text
+    assert "silenced  tangled (t.js)  CCN 9 → CCN 9" in text
+    assert [e["event"] for e in events(home)] == ["flagged", "silenced"]
+
+
+def test_sessions_track_separately(project):
+    configure(project, LOW)
+    write_and_edit(project, "t.js", BRANCHY, sid="one")
+    write_and_edit(project, "t.js", SIMPLE, sid="two")  # never flagged in "two"
+    assert end_turn(project, "two") is None
+    assert "1 flagged, 1 still open" in end_turn(project, "one")["systemMessage"]
+
+
+def test_turn_summary_off_hides_summary_but_keeps_history(project, home):
+    configure(project, {**LOW, "report": {"turn_summary": "off"}})
+    write_and_edit(project, "t.js", BRANCHY)
+    write_and_edit(project, "t.js", SIMPLE)
+    assert end_turn(project) is None
+    assert [e["event"] for e in events(home)] == ["flagged", "fixed"]
+
+
+def test_duplication_fixed_in_a_later_turn(project):
+    dup_project(project)
+    commit_all(project)
+    post_edit(edit_payload(project, "b.js"))
+    first = end_turn(project)["systemMessage"]
+    assert "duplication" in first and "1 flagged, 1 still open" in first
+    write_and_edit(project, "b.js", "// b\nexport const b = 2;\n")
+    text = end_turn(project)["systemMessage"]
+    assert "1 fixed, 0 still open" in text and "fixed     b.js" in text
+
+
+def test_summary_rides_along_with_a_stop_block(project):
+    configure(project, {"level": "strict", "checks": {"duplication": {"error_lines": 5}}})
+    dup_project(project)
+    commit_all(project)
+    post_edit(edit_payload(project, "b.js"))
+    out = end_turn(project)
+    assert out["decision"] == "block" and "1 flagged" in out["systemMessage"]
+
+
+def run_stats(args, monkeypatch, cwd):
+    monkeypatch.chdir(cwd)
+    out = io.StringIO()
+    code = main(["stats", *args], io.StringIO(""), out, io.StringIO())
+    return code, out.getvalue()
+
+
+def test_stats_reports_totals_fixes_and_files(project, home, monkeypatch):
+    configure(project, LOW)
+    write_and_edit(project, "t.js", BRANCHY)
+    write_and_edit(project, "t.js", SIMPLE)
+    write_and_edit(project, "u.js", BRANCHY)
+    end_turn(project)
+    code, text = run_stats([], monkeypatch, project)
+    assert code == 0
+    assert f"code-guard: last 30 days in {project}" in text
+    assert "flagged 2, fixed 1, silenced 0, unresolved 1" in text
+    assert "complexity  flagged 2, fixed 1, silenced 0" in text
+    assert "fixed     tangled (t.js)  CCN 9 → removed" in text
+    assert "most flagged:" in text and "1  t.js" in text and "1  u.js" in text
+    assert f"history: {home / 'state' / 'events.jsonl'}" in text
+
+
+def test_stats_filters_by_project_and_days(project, tmp_path, monkeypatch):
+    configure(project, LOW)
+    write_and_edit(project, "t.js", BRANCHY)
+    other = tmp_path / "other"
+    other.mkdir()
+    _, text = run_stats([], monkeypatch, other)
+    assert "nothing flagged in" in text and str(other) in text
+    _, text = run_stats(["--all", "--days", "7"], monkeypatch, other)
+    assert "last 7 days in every project" in text and "flagged 1" in text
+
+
+def test_stats_rejects_bad_arguments(project, monkeypatch):
+    for args in (["--days"], ["--days", "0"], ["--bogus"], ["--days", "²"]):
+        code, text = run_stats(args, monkeypatch, project)
+        assert code == 1 and "usage:" in text
+
+
+def test_events_without_plugin_data_fail_open(project, monkeypatch, capsys):
+    monkeypatch.delenv("CLAUDE_PLUGIN_DATA")
+    configure(project, LOW)
+    (project / "t.js").write_text(BRANCHY)
+    err = io.StringIO()
+    payload = io.StringIO(json.dumps(edit_payload(project, "t.js")))
+    assert main(["post-edit"], payload, io.StringIO(), err) == 0
+    assert "NoPluginData" in err.getvalue()
+    assert len(err.getvalue().splitlines()) == 1 and capsys.readouterr().err == ""
+
+
+def ask_for_toast(home, sid="s", asked_s=None):
+    """What code-guard's mod writes before the Stop hook runs: it will show the summary."""
+    path = home / "state" / "toast" / f"{sid}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"asked": round((asked_s or time.time()) * 1000)}))
+    return path
+
+
+def test_stats_json_is_the_panels_data(project, home, monkeypatch):
+    configure(project, LOW)
+    write_and_edit(project, "t.js", BRANCHY)
+    write_and_edit(project, "t.js", SIMPLE)
+    write_and_edit(project, "u.js", BRANCHY)
+    end_turn(project)
+    code, text = run_stats(["--json", "--days", "7"], monkeypatch, project)
+    data = json.loads(text)
+    assert code == 0 and data["days"] == 7 and data["project"] == str(project)
+    assert data["totals"] == {"flagged": 2, "fixed": 1, "silenced": 0, "unresolved": 1}
+    assert data["checks"] == {"complexity": {"flagged": 2, "fixed": 1, "silenced": 0}}
+    recent = data["recent"][0]
+    assert recent["who"] == "tangled (t.js)" and recent["change"] == "CCN 9 → removed"
+    assert {m["path"] for m in data["most_flagged"]} == {"t.js", "u.js"}
+    assert data["history"] == str(home / "state" / "events.jsonl")
+    _, text = run_stats(["--json", "--all"], monkeypatch, project)
+    assert json.loads(text)["project"] is None
+
+
+def test_turn_summary_goes_to_the_mods_toast_when_it_asked(project, home):
+    configure(project, LOW)
+    write_and_edit(project, "t.js", BRANCHY)
+    write_and_edit(project, "t.js", SIMPLE)
+    path = ask_for_toast(home)
+    assert end_turn(project) is None
+    handed = json.loads(path.read_text())
+    assert "1 flagged, 1 fixed, 0 still open" in handed["text"] and "asked" in handed
+
+
+def test_findings_still_reach_chat_when_the_summary_is_toasted(project, home):
+    configure(project, LOW)
+    write_and_edit(project, "t.js", BRANCHY)
+    ask_for_toast(home)
+    out = end_turn(project)
+    assert out is None or "this turn" not in out.get("systemMessage", "")
+    handed = json.loads((home / "state" / "toast" / "s.json").read_text())
+    assert "1 flagged, 1 still open" in handed["text"]
+
+
+def test_turn_summary_falls_back_to_chat_without_a_fresh_ask(project, home):
+    configure(project, LOW)
+    write_and_edit(project, "t.js", BRANCHY)
+    path = ask_for_toast(home, asked_s=time.time() - 600)  # a mod that stopped long ago
+    assert "1 flagged" in end_turn(project)["systemMessage"]
+    assert "text" not in json.loads(path.read_text())
+    write_and_edit(project, "t.js", SIMPLE)
+    path.write_text(json.dumps({"asked": round(time.time() * 1000), "text": "last turn's"}))
+    assert "1 fixed" in end_turn(project)["systemMessage"]  # an answered ask is not a new one
+
+
+def test_turn_summary_chat_ignores_the_mod(project, home):
+    configure(project, {**LOW, "report": {"turn_summary": "chat"}})
+    write_and_edit(project, "t.js", BRANCHY)
+    write_and_edit(project, "t.js", SIMPLE)
+    path = ask_for_toast(home)
+    assert "1 fixed" in end_turn(project)["systemMessage"]
+    assert "text" not in json.loads(path.read_text())
+
+
+def test_bad_turn_summary_value_warns_and_toasts(project, home):
+    configure(project, {**LOW, "report": {"turn_summary": True}})
+    write_and_edit(project, "t.js", BRANCHY)
+    ask_for_toast(home)
+    text = end_turn(project)["systemMessage"]
+    assert "report.turn_summary must be one of toast, chat, off" in text
+    assert "this turn" not in text
+
+
+# --- bookkeeping failures never drop findings ---
+
+
+def fail_with(exc):
+    def step(*_args, **_kwargs):
+        raise exc
+
+    return step
+
+
+def test_post_edit_findings_survive_a_failing_outcomes_step(project, monkeypatch, capsys):
+    configure(project, LOW)
+    monkeypatch.setattr(outcomes, "track", fail_with(OSError("disk full")))
+    out = write_and_edit(project, "t.js", BRANCHY)
+    assert "tangled" in out["hookSpecificOutput"]["additionalContext"]
+    assert capsys.readouterr().err == "code-guard: outcomes skipped (OSError: disk full)\n"
+
+
+def test_post_edit_strict_block_survives_a_failing_outcomes_step(project, monkeypatch, capsys):
+    configure(
+        project, {"level": "strict", "checks": {"complexity": {"ccn": {"warn": 2, "error": 4}}}}
+    )
+    monkeypatch.setattr(outcomes, "track", fail_with(OSError("disk full")))
+    out = write_and_edit(project, "t.js", BRANCHY)
+    assert out["decision"] == "block" and "tangled" in out["reason"]
+    assert capsys.readouterr().err == "code-guard: outcomes skipped (OSError: disk full)\n"
+
+
+@pytest.mark.parametrize(
+    ("owner", "name", "what"),
+    [
+        (outcomes, "track", "outcomes"),
+        (runner, "_turn_summary", "turn summary"),
+        (session, "prune", "session prune"),
+        (toast, "prune", "toast prune"),
+    ],
+)
+def test_stop_report_survives_a_failing_bookkeeping_step(
+    project, monkeypatch, capsys, owner, name, what
+):
+    dup_project(project)
+    commit_all(project)
+    post_edit(edit_payload(project, "b.js"))
+    monkeypatch.setattr(owner, name, fail_with(OSError("disk full")))
+    out = end_turn(project)
+    assert "duplication" in out["systemMessage"] and "a.js" in out["systemMessage"]
+    assert capsys.readouterr().err == f"code-guard: {what} skipped (OSError: disk full)\n"
+
+
+def test_stop_strict_block_survives_every_bookkeeping_step_failing(project, monkeypatch, capsys):
+    configure(project, {"level": "strict", "checks": {"duplication": {"error_lines": 5}}})
+    dup_project(project)
+    commit_all(project)
+    post_edit(edit_payload(project, "b.js"))
+    steps = ((outcomes, "track"), (runner, "_turn_summary"), (session, "prune"), (toast, "prune"))
+    for owner, name in steps:
+        monkeypatch.setattr(owner, name, fail_with(OSError("disk full")))
+    out = end_turn(project)
+    assert out["decision"] == "block" and "duplication" in out["reason"]
+    assert sorted(capsys.readouterr().err.splitlines()) == [
+        f"code-guard: {what} skipped (OSError: disk full)"
+        for what in ("outcomes", "session prune", "toast prune", "turn summary")
+    ]
+
+
+def test_no_plugin_data_in_bookkeeping_still_skips_the_hook_with_one_note(
+    project, monkeypatch, capsys
+):
+    configure(project, LOW)
+    (project / "t.js").write_text(BRANCHY)
+    monkeypatch.setattr(outcomes, "track", fail_with(NoPluginData("no data folder")))
+    err, out = io.StringIO(), io.StringIO()
+    payload = io.StringIO(json.dumps(edit_payload(project, "t.js")))
+    assert main(["post-edit"], payload, out, err) == 0
+    assert err.getvalue() == "code-guard: skipped (NoPluginData: no data folder)\n"
+    assert out.getvalue() == "" and capsys.readouterr().err == ""
+
+
+# --- same-named functions are distinct findings ---
+
+TWO_INITS = """\
+class First:
+    def __init__(self, a, b, c):
+        if a and b:
+            for i in range(c):
+                if i % 2 or a:
+                    return
+        self.x = 1 if a else (2 if b else 3)
+
+
+class Second:
+    def __init__(self, a, b, c):
+        if a and b:
+            for i in range(c):
+                if i % 2 or a:
+                    return
+        self.x = 1 if a else (2 if b else 3)
+"""
+
+SECOND_SIMPLE = TWO_INITS[: TWO_INITS.index("class Second")] + (
+    "class Second:\n    def __init__(self, a):\n        self.x = a\n"
+)
+
+
+def pending_idents(home, sid="s"):
+    return {
+        ident
+        for path in (home / "state" / "sessions" / sid / "pending").glob("*.json")
+        for ident in json.loads(path.read_text())
+    }
+
+
+def test_same_named_functions_are_flagged_separately(project, home):
+    configure(project, LOW)
+    write_and_edit(project, "t.py", TWO_INITS)
+    flagged = [(e["event"], e["symbol"], e["line"]) for e in events(home)]
+    assert flagged == [("flagged", "__init__", 2), ("flagged", "__init__", 11)]
+    assert pending_idents(home) == {"complexity:t.py:__init__", "complexity:t.py:__init__#1"}
+
+
+def test_fixing_the_second_same_named_function_leaves_the_first_open(project, home):
+    configure(project, LOW)
+    write_and_edit(project, "t.py", TWO_INITS)
+    out = write_and_edit(project, "t.py", SECOND_SIMPLE)
+    assert "__init__" in out["hookSpecificOutput"]["additionalContext"]
+    later = [(e["event"], e["symbol"], e["line"]) for e in events(home)[2:]]
+    assert later == [("fixed", "__init__", 11)]
+    assert pending_idents(home) == {"complexity:t.py:__init__"}
+    assert "2 flagged, 1 fixed, 1 still open" in end_turn(project)["systemMessage"]
+
+
+# --- malformed pending records ---
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        [1, 2],
+        "not an object",
+        {"complexity:t.js:gone": "not an object"},
+        {"complexity:t.js:gone": {"path": "t.js", "line": 1}},  # no "check"
+    ],
+)
+def test_malformed_pending_record_does_not_break_the_hooks(project, home, capsys, bad):
+    configure(project, LOW)
+    write_and_edit(project, "t.js", BRANCHY)
+    (record,) = (home / "state" / "sessions" / "s" / "pending").glob("*.json")
+    record.write_text(json.dumps(bad))
+    out = write_and_edit(project, "t.js", BRANCHY + "\n// still tangled\n")
+    assert "tangled" in out["hookSpecificOutput"]["additionalContext"]
+    assert "still open" in end_turn(project)["systemMessage"]
+    assert capsys.readouterr().err == ""
+
+
+# --- unusable history lines ---
+
+
+def test_stats_skips_history_lines_without_a_usable_timestamp(project, home, monkeypatch):
+    configure(project, LOW)
+    write_and_edit(project, "t.js", BRANCHY)
+    path = home / "state" / "events.jsonl"
+    good = json.loads(path.read_text())
+    with path.open("a") as f:
+        for ts in ("yesterday", None, float("nan"), float("inf"), [1]):
+            f.write(json.dumps({**good, "ts": ts}) + "\n")
+    code, text = run_stats([], monkeypatch, project)
+    assert code == 0 and "flagged 1, fixed 0, silenced 0, unresolved 1" in text
+    code, text = run_stats(["--json"], monkeypatch, project)
+    assert code == 0 and json.loads(text)["totals"]["flagged"] == 1

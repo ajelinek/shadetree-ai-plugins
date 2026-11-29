@@ -56,19 +56,30 @@ adding a server later is a version bump, removing one is a migration.
 
 ## State, config, and secrets — one pattern for every shape
 
-Every plugin (server, hook, mod, skills-only) stores **all** its data in
-its own folder under one ShadeTree root, and nowhere else — secrets
-(keychain) and per-project overrides (the repo's `.claude/`) are the only
-exceptions. No `${CLAUDE_PLUGIN_DATA}`, no `~/.config/<x>`,
+Every plugin stores **all** its data in its own home folder, and nowhere
+else — secrets (keychain) and per-project overrides (the repo's
+`.claude/`) are the only exceptions. No `~/.config/<x>`,
 `~/.local/state/<x>`, `~/.cache/<x>`, no plugin-specific `*_STATE_DIR`
 variables, and never anything under `${CLAUDE_PLUGIN_ROOT}`, which is
-replaced on every update.
+replaced on every update. Which home depends on whether a skill reads the
+data:
 
-The home is **`~/.shadetree-ai-plugins/<name>/`**. One root means a host
-that needs folder access is granted it once for every plugin.
-`SHADETREE_AI_PLUGINS_HOME`, if set, replaces the root, so the home is
-`<root>/<name>/`; tests set it to a temp dir. `CLAUDE_PLUGIN_DATA` is
-ignored.
+- **Server-backed and skills-only plugins:** **`~/.shadetree-ai-plugins/<name>/`**.
+  One root means a host that needs folder access is granted it once for
+  every plugin, and the `storage` broker reaches it.
+  `SHADETREE_AI_PLUGINS_HOME`, if set, replaces the root, so the home is
+  `<root>/<name>/`; tests set it to a temp dir. `CLAUDE_PLUGIN_DATA` is
+  ignored.
+- **Code-only plugins (hook-backed and mods):** Claude's per-plugin data
+  folder, **`${CLAUDE_PLUGIN_DATA}`**. Only the plugin's own code touches
+  the data and it runs only in Claude Code, so it needs no shared root or
+  broker. Its name varies by install (`<plugin>-<marketplace>`,
+  `-inline`, `-synced`), so never build the path: hooks get it in their
+  environment, a mod from `$.process.hookEnv()`, and a skill that runs the
+  plugin's own command passes it as `CLAUDE_PLUGIN_DATA="${CLAUDE_PLUGIN_DATA}"`
+  (Claude Code substitutes it in skill text; Bash doesn't have it). Tests
+  set `CLAUDE_PLUGIN_DATA` to a temp dir. `SHADETREE_AI_PLUGINS_HOME` is
+  ignored.
 
 **Skills reach data through the `storage` plugin, never file tools.**
 Code that runs as its own process (an MCP server, a hook, a mod) reads
@@ -94,13 +105,15 @@ README, since Desktop's handling of dependencies isn't documented.
 
 **Finding the home.**
 
-- Python (server or hook): `shadetree_ai_plugins_common.paths.state_dir(name)`.
+- Python server: `shadetree_ai_plugins_common.paths.state_dir(name)`.
+- Python hook: `$CLAUDE_PLUGIN_DATA` (`plugins/code-guard/src/.../home.py`).
 - Skill instructions: the `storage_*` tools (see above); a call names only
   the plugin and a path inside its home.
 - Skills-only scripts (stdlib, no `common`), where one is still needed:
   `${SHADETREE_AI_PLUGINS_HOME:-~/.shadetree-ai-plugins}/<name>`. No path
   needs passing in from SKILL.md.
-- Mods: build it from `$.process.hookEnv()` the same way
+- Mods: `CLAUDE_PLUGIN_DATA` from `$.process.hookEnv()`, which carries only
+  `CLAUDE_*` variables (read `HOME` with `$.env.get('HOME')`)
   (`homeOf` in `plugins/pilot-light/hooks/logic.ts`).
 
 **Settings.** The plugin reads `config.json`, fills in its own defaults,
@@ -120,16 +133,19 @@ in WAL mode with a busy timeout, and keep append-only records (one file
 per record) where you can instead of rewriting a shared file. `chmod 700`
 the home if it holds anything personal.
 
-**Uninstall leaves it.** Claude does not delete `~/.shadetree-ai-plugins/<name>/`
+**Uninstall.** Claude does not delete `~/.shadetree-ai-plugins/<name>/`
 when the plugin is uninstalled, and keychain entries stay too. The README
-says so and names the folder to delete.
+says so and names the folder to delete. A code-only plugin's
+`${CLAUDE_PLUGIN_DATA}` is deleted when it is uninstalled from its last
+scope (`claude plugin uninstall <name> --keep-data` keeps it); its README
+says that instead.
 
 Use JSON, not TOML or YAML, for any file the plugin writes: the stdlib
 both reads and writes it, so skills-only scripts can too.
 
 **No data migration.** Plugins start fresh in the layout above. Don't
 add code that finds, moves, converts or seeds from older locations or
-formats (`~/.claude/plugins/data/…`, `${CLAUDE_PLUGIN_DATA}`, `~/.config/…`,
+formats (another plugin home, `~/.config/…`,
 `~/.cache/…`, TOML/YAML, `pluginConfigs`); data from earlier versions is
 simply not carried over.
 
@@ -281,7 +297,9 @@ Rules:
 - **Same runtime contract as server-backed:** needs `uv` on `PATH`, ships the
   `uv`-missing SessionStart hook, commits a standalone `uv.lock`, and hook
   commands run the module with
-  `uv run --project ${CLAUDE_PLUGIN_ROOT} --locked --quiet python -m <package> <event>`.
+  `uv run --project ${CLAUDE_PLUGIN_ROOT} --locked --quiet python -P -m <package> <event>`
+  (`-P` keeps the project's own files, a `json.py` or `glob.py` at its root, from
+  hiding standard-library modules).
   Regenerate the lock the same way (`docs/plugin-authoring.md`).
 - **It is a uv workspace member** (it has a `pyproject.toml`), so it is **not**
   added to the root `exclude` list.
@@ -291,10 +309,9 @@ Rules:
 - **Stay inside the hook's timeout** and keep per-edit hooks fast (aim under
   300 ms). Put heavier work on the Stop hook.
 - **State and config follow the shared pattern** (State, config, and
-  secrets above): thresholds and toggles in
-  `~/.shadetree-ai-plugins/<name>/config.json`, data in that home's
-  `state/`, and per-repo overrides in `.claude/<name>.json` /
-  `.claude/<name>.local.json`.
+  secrets above), in the code-only home: thresholds and toggles in
+  `${CLAUDE_PLUGIN_DATA}/config.json`, data in its `state/`, and per-repo
+  overrides in `.claude/<name>.json` / `.claude/<name>.local.json`.
 - Don't vendor `packages/common` unless you need its helpers;
   `scripts/vendor_common.py` assumes a server-backed plugin, so copy
   `check_uv.py` by hand if you skip vendoring.
@@ -339,7 +356,10 @@ directory (`scripts/recap.py`, `references/schema.md`) — Claude reads
 `SKILL.md` from a real absolute path in the cache and resolves siblings
 from there. Don't use `${CLAUDE_PLUGIN_ROOT}` or other host variables
 in skill markdown: they aren't exported into Bash-tool environments, and
-Codex names them differently (`PLUGIN_ROOT`, `PLUGIN_DATA`). A script
+Codex names them differently (`PLUGIN_ROOT`, `PLUGIN_DATA`). The exception
+is a code-only plugin's skill running the plugin's own command, which
+needs `${CLAUDE_PLUGIN_DATA}` (see State, config, and secrets): Claude
+Code substitutes it in the skill text, and the plugin is Claude Code-only. A script
 that needs the data home finds it itself (see State, config, and
 secrets), so SKILL.md never passes a path in.
 

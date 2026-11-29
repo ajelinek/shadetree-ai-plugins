@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol
 
@@ -21,6 +21,14 @@ class Finding:
     message: str
     symbol: str | None = None
     hint: str | None = None
+    key: str | None = None  # stable identity within (check, path) across edits; see outcomes
+    metrics: dict[str, int] = field(default_factory=dict)  # breached metric label -> value
+    occurrence: int = 0  # 0-based index among same-named symbols in the file (lizard repeats them)
+
+    @property
+    def ident(self) -> str:
+        ident = f"{self.check}:{self.path}:{self.key or self.symbol or self.line}"
+        return f"{ident}#{self.occurrence}" if self.occurrence else ident
 
 
 class Check(Protocol):

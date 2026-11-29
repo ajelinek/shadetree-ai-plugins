@@ -44,6 +44,8 @@ export type Mode = {
   /** The cache.at a handoff was written for, so one idle stretch writes one. */
   handoffFor?: number
   handoffPath?: string
+  /** When handoffPath was written: one written since the cache's last touch covers the whole conversation. */
+  handoffAt?: number
   note?: string
 }
 
@@ -86,11 +88,18 @@ export type Handoff = {
   nextStep?: string
 }
 
-export type HandoffScope = 'here' | 'all'
+/** Which handoffs the panel lists: this folder only, this folder and its subfolders, or every folder. */
+export type HandoffScope = 'folder' | 'tree' | 'all'
 
-/** The Handoffs pane's view: which scope lists, and the document shown instead of the list. */
+/** The Handoffs pane's view: the scope, the search, whether the find field or the help shows, and the document open. */
 export type HandoffsView = {
   scope: HandoffScope
+  /** Search words; '' lists everything in scope. */
+  query: string
+  /** The find field is shown (and takes the typing). */
+  isSearchOpen: boolean
+  /** The keys-and-symbols help replaces the list or document. */
+  isHelpOpen: boolean
   openPath?: string
 }
 

@@ -8,13 +8,17 @@ import os
 from pathlib import Path
 from typing import Any
 
-from .glob import matches
 from .home import config_path
+from .pathglob import matches
 
 DEFAULTS_PATH = Path(__file__).with_name("defaults.json")
 LEVELS = ("off", "info", "warn", "strict")
+TURN_SUMMARY = ("toast", "chat", "off")
+# Dotted keys that take one of a fixed set of values.
+CHOICES = {"level": LEVELS, "report.turn_summary": TURN_SUMMARY}
 # Sections whose keys are free-form (validated elsewhere), so unknown-key checks skip them.
 _FREE_FORM = {"languages", "paths", "actions"}
+_UNSET = object()  # a dotted key the layer does not set
 
 LANGUAGES = {
     ".py": "python",
@@ -91,6 +95,34 @@ def unknown_keys(layer: dict[str, Any]) -> list[str]:
     return _unknown(layer, load_defaults())
 
 
+def _shape_problem(layer: dict[str, Any], schema: dict[str, Any], prefix: str = "") -> str | None:
+    for key, value in layer.items():
+        if (not prefix and key in _FREE_FORM) or key not in schema:
+            continue
+        dotted = f"{prefix}{key}"
+        if isinstance(schema[key], dict):
+            if not isinstance(value, dict):
+                return f"{dotted} must be a JSON object"
+            problem = _shape_problem(value, schema[key], dotted + ".")
+            if problem:
+                return problem
+    return None
+
+
+def invalid_value(layer: dict[str, Any]) -> str | None:
+    """Why `layer` can't be used: a section that isn't an object, or a value outside `CHOICES`."""
+    problem = _shape_problem(layer, load_defaults())
+    if problem:
+        return problem
+    for dotted, allowed in CHOICES.items():
+        node: Any = layer
+        for part in dotted.split("."):
+            node = node.get(part, _UNSET) if isinstance(node, dict) else _UNSET
+        if node is not _UNSET and node not in allowed:
+            return f"{dotted} must be one of {', '.join(allowed)}"
+    return None
+
+
 def layer_paths(root: Path) -> dict[str, Path]:
     """The config files, lowest precedence first, by layer name."""
     return {
@@ -145,6 +177,15 @@ def load_config(root: Path, env: dict[str, str] | None = None) -> tuple[dict[str
     if cfg.get("level") not in LEVELS:
         warnings.append(f"level '{cfg.get('level')}' is invalid; using 'warn'")
         cfg["level"] = "warn"
+    report = cfg.get("report")
+    if not isinstance(report, dict):
+        warnings.append("report must be a JSON object; using the defaults")
+        report = defaults["report"]
+    if report.get("turn_summary") not in TURN_SUMMARY:
+        choices = ", ".join(TURN_SUMMARY)
+        warnings.append(f"report.turn_summary must be one of {choices}; using 'toast'")
+        report["turn_summary"] = "toast"
+    cfg["report"] = report
     return cfg, warnings
 
 

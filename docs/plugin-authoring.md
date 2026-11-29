@@ -185,7 +185,7 @@ common package too: it requires a server-backed plugin and vendors it).
 ```json
 { "type": "command", "command": "uv",
   "args": ["run", "--project", "${CLAUDE_PLUGIN_ROOT}", "--locked", "--quiet",
-           "python", "-m", "shadetree_ai_plugins_<name>", "<event>"],
+           "python", "-P", "-m", "shadetree_ai_plugins_<name>", "<event>"],
   "timeout": 15 }
 ```
 
@@ -204,7 +204,7 @@ into a scratch directory with no enclosing workspace, run `uv lock` there, copy
    ```bash
    cp -R plugins/<name> /tmp/cache-copy && rm -rf /tmp/cache-copy/.venv
    echo '{"tool_name":"Write","tool_input":{"file_path":"/abs/file.py"},"cwd":"/abs/project","session_id":"t"}' \
-     | uv run --project /tmp/cache-copy --locked --quiet python -m shadetree_ai_plugins_<name> post-edit
+     | uv run --project /tmp/cache-copy --locked --quiet python -P -m shadetree_ai_plugins_<name> post-edit
    ```
 
    This proves the lock is valid standalone and measures real hook latency.

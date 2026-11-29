@@ -6,7 +6,7 @@ away.
 
 ```
 ctx 42%  │  5h 63% 2h14m  │  7d 28% 3d4h12m  │  cache 41m [ Keep warm ▾ ] [ 2½h ▾ ] until 4:35  │  [ H ]
-↩ 2h · auth-refresh ◐
+↩ 2h · auth-refresh 🚧
 ```
 
 | Gauge | What it shows |
@@ -60,18 +60,29 @@ the input price (a warm send is ~0.1×, estimate). Send anyway?
   Cancel
 ```
 
-**Cancel** holds the message back and puts it back in the prompt box. If
-Handoff mode saved a handoff before the cache expired, the question shows its
-path, so you can start fresh and resume it from the Handoffs panel instead. Slash
+**Cancel** holds the message back and puts it back in the prompt box. Slash
 commands, prompts sent by automation, `-p` runs and messages sent while a turn
 is running are never held back. Closing the dialog counts as Cancel.
 
+If a handoff of this conversation was saved since its last reply (Handoff mode
+before the cache expired, `/handoff`, the panel's **✎ Write**, or near a usage
+limit), the question shows its path and offers a third choice:
+
+```
+❯ Fresh from handoff
+  Send
+  Cancel
+```
+
+**Fresh from handoff** runs `/clear`, then resumes the handoff in the new
+conversation with your message after it, so nothing you typed is lost and
+the big context is never re-cached. It works the same from a phone. With
+`coldConfirm: warn` the toast names the handoff and `/handoffs resume latest`.
+
 ## Settings
 
-Settings live in the plugin home's `config.json`
-(`~/.shadetree-ai-plugins/pilot-light/config.json`, see **Your data**), the
-same file in Claude Code and any other host on this Mac. You don't need to
-open it:
+Settings live in `config.json` in Claude's data folder for this plugin (see
+**Your data**; `/pilot settings` prints the path). You don't need to open it:
 
 - `/pilot settings` lists every setting and its value, and whether
   `config.json` is `missing`, `ok` or `invalid (defaults in use)`. An invalid
@@ -97,6 +108,14 @@ what's in flight, the decisions made, and the next step. Write one now with
 write one before the cache expires. Nothing is written on `/clear` or when a
 session ends.
 
+Every handoff leaves a dim line in the transcript with its path (`/handoff`'s
+own output says the same), so the chat shows it was written even when you open
+it later from your phone:
+
+```
+✎ pilot-light: handoff saved (before cache expiry), status incomplete: <path> — /handoffs lists it; /handoffs resume latest picks it up in a fresh session.
+```
+
 ### Near a usage limit
 
 On a subscription, when the 5-hour or 7-day limit reaches **98% used**
@@ -110,7 +129,7 @@ percentage: leave room, since a turn that reaches 100% stops before the
 handoff can be written.
 
 ```
-~/.shadetree-ai-plugins/pilot-light/state/handoffs/YYYY-MM/handoff-YYYYMMDD-HHMMSS-<slug>.md
+<data folder>/state/handoffs/YYYY-MM/handoff-YYYYMMDD-HHMMSS-<slug>.md
 ```
 
 Each handoff opens with a short header the model writes (`slug`, `status`,
@@ -122,29 +141,75 @@ complete, the document is a completion summary instead of next steps.
 
 ### The Handoffs panel
 
-**H** on the band (hotkey `h` after `ctrl+x tab`), or `/handoffs`, opens it:
+**H** on the band (hotkey `h` after `ctrl+x tab`), or `/handoffs`, opens it.
+Docked beside the transcript it asks for 64 columns, and each handoff is a
+card: its title (wrapped, never cut), where and when it came from, and its
+next step, done summary or blocked reason.
 
 ```
-Handoffs · ~/code/app and below · 3
-[ This folder ] [ All handoffs ] [ ✎ Write handoff ]
-1: ◐ Auth refresh                                    . · 2h
-       next: Wire rotation into the refresh middleware
-2: ✓ Checkout page copy                           web/ · 1d
-       done: Tighten checkout copy
-3: ◐ Auth refresh (older snapshot)                   . · 5h
-       next: Add the token family table
+Handoffs · 3 of 3                            ✕
+~/code/app + subfolders
+[ This 2 ] [ +Sub 3 ] [ All 5 ]
+[ Find ] [ ✎ Write ] [ Help ]
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+1: 🚧 Auth refresh
+   . · main · 2h ago · asked
+   next: Wire rotation into the refresh middleware
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2: ✅ Checkout page copy
+   web/ · main · 1d ago
+   done: Tighten checkout copy
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+3: 🚧 Auth refresh
+   . · main · 5h ago · cache · older
+   next: Add the token family table
 ```
 
-- **This folder**, where every open starts, lists handoffs written from the
-  current folder and everything under it, newest first. **All handoffs**
-  (`a`, or `/handoffs all`) adds other folders, older snapshots of the same
-  session, and files with no `cwd` (shown as *folder unknown*).
-- Press a row (`1`–`9`) to read the whole document, rendered as Markdown in
-  the panel, its header as a yaml block. **← Back** (`b`) returns to the list.
+| Key | In the list |
+|---|---|
+| `1`–`9` | open that row |
+| `t` / `s` / `a` | **This folder** only / this folder **+ Subfolders** (where every open starts) / **All** folders, including files with no `cwd` (*folder unknown*) |
+| `f` | **Find**: filters as you type; every word must appear in the title, goal, next step, reason, folder, branch or project, or be its status or tag (`blocked`, `limit`). Enter keeps the filter and gives the keys back |
+| `x` | clear the find |
+| `w` | write a handoff now |
+| `h` | help: every key, status icon and tag |
+| `q` or Escape | close the panel |
+
+`/handoffs [here|sub|all] [words]` opens it on that scope and search, for
+example `/handoffs all oauth`.
+
+### Without the panel: phone, web, or a narrow terminal
+
+The panel draws only in the terminal and the desktop app. Elsewhere, the
+handoffs come back as text in the transcript:
+
+- **`/handoffs` sent from a phone or the web** (Remote Control) lists the handoffs
+  as numbered text (status, title, where and when, next step, path) instead of
+  opening the panel, then asks which of the newest three to resume. Tap one and
+  it clears the chat and resumes that handoff in the fresh conversation; **Not
+  now** leaves it.
+- **`/handoffs list [here|sub|all] [words]`** prints the same list anywhere.
+- **`/handoffs resume <n>`** clears and resumes row *n* of the last list
+  (`latest`, or no number, is the newest in this folder and below).
+- When the terminal can't show the panel, `/handoffs` prints the list too.
+
+The panel's own **Resume** (`r`) still picks a handoff up in this session
+without clearing.
+
+Statuses: ✅ complete, 🚧 incomplete (has a next step), ⛔ blocked (the reason
+shows), ❔ unknown. Tags: `cache` (written before the prompt cache expired),
+`asked` (on request), `limit` (near a usage limit), `older` (its session wrote
+a newer snapshot).
+
+- Press a row to read the whole document, rendered as Markdown, with its goal,
+  next step and reason on labelled lines (the yaml header shows from 72
+  columns). **← Back** (`b`) returns to the list; **◂ Prev** / **Next ▸**
+  (`p` / `n`) step through the list as filtered.
 - **Resume** (`r`) picks up that snapshot in this session, even when a newer
   one exists. **Copy path** (`c`) copies the file's path. **Delete** (`d`)
-  removes the file at once: it doesn't go to the Trash and can't be undone.
-- **The band chip** (`↩ 2h · auth-refresh ◐`), on the band's second line, shows
+  removes the file at once and shows the next one: it doesn't go to the Trash
+  and can't be undone.
+- **The band chip** (`↩ 2h · auth-refresh 🚧`), on the band's second line, shows
   the newest handoff another session wrote under this folder, and opens it
   straight in the panel. It stops showing one you resumed here, and the line
   goes away when there's no handoff to show.
@@ -154,8 +219,9 @@ query them later.
 
 ## Your data
 
-Everything this plugin keeps is in its folder under the ShadeTree root,
-`~/.shadetree-ai-plugins/pilot-light/`:
+Everything this plugin keeps is in Claude's data folder for it,
+`~/.claude/plugins/data/pilot-light-<marketplace>/` (`/pilot settings` prints
+the exact path):
 
 - `config.json` — the settings (`/pilot settings`, `/pilot set`)
 - `state/` — `handoffs/` (one file per handoff) and `clocks.json` (each session's cache clock)
@@ -164,7 +230,8 @@ Everything this plugin keeps is in its folder under the ShadeTree root,
 it wins. A file that can't be read is never written
 over: pilot-light logs it once and leaves it for you to fix or remove.
 
-The folder stays when you uninstall the plugin; delete it to remove your data.
+Claude deletes the folder when you uninstall the plugin from its last scope;
+`claude plugin uninstall pilot-light --keep-data` keeps it.
 
 ## Why bother
 

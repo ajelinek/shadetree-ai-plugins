@@ -8,12 +8,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import lizard
 
 from .. import gitutil
 from .base import Finding, ignored
+
+if TYPE_CHECKING:
+    from ..context import Context
 
 # (config key, label, FunctionMetrics attribute)
 METRICS = [
@@ -23,6 +26,8 @@ METRICS = [
     ("nesting", "nesting", "nesting"),
     ("cognitive", "cognitive", "cognitive"),
 ]
+FILE_KEY = "<file>"
+FILE_LABEL = "file NLOC"
 
 
 @dataclass
@@ -76,15 +81,15 @@ def _severity(value: int, limits: dict[str, Any]) -> str | None:
     return None
 
 
-def _breaches(func: FunctionMetrics, cc: dict[str, Any]) -> list[tuple[str, str, int, int]]:
-    """(severity, label, value, limit) for each enabled metric at or over a threshold."""
+def _breaches(func: FunctionMetrics, cc: dict[str, Any]) -> list[tuple[str, str, str, int, int]]:
+    """(severity, label, attribute, value, limit) for each enabled metric at or over a threshold."""
     out = []
     for key, label, attr in METRICS:
         limits = cc[key]
         value = getattr(func, attr)
         sev = _severity(value, limits) if limits.get("enabled", True) else None
         if sev:
-            out.append((sev, label, value, limits[sev]))
+            out.append((sev, label, attr, value, limits[sev]))
     return out
 
 
@@ -95,11 +100,21 @@ def _by_name(functions: list[FunctionMetrics]) -> dict[str, list[FunctionMetrics
     return grouped
 
 
+def _analyze(path: Path, analyzer: LizardAnalyzer) -> tuple[str, FileMetrics] | None:
+    """`(code, metrics)` for `path`; None when it is unreadable or lizard has no reader for it."""
+    try:
+        code = path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None
+    now = analyzer.analyze(path.name, code)
+    return None if now is None else (code, now)
+
+
 class ComplexityCheck:
     name = "complexity"
     phase = "edit"
 
-    def run(self, ctx, files: list[Path]) -> list[Finding]:
+    def run(self, ctx: Context, files: list[Path]) -> list[Finding]:
         findings: list[Finding] = []
         for path in files:
             eff = ctx.eff(path)
@@ -107,14 +122,11 @@ class ComplexityCheck:
             if not cc.get("enabled", True) or eff.get("level") == "off":
                 continue
             rel = ctx.rel(path)
-            try:
-                code = path.read_text(encoding="utf-8", errors="ignore")
-            except OSError:
-                continue
             analyzer = LizardAnalyzer(cc["nesting"]["enabled"], cc["cognitive"]["enabled"])
-            now = analyzer.analyze(path.name, code)
-            if now is None:
+            analyzed = _analyze(path, analyzer)
+            if analyzed is None:
                 continue
+            code, now = analyzed
             before = None
             if eff["report"]["only_changed"]:
                 old = gitutil.show_head(ctx.root, rel)
@@ -139,15 +151,13 @@ class ComplexityCheck:
             old = old_by_name.get(func.name, [])
             prior = old[index] if index < len(old) else None
             breaches = _breaches(func, cc)
-            if prior is not None:  # delta: only metrics that got worse
-                breaches = [
-                    b for b in breaches if getattr(func, _attr(b[1])) > getattr(prior, _attr(b[1]))
-                ]
+            if prior is not None:  # delta: only metrics that got worse (b[2] attr, b[3] value)
+                breaches = [b for b in breaches if b[3] > getattr(prior, b[2])]
             if not breaches or ignored(lines, func.start):
                 continue
             severity = "error" if any(b[0] == "error" for b in breaches) else "warn"
             detail = ", ".join(
-                f"{label} {value} (limit {limit})" for _, label, value, limit in breaches
+                f"{label} {value} (limit {limit})" for _, label, _, value, limit in breaches
             )
             out.append(
                 Finding(
@@ -158,6 +168,8 @@ class ComplexityCheck:
                     symbol=func.name,
                     message=detail,
                     hint="Consider splitting by responsibility or using early returns.",
+                    metrics={label: value for _, label, _, value, _ in breaches},
+                    occurrence=index,
                 )
             )
         limits = cc["file_nloc"]
@@ -173,10 +185,27 @@ class ComplexityCheck:
                         severity=sev,
                         message=f"file is {now.nloc} NLOC (limit {limits[sev]})",
                         hint="Consider splitting the file by responsibility.",
+                        key=FILE_KEY,
+                        metrics={FILE_LABEL: now.nloc},
                     )
                 )
         return out
 
 
-def _attr(label: str) -> str:
-    return next(attr for _, lbl, attr in METRICS if lbl == label)
+def measure(
+    path: Path, symbol: str | None, occurrence: int = 0
+) -> tuple[int, dict[str, int]] | None:
+    """`(start line, every metric by label)` for the `occurrence`-th function named `symbol` in
+    `path` now, or the whole file when `symbol` is None; None when the function (or the file) is
+    gone or unreadable."""
+    analyzed = _analyze(path, LizardAnalyzer(nesting=True, cognitive=True))
+    if analyzed is None:
+        return None
+    _, now = analyzed
+    if symbol is None:
+        return 1, {FILE_LABEL: now.nloc}
+    same_name = _by_name(now.functions).get(symbol, [])
+    if not 0 <= occurrence < len(same_name):
+        return None
+    func = same_name[occurrence]
+    return func.start, {label: getattr(func, attr) for _, label, attr in METRICS}

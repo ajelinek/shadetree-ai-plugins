@@ -1420,7 +1420,7 @@ requires-dist = [
 
 [[package]]
 name = "shadetree-ai-plugins-code-guard"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "plugins/code-guard" }
 dependencies = [
     { name = "lizard" },

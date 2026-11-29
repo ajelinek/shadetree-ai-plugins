@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.10.0 — 2026-11-29
+
+- Fix: the band, `/pilot settings` and the Handoffs panel failed with "no HOME to find the plugin home in" — the hook environment never carries HOME.
+- Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}`, named by the engine, instead of `~/.shadetree-ai-plugins/pilot-light/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope (`--keep-data` keeps it).
+- `SHADETREE_AI_PLUGINS_HOME` is no longer read.
+- Handoffs panel redesign:
+  - Three scopes: **This folder** (`t`), **+ Subfolders** (`s`, where every open starts) and **All** (`a`), each with its count.
+  - **Find** (`f`) filters as you type across title, goal, next step, reason, folder, branch, project, status and tag; `x` clears it. `/handoffs [here|sub|all] [words]`.
+  - **Help** (`h`) lists every key, status icon and tag.
+  - Close with `q` or Escape.
+  - Each handoff is a card: the title wraps instead of being cut, then a coloured context line (folder, branch, age, tags) and the next step, done summary or blocked reason, with a rule between cards. The panel asks for a 64-column dock.
+  - Status icons are now ✅ 🚧 ⛔ ❔, all two cells wide so titles line up (also on the band chip).
+  - A document shows its goal, next step and reason as labelled lines, steps with `n` / `p`, and Delete moves on to the next one.
+- Handoffs without the panel:
+  - `/handoffs` sent from a phone or the web (Remote Control) lists the handoffs as numbered text in the transcript, then asks which of the newest three to resume; a tap clears the chat and resumes it in the fresh conversation.
+  - `/handoffs list [here|sub|all] [words]` prints that list anywhere; `/handoffs resume <n|latest>` clears and resumes a row of it. A terminal that can't place the panel gets the list too.
+- Every handoff (before cache expiry, near a usage limit, the panel's Write) leaves a system line in the transcript with its path, so a chat opened later, from a phone too, shows it was written. The model never reads it.
+- A cold send with a handoff saved since the conversation's last reply (any trigger, not only Handoff mode) offers **Fresh from handoff**: `/clear`, then the handoff resumed with the held-back message after it.
+- Fix: after `/clear` the band stopped refreshing and the handoff list stopped rereading (the timers were cancelled with no `session.start` to restart them). They now carry on, and the old conversation's cache clock and handoff are dropped.
+
 ## 0.9.0 — 2026-11-28
 
 - Data moves back to one ShadeTree root, `~/.shadetree-ai-plugins/pilot-light/`, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). Earlier data is not moved; the plugin starts fresh.

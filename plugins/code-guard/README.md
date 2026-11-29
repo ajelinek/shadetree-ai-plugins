@@ -15,18 +15,34 @@ see `skills/code-guard/SKILL.md` and `src/shadetree_ai_plugins_code_guard/defaul
 Needs `uv` on `PATH` (a SessionStart hook says so if it's missing). The hooks never block Claude
 because of their own failure: any error is swallowed and the hook exits 0.
 
+At the end of each turn in which it reported something, code-guard tells you what happened:
+`code-guard this turn: 2 flagged, 1 fixed, 1 silenced, 1 still open`, with each fix's metrics
+before and after (`CCN 19, params 8 → CCN 7, params 3`). In Claude Code with mods on, this is a
+toast over the transcript; elsewhere (Claude Desktop, Cowork, mods off) it is a line in the chat.
+Either way it is shown to you only and never sent to Claude. `report.turn_summary` picks `toast`
+(the default), `chat` or `off`.
+
+Type `/code-guard-stats` (`/code-guard-stats all 7` for every project, last 7 days) to open the
+stats panel beside the chat: totals, the share resolved, each check, recent fixes and the
+most-flagged files, with buttons for this project or all projects and 7, 30 or 90 days. Nothing
+it shows goes into the conversation. Ask Claude what code-guard has caught instead when you want
+Claude to work with the numbers: it runs `stats` for the last 30 days.
+
 Ask Claude whether code-guard is set up and it runs the `doctor` command, which prints the home,
 each config layer as ok, missing or invalid, and the effective level. Ask it to change a setting
 and it runs `set`, which edits one key in the right layer and keeps the rest.
 
 ## Your data
 
-Everything this plugin keeps is in its folder under the ShadeTree root,
-`~/.shadetree-ai-plugins/code-guard/`:
+Everything this plugin keeps is in Claude's data folder for it,
+`~/.claude/plugins/data/code-guard-<marketplace>/` (`doctor` prints the exact path):
 
 - `config.json` — your user-wide settings (optional); the skill changes them for you
-- `state/` — `sessions/`: the files edited in each session, one small record per file, cleared
-  at the end of each turn and pruned after a week
+- `state/` — `sessions/`: the files edited in each session (cleared at the end of each turn),
+  the findings still open and this turn's outcomes, all pruned after a week; `events.jsonl`:
+  one line per finding flagged, fixed or silenced, with the project path, file, function and
+  metrics, read by `stats` (kept under 1 MB by dropping the oldest half); `toast/`: one small
+  file per session that hands the end-of-turn summary to the toast, pruned after a week
 - `logs/` — `code-guard.log`: one line each time a hook skips because of its own error (kept
   under 256 KB)
 
@@ -35,7 +51,8 @@ Per-project settings live in `<project>/.claude/code-guard.json` (commit it) and
 also appended to that project-relative file; it is off by default and, apart from the settings
 files above, the only file code-guard writes outside the home.
 
-The folder stays when you uninstall the plugin; delete it to remove your data.
+Claude deletes the folder when you uninstall the plugin from its last scope;
+`claude plugin uninstall code-guard --keep-data` keeps it.
 
 Limits: lizard is a tokenizer, not a full parser, so exotic syntax can be miscounted. Duplication
 finds exact copies after whitespace normalization; renamed-variable copies are not detected yet.

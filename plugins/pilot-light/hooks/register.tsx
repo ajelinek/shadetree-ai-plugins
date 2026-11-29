@@ -1,9 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import type { CacheClock, Handoff, HandoffScope, HandoffTrigger, HandoffsView, LimitKind, Mode, ModeKind, Options, Usage } from '../types'
+import type { CacheClock, Handoff, HandoffScope, HandoffTrigger, HandoffsView, LimitKind, Mode, ModeKind, Options, SessionStatus, Usage } from '../types'
 import type { CacheGauge, ResetGauge } from './countdown'
-import { clockTime, duration, fit, gaugeText, handoffName, resetIn, usedColor } from './format'
+import { clockTime, duration, gaugeText, handoffName, resetIn, usedColor } from './format'
 import {
   baseName,
   chipOf,
@@ -16,10 +16,19 @@ import {
   isOlderSnapshot,
   isUnder,
   join,
+  listText,
+  matchesQuery,
+  parseHandoffsCommand,
+  pickHandoff,
+  resumePrompt,
+  scopeCounts,
   stamped,
   statusColor,
   statusMark,
-  summaryOf,
+  summaryParts,
+  tagsOf,
+  triggerText,
+  writtenNote,
 } from './handoffs'
 import type { ConfigStatus } from './logic'
 import {
@@ -57,17 +66,22 @@ const mode = atom({ plugin: 'pilot-light', key: 'mode' } as const, OFF, { shape:
 const tick = atom({ plugin: 'pilot-light', key: 'tick' } as const, 0)
 const seeded = atom({ plugin: 'pilot-light', key: 'seeded' } as const, false)
 
-const EMPTY_VIEW: HandoffsView = { scope: 'here' }
+const EMPTY_VIEW: HandoffsView = { scope: 'tree', query: '', isSearchOpen: false, isHelpOpen: false }
 const handoffs = atom({ plugin: 'pilot-light', key: 'handoffs' } as const, [] as Handoff[], { shape: 'handoffs-1' })
-const view = atom({ plugin: 'pilot-light', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-1' })
+const view = atom({ plugin: 'pilot-light', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-2' })
 const resumed = atom({ plugin: 'pilot-light', key: 'resumed' } as const, '')
 const tasks = atom({ plugin: 'pilot-light', key: 'tasks' } as const, null as { done: number; total: number } | null, { shape: 'tasks-1' })
 const limitFor = atom({ plugin: 'pilot-light', key: 'limitFor' } as const, {} as Partial<Record<LimitKind, number>>, { shape: 'limit-for-1' })
 
 /** The Handoffs pane's id. */
 const PANE = 'handoffs'
+/** The dock width the panel asks for (the engine caps it at 45% of the terminal), and its inline height. */
+const PANE_COLUMNS = 64
+const PANE_ROWS = 24
 /** state/ file of `{ [sessionId]: CacheClock }`, so a restart keeps the cache gauge. */
 const CLOCKS_FILE = 'clocks.json'
+/** The cold-send choice that clears and resumes the saved handoff. */
+const FRESH = 'Fresh from handoff'
 /** How many rows get a digit hotkey. */
 const DIGITS = 9
 
@@ -247,22 +261,86 @@ async function chipNow($: EngineInterface): Promise<Handoff | undefined> {
   return chipOf(list, await $.session.cwd(), await $.session.id(), await read($, resumed))
 }
 
-/** Opens the panel: in This folder, or on one document (the chip). */
-async function openHandoffs($: EngineInterface, at: { scope?: HandoffScope; openPath?: string } = {}) {
+/** Opens the panel: in This folder + subfolders, or on one document (the chip). Escape or q closes it. */
+async function openHandoffs($: EngineInterface, at: { scope?: HandoffScope; query?: string; openPath?: string } = {}) {
   await loadHandoffs($)
-  await update($, view, () => ({ scope: at.scope ?? 'here', openPath: at.openPath }))
-  return $.ui.open({ id: PANE, title: 'Handoffs', focus: true })
+  await update($, view, () => ({ ...EMPTY_VIEW, scope: at.scope ?? 'tree', query: at.query ?? '', openPath: at.openPath }))
+  return $.ui.open({ id: PANE, title: 'Handoffs', focus: true, closeOnEscape: true, columns: PANE_COLUMNS, rows: PANE_ROWS })
 }
 
 function setView($: EngineInterface, change: Partial<HandoffsView>) {
   return update($, view, v => ({ ...v, ...change }))
 }
 
+function closeHandoffs($: EngineInterface) {
+  return $.ui.close({ id: PANE }).catch(() => undefined)
+}
+
 /** Resume: hand the snapshot to this session, whatever newer one exists. */
 async function resume($: EngineInterface, h: Handoff): Promise<void> {
   await update($, resumed, () => h.path)
-  await $.ui.close({ id: PANE }).catch(() => undefined)
-  await $.prompt.submit({ text: `Resume from handoff ${h.path} — read it, then continue the work from its next step.` })
+  await closeHandoffs($)
+  await $.prompt.submit({ text: resumePrompt(h.path) })
+}
+
+/**
+ * Resume in a fresh session: /clear, then the resume prompt, with any message the person held back
+ * riding after it. Run it unawaited from a hook: /clear queues until the session is idle. Fail open:
+ * a refused clear resumes nothing and says why.
+ */
+async function resumeFresh($: EngineInterface, path: string, message?: string): Promise<void> {
+  try {
+    await closeHandoffs($)
+    await $.command.run({ command: 'clear' })
+    await update($, resumed, () => path)
+    await $.prompt.submit({ text: resumePrompt(path, message) })
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err)
+    if (message) await $.prompt.fill({ text: message }).catch(() => undefined)
+    transcriptNote($, `pilot-light: couldn't start a fresh session from ${path} (${why}). Run /clear, then /handoffs resume latest.`)
+  }
+}
+
+/**
+ * A line in the transcript that every surface shows, a phone over Remote Control included: a system
+ * notice, stored at once and never read by the model. Falls back to the drawn-only log line.
+ */
+function transcriptNote($: EngineInterface, text: string): void {
+  void $.session
+    .append({ message: { type: 'system', content: [{ type: 'text', text }] } })
+    .then(r => {
+      if ('deny' in r) $.ui.log(text)
+    })
+    .catch(() => $.ui.log(text))
+}
+
+/** The handoffs a text list shows (and `resume <n>` numbers): in scope, matching, newest first. */
+async function listed($: EngineInterface, scope: HandoffScope, query: string): Promise<Handoff[]> {
+  await loadHandoffs($)
+  const cwd = await $.session.cwd()
+  const home = await $.env.get('HOME')
+  return inScope(await read($, handoffs), scope, cwd).filter(h => matchesQuery(h, query, cwd, home))
+}
+
+/** The last text list's paths, so `/handoffs resume 2` means the second row the person saw. */
+let lastListed: string[] = []
+
+/** `/handoffs` as text: the list, remembered for `resume <n>`. */
+async function handoffsText($: EngineInterface, scope: HandoffScope, query: string): Promise<{ text: string; list: Handoff[] }> {
+  const list = await listed($, scope, query)
+  lastListed = list.map(h => h.path)
+  const text = listText(list, await read($, handoffs), { scope, query, cwd: await $.session.cwd(), home: await $.env.get('HOME'), now: await $.clock.now() })
+  return { text, list }
+}
+
+/** After a list on a phone: tap one of the newest three to resume it in a fresh session. Dismissed: nothing. */
+async function offerResume($: EngineInterface, list: readonly Handoff[]): Promise<void> {
+  const top = list.slice(0, 3)
+  if (top.length === 0) return
+  const labels = top.map((h, i) => `${i + 1}: ${h.title.length > 40 ? `${h.title.slice(0, 39)}…` : h.title}`)
+  const answer = await $.ui.ask('Resume one of these handoffs in a fresh session (this clears the chat)?', { header: 'Handoffs', options: [...labels, 'Not now'] }).catch(() => 'Not now')
+  const at = labels.indexOf(answer)
+  if (at >= 0) await resumeFresh($, top[at]!.path)
 }
 
 async function copyPath($: EngineInterface, h: Handoff, surface: Parameters<EngineInterface['ui']['copy']>[0]['surface']) {
@@ -270,8 +348,8 @@ async function copyPath($: EngineInterface, h: Handoff, surface: Parameters<Engi
   $.ui.toast(`pilot-light: path copied: ${h.path}`)
 }
 
-/** Deletes the file (`rm`), only ever one under state/handoffs/, then back to the list. */
-async function deleteHandoff($: EngineInterface, h: Handoff): Promise<void> {
+/** Deletes the file (`rm`), only ever one under state/handoffs/, then shows the next one in the list (or the list). */
+async function deleteHandoff($: EngineInterface, h: Handoff, then?: Handoff): Promise<void> {
   const root = handoffsRoot(await dataDir($))
   if (!isUnder(h.path, root) || h.path.includes('/../')) return
   const r = await $.process.run(['rm', '-f', h.path]).catch(() => null)
@@ -280,7 +358,7 @@ async function deleteHandoff($: EngineInterface, h: Handoff): Promise<void> {
     return
   }
   await update($, handoffs, list => list.filter(x => x.path !== h.path))
-  await setView($, { openPath: undefined })
+  await setView($, { openPath: then?.path })
   $.ui.toast(`pilot-light: deleted ${h.name}.`)
 }
 
@@ -298,7 +376,7 @@ type Control = {
   arm: () => Promise<void>
   setMode: (kind: ModeKind, hours?: number) => Promise<void>
   status: () => Promise<string>
-  handoff: (focus?: string) => Promise<string>
+  handoff: (focus?: string, announce?: boolean) => Promise<string>
   checkLimit: () => Promise<void>
 }
 
@@ -307,66 +385,267 @@ let ctl: Control | undefined
 
 type PaneElements = ReturnType<EngineInterface['ui']['resolve']>
 
-/** The list: header, the scope switch, two lines per handoff, newest first. */
-function paneList($: EngineInterface, els: PaneElements, d: { list: Handoff[]; all: Handoff[]; scope: HandoffScope; cwd: string; home?: string; now: number; width: number }) {
+/** tight below 40 columns (fewest words), card up to 72, wide from there (labels spelled out, frontmatter shown). */
+type Layout = 'tight' | 'card' | 'wide'
+
+function layoutOf(width: number): Layout {
+  return width < 40 ? 'tight' : width < 72 ? 'card' : 'wide'
+}
+
+/** What the panel draws from: the whole list, the filtered rows, and where this session is. */
+type PaneData = {
+  all: Handoff[]
+  /** In scope and matching the search, newest first. */
+  list: Handoff[]
+  counts: Record<HandoffScope, number>
+  v: HandoffsView
+  cwd: string
+  home?: string
+  now: number
+  width: number
+  layout: Layout
+}
+
+const SCOPES: readonly { scope: HandoffScope; hotkey: string; short: string; long: string }[] = [
+  { scope: 'folder', hotkey: 't', short: 'This', long: 'This folder' },
+  { scope: 'tree', hotkey: 's', short: '+Sub', long: '+ Subfolders' },
+  { scope: 'all', hotkey: 'a', short: 'All', long: 'All folders' },
+]
+
+/** The thin rule between rows and sections. */
+function rule(els: PaneElements, key: string, width: number) {
+  return <els.Text key={key} color="subtle">{'┄'.repeat(Math.max(1, width))}</els.Text>
+}
+
+/** The header: the title and count on the left, close (q, or Escape) on the right. */
+function paneHeader($: EngineInterface, els: PaneElements, title: string, layout: Layout) {
   const { Box, Text, Button } = els
-  const { list, scope, width } = d
-  const where = scope === 'here' ? `${folderText({ cwd: d.cwd }, '\0', d.home)} and below` : 'every folder'
   return (
-    <Box flexDirection="column">
-      <Text bold>{fit(`Handoffs · ${where} · ${list.length}`, width)}</Text>
-      <Box flexDirection="row" gap={1}>
-        <Button key="scope-here" variant={scope === 'here' ? 'primary' : undefined} onPress={() => void setView($, { scope: 'here' })}>This folder</Button>
-        <Button key="scope-all" hotkey="a" variant={scope === 'all' ? 'primary' : undefined} onPress={() => void setView($, { scope: scope === 'all' ? 'here' : 'all' })}>All handoffs</Button>
-        <Button key="write" hotkey="w" onPress={() => void writeNow($)}>✎ Write handoff</Button>
-      </Box>
-      {list.length === 0 && (
-        <Text dimColor>{scope === 'here' ? 'No handoffs from this folder or below. Try All handoffs, or write one.' : 'No handoffs yet. Write one with ✎ Write handoff or /handoff.'}</Text>
-      )}
-      {list.map((item, i) => {
-        const tag = `${folderText(item, d.cwd, d.home)} · ${duration(d.now - item.writtenAt)}`
-        const older = isOlderSnapshot(item, d.all) ? ' (older snapshot)' : ''
-        return (
-          <Box key={`h-${item.path}`} flexDirection="column">
-            <Button key={`row-${item.path}`} plain hotkey={i < DIGITS ? String(i + 1) : undefined} onPress={() => void setView($, { openPath: item.path })}>
-              <Text color={statusColor(item.status)}>{`${statusMark(item.status)} `}</Text>
-              {`${fit(item.title + older, Math.max(8, width - tag.length - 8))} `}
-              <Text dimColor>{tag}</Text>
-            </Button>
-            <Text dimColor>{fit(`    ${summaryOf(item)}`, width)}</Text>
-          </Box>
-        )
-      })}
-      <Text dimColor>{fit('1-9 open · a all/this folder · w write · ↑↓ scroll', width)}</Text>
+    <Box key="header" flexDirection="row" justifyContent="space-between" gap={1}>
+      <Text bold color="claude">{title}</Text>
+      <Button key="close" hotkey="q" role="dismiss" onPress={() => void closeHandoffs($)}>{layout === 'wide' ? 'Close' : '✕'}</Button>
     </Box>
   )
 }
 
-/** One document: back, its meta line, Resume / Copy path / Delete, then the whole file as Markdown. */
-function paneDoc($: EngineInterface, els: PaneElements, d: { item: Handoff; text: string; all: Handoff[]; cwd: string; home?: string; now: number; width: number; surface: Parameters<EngineInterface['ui']['copy']>[0]['surface'] }) {
-  const { Box, Text, Button, Markdown } = els
-  const { item, width } = d
-  const meta = [
-    item.cwd ? folderText(item, '\0', d.home) : 'folder unknown',
-    item.branch,
-    `${duration(d.now - item.writtenAt)} ago`,
-    item.trigger === 'expiry' ? 'before cache expiry' : item.trigger === 'asked' ? 'written on request' : item.trigger === 'limit' ? 'near a usage limit' : undefined,
-    isOlderSnapshot(item, d.all) ? 'older snapshot of its session' : undefined,
-  ].filter(Boolean).join(' · ')
+/** A row's context, coloured by kind: where (blue), age (dim), tags (accent). The folder drops in This folder, where it is always `.`. */
+function contextLine(els: PaneElements, item: Handoff, d: PaneData, key: string) {
+  const { Box, Text } = els
+  const where = [
+    d.v.scope === 'folder' ? undefined : folderText(item, d.v.scope === 'all' ? '\0' : d.cwd, d.home),
+    d.layout === 'tight' ? undefined : item.branch,
+    d.layout === 'wide' ? item.project : undefined,
+  ].filter(Boolean)
+  const tags = tagsOf(item, d.all)
+  return (
+    <Box key={key} flexDirection="row" flexWrap="wrap" columnGap={1}>
+      {where.length > 0 && <Text key="where" color="suggestion">{where.join(' · ')}</Text>}
+      <Text key="age" color="subtle">{`${where.length > 0 ? '· ' : ''}${duration(d.now - item.writtenAt)} ago`}</Text>
+      {tags.length > 0 && <Text key="tags" color="warning">{`· ${tags.join(' · ')}`}</Text>}
+    </Box>
+  )
+}
+
+/** One handoff as a card: the icon and title (a press opens it, wrapping as long as it needs), its context, then its summary. */
+function handoffCard($: EngineInterface, els: PaneElements, item: Handoff, i: number, d: PaneData) {
+  const { Box, Text, Button } = els
+  const isOlder = isOlderSnapshot(item, d.all)
+  const { label, text } = summaryParts(item)
+  return (
+    <Box key={`h-${item.path}`} flexDirection="column">
+      <Button key={`row-${item.path}`} plain hotkey={i < DIGITS ? String(i + 1) : undefined} onPress={() => void setView($, { openPath: item.path })}>
+        {`${statusMark(item.status)} `}
+        <Text bold={!isOlder} dimColor={isOlder}>{item.title}</Text>
+      </Button>
+      <Box key="detail" flexDirection="column" paddingLeft={3}>
+        {contextLine(els, item, d, 'context')}
+        <Box key="summary" flexDirection="row" columnGap={1}>
+          <Text key="label" color={statusColor(item.status)}>{text ? `${label}:` : label}</Text>
+          {text && <Text key="text" maxLines={d.layout === 'tight' ? 2 : 3}>{text}</Text>}
+        </Box>
+      </Box>
+    </Box>
+  )
+}
+
+/** The list: header, where, the scope buttons, find / write / help (or the find field), then a card per handoff. */
+function paneList($: EngineInterface, els: PaneElements, d: PaneData) {
+  const { Box, Text, Button, Input } = els
+  const { list, counts, v, width, layout } = d
+  const inScopeCount = counts[v.scope]
+  const where =
+    v.scope === 'all' ? 'every folder' : `${folderText({ cwd: d.cwd }, '\0', d.home)}${v.scope === 'tree' ? ' + subfolders' : ''}`
+  const empty = (): string[] => {
+    if (counts.all === 0) return ['No handoffs yet.', 'w writes one now, or run /handoff.']
+    if (inScopeCount === 0) {
+      const hints = [v.scope === 'folder' && counts.tree > 0 ? `s adds subfolders (${counts.tree})` : undefined, `a shows all (${counts.all})`].filter(Boolean)
+      return [v.scope === 'folder' ? 'None from this folder.' : 'None from this folder or below.', hints.join(' · ')]
+    }
+    const inAll = v.scope === 'all' ? 0 : d.all.filter(h => matchesQuery(h, v.query, d.cwd, d.home)).length
+    return [`No match for "${v.query}".`, [inAll > 0 ? `a searches all folders (${inAll})` : undefined, 'f edits · x clears'].filter(Boolean).join(' · ')]
+  }
+  const footer =
+    layout === 'tight'
+      ? 'h help · q close'
+      : layout === 'card'
+        ? '1-9 open · f find · h help · q close'
+        : '1-9 open · t/s/a scope · f find · x clear · w write · h help · q/Esc close · ↑↓ scroll'
   return (
     <Box flexDirection="column">
-      <Box flexDirection="row" gap={1}>
-        <Button key="back" hotkey="b" onPress={() => void setView($, { openPath: undefined })}>← Back</Button>
-        <Text bold>{fit(item.title, Math.max(8, width - 24))}</Text>
-        <Text color={statusColor(item.status)}>{`${statusMark(item.status)} ${item.status}`}</Text>
+      {paneHeader($, els, `Handoffs · ${list.length} of ${inScopeCount}`, layout)}
+      <Text key="where" color="suggestion" wrap="truncate-start">{where}</Text>
+      <Box key="scopes" flexDirection="row" flexWrap="wrap" columnGap={1}>
+        {SCOPES.map(s => (
+          <Button key={`scope-${s.scope}`} hotkey={s.hotkey} variant={v.scope === s.scope ? 'primary' : undefined} onPress={() => void setView($, { scope: s.scope })}>
+            {layout === 'tight' ? s.short : `${layout === 'wide' ? s.long : s.short} ${counts[s.scope]}`}
+          </Button>
+        ))}
       </Box>
-      <Text dimColor>{fit(meta, width)}</Text>
-      <Box flexDirection="row" gap={1}>
+      {v.isSearchOpen ? (
+        <Input
+          key="find"
+          label="Find"
+          placeholder="title, goal, next, folder, branch, status…"
+          value={v.query}
+          submitLabel="done"
+          autoFocus
+          onInput={q => void setView($, { query: q })}
+          onSubmit={q => void setView($, { query: q.trim(), isSearchOpen: false })}
+        />
+      ) : (
+        <Box key="tools" flexDirection="row" flexWrap="wrap" columnGap={1}>
+          <Button key="find" hotkey="f" onPress={() => void setView($, { isSearchOpen: true })}>{v.query ? 'Edit find' : 'Find'}</Button>
+          {v.query && <Button key="clear" hotkey="x" onPress={() => void setView($, { query: '' })}>Clear</Button>}
+          <Button key="write" hotkey="w" onPress={() => void writeNow($)}>{layout === 'wide' ? '✎ Write handoff' : '✎ Write'}</Button>
+          <Button key="help" hotkey="h" onPress={() => void setView($, { isHelpOpen: true })}>Help</Button>
+        </Box>
+      )}
+      {v.query && <Text key="query" color="warning">{`Find "${v.query}" · ${list.length} of ${inScopeCount}`}</Text>}
+      {v.isSearchOpen && <Text key="find-hint" dimColor>Enter: done (keeps the filter) · Esc closes the panel</Text>}
+      {rule(els, 'rule-top', width)}
+      {list.length === 0 &&
+        empty().map((line, i) => (
+          <Text key={`empty-${i}`} dimColor={i > 0}>
+            {line}
+          </Text>
+        ))}
+      {list.flatMap((item, i) => [handoffCard($, els, item, i, d), rule(els, `rule-${item.path}`, width)])}
+      <Text key="footer" dimColor>{footer}</Text>
+    </Box>
+  )
+}
+
+/** A labelled field of the document, dim label padded so the values line up; nothing when absent. */
+function field(els: PaneElements, key: string, label: string, value: string | undefined) {
+  if (!value) return null
+  const { Box, Text } = els
+  return (
+    <Box key={key} flexDirection="row" columnGap={1}>
+      <Text key="label" dimColor>{label.padEnd(6)}</Text>
+      <Text key="value">{value}</Text>
+    </Box>
+  )
+}
+
+/** One document: back / prev / next / close, its status and title, context, actions, the key fields, then the whole file as Markdown. */
+function paneDoc($: EngineInterface, els: PaneElements, d: PaneData & { item: Handoff; text: string; surface: Parameters<EngineInterface['ui']['copy']>[0]['surface'] }) {
+  const { Box, Text, Button, Markdown } = els
+  const { item, list, layout } = d
+  const at = list.findIndex(h => h.path === item.path)
+  const prev = at > 0 ? list[at - 1] : undefined
+  const next = at >= 0 ? list[at + 1] : undefined
+  const after = next ?? prev
+  const meta = [`${statusMark(item.status)} ${item.status}`, `${duration(d.now - item.writtenAt)} ago`, item.trigger ? triggerText(item.trigger) : undefined]
+    .filter(Boolean)
+    .join(' · ')
+  const where = [item.cwd ? folderText(item, '\0', d.home) : 'folder unknown', item.branch, item.project].filter(Boolean).join(' · ')
+  return (
+    <Box flexDirection="column">
+      <Box key="nav" flexDirection="row" justifyContent="space-between" gap={1}>
+        <Box key="left" flexDirection="row" columnGap={1}>
+          <Button key="back" hotkey="b" onPress={() => void setView($, { openPath: undefined })}>← Back</Button>
+          {at >= 0 && <Text key="pos" color="subtle">{`${at + 1} of ${list.length}`}</Text>}
+          {prev && <Button key="prev" hotkey="p" onPress={() => void setView($, { openPath: prev.path })}>◂ Prev</Button>}
+          {next && <Button key="next" hotkey="n" onPress={() => void setView($, { openPath: next.path })}>Next ▸</Button>}
+        </Box>
+        <Button key="close" hotkey="q" role="dismiss" onPress={() => void closeHandoffs($)}>{layout === 'wide' ? 'Close' : '✕'}</Button>
+      </Box>
+      <Text key="meta" color={statusColor(item.status)}>{meta}</Text>
+      <Text key="title" bold>{item.title}</Text>
+      <Text key="where" color="suggestion">{where}</Text>
+      {isOlderSnapshot(item, d.all) && <Text key="older" color="warning">older snapshot: its session wrote a newer one</Text>}
+      <Box key="actions" flexDirection="row" flexWrap="wrap" columnGap={1}>
         <Button key="resume" hotkey="r" variant="primary" onPress={() => void resume($, item)}>Resume</Button>
         <Button key="copy" hotkey="c" onPress={() => void copyPath($, item, d.surface)}>Copy path</Button>
-        <Button key="delete" hotkey="d" onPress={() => void deleteHandoff($, item)}>Delete</Button>
+        <Button key="delete" hotkey="d" onPress={() => void deleteHandoff($, item, after)}>Delete</Button>
+        <Button key="help" hotkey="h" onPress={() => void setView($, { isHelpOpen: true })}>Help</Button>
       </Box>
-      <Markdown key={`doc-${item.path}`} text={docMarkdown(d.text)} />
+      {field(els, 'goal', 'Goal', item.goal)}
+      {item.status !== 'complete' && field(els, 'next-step', 'Next', item.nextStep)}
+      {field(els, 'reason', 'Reason', item.reason)}
+      {rule(els, 'rule-doc', d.width)}
+      <Markdown key={`doc-${item.path}`} text={docMarkdown(d.text, layout === 'wide')} />
+    </Box>
+  )
+}
+
+const HELP_KEYS: readonly (readonly [string, string])[] = [
+  ['1-9', 'open that row'],
+  ['t', 'this folder only'],
+  ['s', 'this folder + subfolders'],
+  ['a', 'all folders'],
+  ['f', 'find (Enter: done)'],
+  ['x', 'clear the find'],
+  ['w', 'write a handoff now'],
+  ['↑↓', 'scroll'],
+  ['q Esc', 'close the panel'],
+]
+const HELP_DOC: readonly (readonly [string, string])[] = [
+  ['r', 'resume from it'],
+  ['c', 'copy its path'],
+  ['d', 'delete it'],
+  ['n p', 'next / previous'],
+  ['b', 'back to the list'],
+]
+const HELP_STATUS: readonly (readonly [SessionStatus, string])[] = [
+  ['complete', 'work finished'],
+  ['incomplete', 'has a next step'],
+  ['blocked', 'stuck; the reason shows'],
+  ['unknown', 'no status in the file'],
+]
+const HELP_TAGS: readonly (readonly [string, string])[] = [
+  ['cache', 'written before the prompt cache expired'],
+  ['asked', 'written on request (/handoff, w)'],
+  ['limit', 'written near a 5-hour or 7-day limit'],
+  ['older', 'its session wrote a newer one'],
+]
+
+/** The keys, status icons and tags explained; b or h goes back to what was underneath. */
+function paneHelp($: EngineInterface, els: PaneElements, d: { width: number; layout: Layout }) {
+  const { Box, Text, Button } = els
+  const rows = (key: string, title: string, items: readonly (readonly [string, string])[], pad: number, color?: (k: string) => string | undefined) => (
+    <Box key={key} flexDirection="column" marginTop={1}>
+      <Text key="title" bold color="claude">{title}</Text>
+      {items.map(([k, what]) => (
+        <Box key={`${key}-${k}`} flexDirection="row" columnGap={1}>
+          <Text key="k" color={color?.(k) ?? 'suggestion'}>{k.padEnd(pad)}</Text>
+          <Text key="what">{what}</Text>
+        </Box>
+      ))}
+    </Box>
+  )
+  const status = HELP_STATUS.map(([s, what]) => [`${statusMark(s)} ${s}`, what] as const)
+  return (
+    <Box flexDirection="column">
+      {paneHeader($, els, 'Handoffs · Help', d.layout)}
+      <Box key="nav" flexDirection="row">
+        <Button key="help-back" hotkey="b" onPress={() => void setView($, { isHelpOpen: false })}>← Back</Button>
+        <Button key="help-close" hotkey="h" onPress={() => void setView($, { isHelpOpen: false })}>Hide help</Button>
+      </Box>
+      {rows('keys', 'In the list', HELP_KEYS, 6)}
+      {rows('doc', 'In a handoff', HELP_DOC, 6)}
+      {rows('status', 'Status', status, 14, k => statusColor(HELP_STATUS.find(([s]) => k.endsWith(s))?.[0] ?? 'unknown'))}
+      {rows('tags', 'Tags', HELP_TAGS, 6, () => 'warning')}
     </Box>
   )
 }
@@ -421,7 +700,7 @@ export const register: Register = on => {
     }
 
     /** Forks a handoff and writes it, stamped with where and when it came from, to the plugin home. */
-    const writeHandoff = async (why: HandoffTrigger, focus?: string, limit?: string): Promise<{ path?: string; status?: string; error?: string }> => {
+    const writeHandoff = async (why: HandoffTrigger, focus?: string, limit?: string, announce = true): Promise<{ path?: string; status?: string; error?: string }> => {
       try {
         const r = await $.model.fork({ prompt: handoffPrompt({ reason: why, focus, limit, tasks: (await read($, tasks)) ?? undefined }) })
         if (!r.isAnswered) return { error: r.reason }
@@ -443,10 +722,13 @@ export const register: Register = on => {
         await update($, mode, (m): Mode => ({
           ...m,
           handoffPath: path,
+          handoffAt: now,
           tokensRead: m.tokensRead + r.usage.cache_read_input_tokens,
           tokensWritten: m.tokensWritten + r.usage.cache_creation_input_tokens,
         }))
-        return { path, status: head ? `${head.status}${head.reason ? ` (${head.reason})` : ''}` : undefined }
+        const status = head ? `${head.status}${head.reason ? ` (${head.reason})` : ''}` : undefined
+        if (announce) transcriptNote($, writtenNote(path, why, status))
+        return { path, status }
       } catch (err) {
         return { error: err instanceof Error ? err.message : String(err) }
       }
@@ -465,8 +747,9 @@ export const register: Register = on => {
       $.ui.toast(`pilot-light: handoff saved to ${done.path}.`)
     }
 
-    const handoff = async (focus?: string) => {
-      const done = await writeHandoff('asked', focus)
+    /** `announce` false when the caller's own output (a command's text) already says where it went. */
+    const handoff = async (focus?: string, announce = true) => {
+      const done = await writeHandoff('asked', focus, undefined, announce)
       if (!done.path) return `pilot-light: handoff not written (${done.error}).`
       return `pilot-light: handoff saved to ${done.path}.${done.status ? ` Status: ${done.status}.` : ''}`
     }
@@ -580,7 +863,10 @@ export const register: Register = on => {
       description: 'pilot-light: off | warm [hours] | handoff | both [hours] | settings | set <setting> <value>; no argument shows status',
     })
     await $.command.register({ name: 'handoff', description: 'pilot-light: write a handoff now, optionally aimed at a focus' })
-    await $.command.register({ name: 'handoffs', description: 'pilot-light: open the Handoffs panel; all for every folder' })
+    await $.command.register({
+      name: 'handoffs',
+      description: 'pilot-light: open the Handoffs panel [here|sub|all] [words]; list (as text); resume <n|latest> (fresh session)',
+    })
 
     for (const t of timers) t.cancel()
     timers = [
@@ -612,6 +898,14 @@ export const register: Register = on => {
   })
 
   on('session.end', async ($, e, next) => {
+    // /clear (and /resume) start another conversation in this process with no session.start after
+    // it: the timers carry on, and the cache clock and this conversation's handoff go with it.
+    if (e.reason === 'clear' || e.reason === 'resume') {
+      await update($, cache, () => null)
+      await update($, tasks, () => null)
+      await update($, mode, (m): Mode => ({ ...m, handoffFor: undefined, handoffPath: undefined, handoffAt: undefined }))
+      return next(e)
+    }
     for (const t of timers) t.cancel()
     timers = []
     return next(e)
@@ -625,18 +919,28 @@ export const register: Register = on => {
     if (check.kind === 'send') return next(e)
     const m = await read($, mode)
     const c = await read($, cache)
-    const saved = c && m.handoffFor === c.at ? m.handoffPath : undefined
+    // A handoff written since the cache's last touch covers the whole conversation.
+    const saved = c && m.handoffPath && (m.handoffAt ?? (m.handoffFor === c.at ? c.at : -1)) >= c.at ? m.handoffPath : undefined
     if (check.kind === 'warn') {
-      $.ui.toast(`pilot-light: ${coldText(check, saved)}`)
+      $.ui.toast(`pilot-light: ${coldText(check, saved)}${saved ? ' /handoffs resume latest starts a fresh session from it.' : ''}`)
       return next(e)
     }
     let answer = 'Cancel'
     try {
-      answer = await $.ui.ask(`${coldText(check, saved)} Send anyway?`, { header: 'Cold cache', options: ['Send', 'Cancel'] })
+      answer = saved
+        ? await $.ui.ask(`${coldText(check, saved)} Start a fresh session from it (clears this chat, then resumes the handoff with your message), or send here anyway?`, {
+            header: 'Cold cache',
+            options: [FRESH, 'Send', 'Cancel'],
+          })
+        : await $.ui.ask(`${coldText(check)} Send anyway?`, { header: 'Cold cache', options: ['Send', 'Cancel'] })
     } catch {
       // Dismissed: treat as Cancel.
     }
     if (answer === 'Send') return next(e)
+    if (answer === FRESH && saved) {
+      void resumeFresh($, saved, e.text)
+      return { drop: `pilot-light: starting a fresh session from the handoff ${saved}; your message goes with it.` }
+    }
     await $.prompt.fill({ text: e.text }).catch(() => undefined)
     return { drop: 'pilot-light: not sent, the prompt cache is cold. Your message is back in the prompt box.' }
   })
@@ -702,16 +1006,30 @@ export const register: Register = on => {
 
   on('command.run', { command: 'handoff' }, async ($, e) => {
     if (!ctl) return { text: 'pilot-light is starting.' }
-    const text = await ctl.handoff(e.args.trim() || undefined)
+    const text = await ctl.handoff(e.args.trim() || undefined, false)
     await loadHandoffs($)
     return { text }
   })
 
   on('command.run', { command: 'handoffs' }, async ($, e) => {
-    const word = e.args.trim().toLowerCase()
-    if (word && word !== 'all') return { text: 'Usage: /handoffs [all]' }
-    const placed = await openHandoffs($, { scope: word === 'all' ? 'all' : 'here' }).catch(() => null)
-    if (placed && !placed.isPlaced) return { text: `pilot-light: the Handoffs panel is open but not shown here (${placed.reason}).` }
+    const cmd = parseHandoffsCommand(e.args)
+    if (cmd.kind === 'resume') {
+      const pool = lastListed.length > 0 ? lastListed : (await listed($, 'tree', '')).map(h => h.path)
+      const list = (await listed($, 'all', '')).filter(h => pool.includes(h.path)).sort((a, b) => pool.indexOf(a.path) - pool.indexOf(b.path))
+      const h = pickHandoff(list, cmd.pick)
+      if (!h) return { text: `pilot-light: no handoff ${cmd.pick || 'to resume'} here. /handoffs list shows them, numbered.` }
+      void resumeFresh($, h.path)
+      return { text: `pilot-light: starting a fresh session from ${h.path}.` }
+    }
+    // A phone or web client over Remote Control sees no panel: the list comes back as text, with a tap to resume.
+    const isRemote = e.origin.kind === 'bridge'
+    if (cmd.kind === 'list' || isRemote) {
+      const { text, list } = await handoffsText($, cmd.scope, cmd.query)
+      if (isRemote) void offerResume($, list)
+      return { text }
+    }
+    const placed = await openHandoffs($, cmd).catch(() => null)
+    if (placed && !placed.isPlaced) return { text: `${(await handoffsText($, cmd.scope, cmd.query)).text}\n\n(The Handoffs panel isn't shown here: ${placed.reason}.)` }
     return { text: 'pilot-light: Handoffs open.' }
   })
 
@@ -720,15 +1038,19 @@ export const register: Register = on => {
     const v = await read($, view)
     const all = await read($, handoffs)
     const cwd = await $.session.cwd()
-    const home = (await $.process.hookEnv()).HOME
+    const home = await $.env.get('HOME')
     const now = await $.clock.now()
     const width = e.props.bodyColumns
+    const layout = layoutOf(width)
+    if (v.isHelpOpen) return paneHelp($, els, { width, layout })
+    const list = inScope(all, v.scope, cwd).filter(h => matchesQuery(h, v.query, cwd, home))
+    const d: PaneData = { all, list, counts: scopeCounts(all, cwd), v, cwd, home, now, width, layout }
     const open = v.openPath ? all.find(h => h.path === v.openPath) : undefined
     if (open) {
       const text = await $.fs.read(open.path).catch(() => null)
-      if (text !== null) return paneDoc($, els, { item: open, text, all, cwd, home, now, width, surface: e.surface })
+      if (text !== null) return paneDoc($, els, { ...d, item: open, text, surface: e.surface })
     }
-    return paneList($, els, { list: inScope(all, v.scope, cwd), all, scope: v.scope, cwd, home, now, width })
+    return paneList($, els, d)
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

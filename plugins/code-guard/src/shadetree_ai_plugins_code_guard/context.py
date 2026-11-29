@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import effective, language_of
-from .glob import matches
+from .pathglob import matches
 
 
 @dataclass

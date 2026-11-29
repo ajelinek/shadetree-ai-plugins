@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0 — 2026-11-29
+
+- Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}`, which every hook is given, instead of `~/.shadetree-ai-plugins/code-guard/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope (`--keep-data` keeps it).
+- The skill runs `doctor` and `set` with the same data folder the hooks get; run without it, they say so and change nothing.
+- `SHADETREE_AI_PLUGINS_HOME` is no longer read.
+- Tracks what happens after a report: each finding shown to Claude is checked again on the next edit of its file, and counted as fixed (with its metrics then and now) or silenced (a `code-guard: ignore` comment appeared).
+- End-of-turn summary for the user: `code-guard this turn: N flagged, N fixed, N silenced, N still open`, plus each fix's before → after.
+- New `stats` command (`--days N`, `--all`, `--json`) and skill step: totals, recent fixes and most-flagged files from `state/events.jsonl`.
+- New mod (`hooks/register.tsx`, a TypeScript hooks module beside the Python hooks): the end-of-turn summary shows as a toast in Claude Code instead of a chat line, falling back to the chat where the mod doesn't run. `report.turn_summary` is now `toast` (default), `chat` or `off`.
+- New `/code-guard-stats` panel: the `stats` numbers drawn beside the chat, with this project / all projects and 7 / 30 / 90 days, kept out of the conversation.
+- Hooks and the skill's command run Python with `-P`, so a file in the project named like a standard-library module (`glob.py`, `json.py`) no longer crashes the hook before it can fail open. The internal `glob` module is renamed `pathglob`.
+
 ## 0.4.0 — 2026-11-28
 
 - Data moves back to one ShadeTree root, `~/.shadetree-ai-plugins/code-guard/`, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). Earlier data is not moved; the plugin starts fresh.

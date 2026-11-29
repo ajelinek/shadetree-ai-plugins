@@ -1,6 +1,6 @@
 ---
 name: code-guard
-description: Explains and configures the code-guard hook that reports complexity and duplicate-code findings on code Claude writes. Use when a message begins "code-guard:", when the user asks to tune, silence, tighten or turn off complexity or duplication checks, or asks how code-guard is configured or whether it is set up.
+description: Explains and configures the code-guard hook that reports complexity and duplicate-code findings on code Claude writes. Use when a message begins "code-guard:", when the user asks to tune, silence, tighten or turn off complexity or duplication checks, asks how code-guard is configured or whether it is set up, or asks whether code-guard is working, what it has caught, or what Claude fixed because of it.
 ---
 
 # code-guard
@@ -20,6 +20,11 @@ code-guard: 2 findings in src/billing/invoice.ts
 - **End of turn (Stop):** duplicate blocks between files touched this turn and the rest of the
   project. At Stop, findings shown at `context` are a notice to the user; only `block` makes
   Claude keep working (at most once per turn).
+- **End-of-turn summary**, shown to the user:
+  `code-guard this turn: 2 flagged, 1 fixed, 1 silenced, 1 still open`, then one line per fix
+  with the metrics at the first report and now (`CCN 19, params 8 → CCN 7, params 3`, or
+  `→ removed` when the function is gone). `silenced` means a `code-guard: ignore` comment was
+  added, not a fix; its before → after still shows any metrics the rewrite improved. It says a fix happened after a report, not that the report caused it.
 - **Fix it** by splitting by responsibility, using early returns, or extracting a shared helper.
   Do not fix by deleting behavior or adding blanket ignores.
 - **Silence one finding** with `code-guard: ignore` in a comment on or just above the function or
@@ -28,7 +33,7 @@ code-guard: 2 findings in src/billing/invoice.ts
 ## Configuring
 
 Layers, later wins: plugin defaults, user
-`~/.shadetree-ai-plugins/code-guard/config.json`, project
+`config.json` in Claude's data folder for this plugin (`doctor` prints it), project
 `<project>/.claude/code-guard.json` (commit it), local `<project>/.claude/code-guard.local.json`
 (gitignore it), env `CODE_GUARD_LEVEL`. All layers are JSON objects; maps merge, lists replace.
 
@@ -53,7 +58,10 @@ Layers, later wins: plugin defaults, user
 - `checks.complexity.nloc` is function length and `file_nloc` whole-file length, in non-comment
   lines; `nesting` and `cognitive` are off by default.
 - `checks.duplication.compare_scope`: `project` | `touched`. `report.log_file`: a project-relative
-  path such as `.claude/code-guard.log.md`; empty is off.
+  path such as `.claude/code-guard.log.md`; empty is off. `report.turn_summary`: `toast` (default:
+  a toast where code-guard's mod runs, else a chat line), `chat` (always a chat line) or `off`
+  (history for `stats` is still kept). Either way the summary is for the user and never reaches
+  you.
 
 Levels map severity to action: `off` nothing; `info` warnings logged, errors told to Claude;
 `warn` both told to Claude; `strict` errors block (Claude must address them).
@@ -63,12 +71,11 @@ Full key list with defaults: `../../src/shadetree_ai_plugins_code_guard/defaults
 
 ## Running the command
 
-Both steps below run the hook's own package, the same way the hooks do. Run from the user's
-project directory, with `<plugin>` being the folder two levels above this skill's directory (the
-one holding `pyproject.toml`):
+The steps below run the hook's own package, the same way the hooks do, with the same data
+folder the hooks are given. Run it from the user's project directory, exactly as written:
 
 ```sh
-uv run --project <plugin> --locked --quiet python -m shadetree_ai_plugins_code_guard <command>
+CLAUDE_PLUGIN_DATA="${CLAUDE_PLUGIN_DATA}" uv run --project "${CLAUDE_PLUGIN_ROOT}" --locked --quiet python -P -m shadetree_ai_plugins_code_guard <command>
 ```
 
 ## Check setup
@@ -79,6 +86,17 @@ up, run `doctor`. It prints the plugin home, each config layer (`user`, `project
 any config warnings. Exit 1 means a layer is invalid: show the user the problem; it is ignored
 until fixed. If `uv` itself is missing, the SessionStart hook has already said how to install it.
 `doctor` changes no settings or data.
+
+## Showing what it caught
+
+When the user asks whether code-guard is doing anything, what it has caught, or what was fixed
+because of it, run `stats` (last 30 days in this project), `stats --days 7`, or `stats --all`
+(every project). It prints totals (flagged, fixed, silenced, unresolved), the same per check,
+the most recent fixes with before → after metrics, the most-flagged files, and the history
+file's path. Relay the numbers plainly; "fixed" means the finding went away after it was
+reported. `stats` changes nothing. When the user only wants to look at the numbers, tell them
+`/code-guard-stats` opens a stats panel beside the chat (Claude Code) that keeps them out of
+the conversation.
 
 ## Changing a setting
 
