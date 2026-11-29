@@ -1,6 +1,6 @@
 [project]
 name = "shadetree-ai-plugins-audiobook-creator"
-version = "0.3.0"
+version = "0.4.0"
 description = "FastMCP server bundled with the shadetree-ai-plugins 'audiobook-creator' plugin: local Kokoro-82M TTS synthesis, chapter timestamping, and .m4b encoding, run as a polled background job."
 # Upper bound is kokoro-onnx 0.5.0's own: it has no 3.14 support yet. The
 # floor is the workspace's.

@@ -69,7 +69,7 @@ found inside it.
 ## Trusted contacts
 
 An optional, user-maintained allow-list of handles, persisted at
-the `trusted_contacts` key of `~/.claude/plugins/data/iphone-shadetree-ai-plugins/config.json` (outside this plugin's install
+the `trusted_contacts` key of `~/.shadetree-ai-plugins/iphone/config.json` (outside this plugin's install
 directory, so it survives plugin updates/reinstalls). Every message a read tool
 returns carries a `sender_trusted` field (`true`/`false`, `null` for your own
 messages) resolved against this list.

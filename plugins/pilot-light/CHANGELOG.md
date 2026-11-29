@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 — 2026-11-28
+
+- Data moves back to one ShadeTree root, `~/.shadetree-ai-plugins/pilot-light/`, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). Earlier data is not moved; the plugin starts fresh.
+- The folder now stays when you uninstall the plugin; delete it to remove your data.
+- The handoff chip moves to a second line of the band, shown only when another session's handoff is waiting, so the first line keeps to the gauges.
+
 ## 0.8.0 — 2026-11-28
 
 - Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/pilot-light-shadetree-ai-plugins/`), instead of `~/.shadetree-ai-plugins/pilot-light/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope.

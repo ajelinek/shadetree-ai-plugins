@@ -70,7 +70,7 @@ def check_setup(download: bool = True) -> dict[str, Any]:
 
     Call this before writing a script. The model is ~120MB across two files
     and is fetched once per machine into
-    ~/.claude/plugins/data/audiobook-creator-shadetree-ai-plugins/cache/models/,
+    ~/.shadetree-ai-plugins/audiobook-creator/cache/models/,
     which lives outside the plugin directory so it survives plugin updates.
     Every run after the first is fully offline.
 

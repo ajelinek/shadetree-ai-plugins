@@ -4,6 +4,8 @@ Flag mail that needs action, archive mail under your retention policy, and move 
 
 ## Prerequisites
 
+Install the `storage` plugin from the same marketplace. Zero Inbox keeps its retention policy through storage's tools, so Claude needs no access to the folder itself. storage needs `uv` on `PATH`.
+
 Connect the mailbox you want to manage. Scans and previews use read access. Applying changes requires a connector that can label, archive, or move mail to recoverable trash, depending on the workflow. [Mailbox capabilities](skills/zero-inbox/references/mail-connectors.md)
 
 ## Install
@@ -26,9 +28,9 @@ Add `--dry-run` to `process` or `cleanup` to preview changes.
 
 ## Your data
 
-Everything this plugin keeps is in Claude's data folder for it,
-`~/.claude/plugins/data/zero-inbox-shadetree-ai-plugins/`:
+Everything this plugin keeps is in its folder under the ShadeTree root,
+`~/.shadetree-ai-plugins/zero-inbox/`:
 
-- `config.json` — the retention policy (`accounts`). Nothing is kept in `state/`, `cache/`, or `logs/`.
+- `config.json` — the retention policy (`accounts`), read and written through the `storage` plugin. Nothing is kept in `state/`, `cache/`, or `logs/`.
 
-Claude deletes this folder when you uninstall the plugin from its last scope.
+The folder stays when you uninstall the plugin; delete it to remove your data.

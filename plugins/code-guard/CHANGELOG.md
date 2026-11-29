@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 — 2026-11-28
+
+- Data moves back to one ShadeTree root, `~/.shadetree-ai-plugins/code-guard/`, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). Earlier data is not moved; the plugin starts fresh.
+- The folder now stays when you uninstall the plugin; delete it to remove your data.
+
 ## 0.3.0 — 2026-11-28
 
 - Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/code-guard-shadetree-ai-plugins/`), instead of `~/.shadetree-ai-plugins/code-guard/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope.

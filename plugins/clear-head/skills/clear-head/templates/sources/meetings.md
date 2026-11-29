@@ -15,8 +15,8 @@ transcript_lookback> through the start of the run.
 
 Item: key kind = meeting, id = meeting event ID, rev = transcript ID.
 A meeting with no transcript yet is not an item and doesn't block the checkpoint. A later
-run picks it up. A meeting that leaves the lookback with no transcript is reported once, then recorded with
-`gtd-state record <source> <id> none no-transcript` so it isn't reported again.
+run picks it up. A meeting that leaves the lookback with no transcript is reported once, then recorded in the
+source's seen file with rev `none` and disposition `no-transcript` so it isn't reported again.
 
 Use meeting-recap only to extract action items and commitments involving the user.
 Decline its offer to save, send, or post anything.

@@ -1,6 +1,6 @@
 [project]
 name = "shadetree-ai-plugins-career-navigator"
-version = "0.3.0"
+version = "0.4.0"
 description = "FastMCP server bundled with the shadetree-ai-plugins 'career-navigator' plugin: conversational RIASEC profiling and local O*NET occupation matching for a high school student."
 requires-python = ">=3.12"
 dependencies = [

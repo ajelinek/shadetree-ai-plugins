@@ -40,7 +40,8 @@ def test_store_defaults_to_state_dir_in_wal_mode(tmp_path):
     store = Store()
     try:
         assert store.root == _home(tmp_path) / "state"
-        assert (store.root / "history.sqlite3").exists()
+        assert store.db_path == store.root.parent / "db" / "history.sqlite3"
+        assert store.db_path.exists()
         assert store.db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     finally:
         store.close()

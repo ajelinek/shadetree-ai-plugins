@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 2026-11-28
+
+- Data moves back to one ShadeTree root, `~/.shadetree-ai-plugins/website-health/`, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). Earlier data is not moved; the plugin starts fresh.
+- The folder now stays when you uninstall the plugin; delete it to remove your data.
+- The metric history database moves to `db/history.sqlite3` (was `state/history.sqlite3`). Raw snapshots stay in `state/raw/`.
+
 ## 0.3.0 — 2026-11-28
 
 - Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/website-health-shadetree-ai-plugins/`), instead of `~/.shadetree-ai-plugins/website-health/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope.

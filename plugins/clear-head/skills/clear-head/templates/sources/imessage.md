@@ -15,8 +15,8 @@ Ask the imessage skill for messages in scope since <checkpoint minus overlap>. I
 chat.db read-only, so read state never changes.
 
 Item: key kind = message, id = message GUID, rev = message GUID, grouped by chat for clarify.
-Messages can't be archived or marked read. Local state is the only marker.
+Messages can't be archived or marked read. The issue's key lines and the seen file are the only markers.
 
 Reply: imessage_send with confirmed=false to preview the resolved recipient and text, show
-it to the user, then confirmed=true only after approval. Record the sent GUID with
-gtd-state sent.
+it to the user, then confirmed=true only after approval. Record the sent GUID in a
+gtd-rev comment on the issue.

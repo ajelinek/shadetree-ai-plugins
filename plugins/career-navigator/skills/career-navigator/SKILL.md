@@ -24,7 +24,7 @@ student. The actual interview and career conversation happen in-chat — this
 skill's `career_*` MCP tools only validate and persist what you've already
 inferred, and search/rank the bundled local O*NET 30.3-derived dataset (923
 occupations). No accounts, no hosting: the student's state lives in two
-local JSON files under `~/.claude/plugins/data/career-navigator-shadetree-ai-plugins/` (`state/student_profile.json`
+local JSON files under `~/.shadetree-ai-plugins/career-navigator/` (`state/student_profile.json`
 and `state/student_preferences.json`), and the `career_*`
 tools/bundled dataset never call the network. That's about this plugin's
 own tools, not the whole conversation — use your regular web search tool
@@ -42,7 +42,7 @@ static snapshot can't have; see "Filling gaps with web search" below.
   not a replacement for them.
 - **Single student, single machine.** No accounts, no multi-student
   switching, no sync across devices this phase — deleting
-  `~/.claude/plugins/data/career-navigator-shadetree-ai-plugins/` loses all history.
+  `~/.shadetree-ai-plugins/career-navigator/` loses all history.
 - **No live O*NET data.** The bundled dataset is a fixed snapshot (see
   [references/onet-data.md](references/onet-data.md)) — it won't reflect
   O*NET updates released after this plugin was built, and only covers the
@@ -283,7 +283,7 @@ commitment"), not as a default filter.
   is a simple two-code overlap heuristic, not a learned preference model — it
   will occasionally deprioritize something the student would actually like.
 - Single student, single machine, no encryption at rest — the two state
-  files are plain JSON under `~/.claude/plugins/data/career-navigator-shadetree-ai-plugins/`.
+  files are plain JSON under `~/.shadetree-ai-plugins/career-navigator/`.
 
 See [references/riasec-interview.md](references/riasec-interview.md) for the
 full question bank (with RIASEC tags) and more tone examples, and

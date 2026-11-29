@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4 — 2026-11-28
+
+- Sources reference: the data-folder note names the new `~/.shadetree-ai-plugins/` root.
+
 ## 0.2.3 — 2026-11-27
 
 - README: data and install sections. The transcript-saving offer names the location as the user's choice; the plugin keeps nothing in `~/.shadetree-ai-plugins/meeting-recap/`.

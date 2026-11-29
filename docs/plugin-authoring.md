@@ -94,11 +94,11 @@ skipping it entirely is fine.
 Plugin-home helpers (layout and rules: CLAUDE.md, "State, config, and
 secrets"):
 
-- `paths.plugin_home(name)` — `$SHADETREE_AI_PLUGINS_HOME/<name>` if
-  set (tests point it at a temp dir), else `$CLAUDE_PLUGIN_DATA`, else
-  `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins/data/<name>-shadetree-ai-plugins`.
-  Not created.
-- `paths.state_dir(name)` — the plugin home, created with mode 0700. `paths.data_dir(name, "state" | "cache" | "logs")`
+- `paths.plugins_root()` — `$SHADETREE_AI_PLUGINS_HOME` if set (tests
+  point it at a temp dir), else `~/.shadetree-ai-plugins`. Not created.
+- `paths.plugin_home(name)` — `<root>/<name>`. Not created.
+- `paths.state_dir(name)` — the plugin home, created with mode 0700 (a root it
+  creates is 0700 too). `paths.data_dir(name, "state" | "cache" | "logs" | "db")`
   and `paths.config_path(name)` (`<home>/config.json`) sit inside it.
   `logging.get_logger(name, home="<plugin dir name>")` writes to
   `<home>/logs/<name>.log`; always pass `home` so the log lands in the

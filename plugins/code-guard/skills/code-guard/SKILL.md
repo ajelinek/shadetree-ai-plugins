@@ -28,7 +28,7 @@ code-guard: 2 findings in src/billing/invoice.ts
 ## Configuring
 
 Layers, later wins: plugin defaults, user
-`~/.claude/plugins/data/code-guard-shadetree-ai-plugins/config.json`, project
+`~/.shadetree-ai-plugins/code-guard/config.json`, project
 `<project>/.claude/code-guard.json` (commit it), local `<project>/.claude/code-guard.local.json`
 (gitignore it), env `CODE_GUARD_LEVEL`. All layers are JSON objects; maps merge, lists replace.
 

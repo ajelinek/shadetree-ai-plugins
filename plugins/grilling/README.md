@@ -27,7 +27,7 @@ to start an interview.
 
 ## Your data
 
-This plugin stores nothing; there is no `~/.claude/plugins/data/grilling-shadetree-ai-plugins/` folder.
+This plugin stores nothing; there is no `~/.shadetree-ai-plugins/grilling/` folder.
 
 ## What it does
 

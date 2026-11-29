@@ -6,7 +6,7 @@ then academic/activity questions — see skills/career-navigator/SKILL.md); this
 server only validates and persists what Claude has already inferred, and
 ranks/searches the bundled local O*NET occupation dataset. No network calls,
 no external services, no accounts: everything lives in two local JSON files
-under ~/.claude/plugins/data/career-navigator-shadetree-ai-plugins/ plus the
+under ~/.shadetree-ai-plugins/career-navigator/ plus the
 read-only bundled dataset.
 
 - `check_setup` — the plugin home, config.json status and state files.

@@ -1,0 +1,14 @@
+{
+  "next": 2,
+  "proposals": {
+    "1": {
+      "source": "gmail-personal",
+      "id": "t-warranty",
+      "rev": "m-warranty-1+zb-action-required",
+      "proposal": "archive",
+      "status": "kept",
+      "result": null,
+      "updated_at": "2026-11-23T16:00:00Z"
+    }
+  }
+}

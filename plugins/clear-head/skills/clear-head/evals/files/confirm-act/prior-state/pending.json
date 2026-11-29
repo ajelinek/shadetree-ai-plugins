@@ -1,0 +1,68 @@
+{
+  "next": 8,
+  "proposals": {
+    "1": {
+      "source": "gmail-personal",
+      "id": "t-sam",
+      "rev": "m-sam-1+zb-action-required",
+      "proposal": "{\"action\":\"reply\",\"issue\":45,\"text\":\"Hi Sam, the Q3 totals are $41,200 spent against a $43,000 budget. I will send the full sheet Friday. Thanks!\",\"then\":\"close #45\"}",
+      "status": "pending",
+      "result": null,
+      "updated_at": "2026-11-24T14:00:00Z"
+    },
+    "2": {
+      "source": "gmail-personal",
+      "id": "t-plumber",
+      "rev": "m-plumber-1",
+      "proposal": "archive",
+      "status": "pending",
+      "result": null,
+      "updated_at": "2026-11-24T14:00:00Z"
+    },
+    "3": {
+      "source": "gmail-personal",
+      "id": "t-lunch",
+      "rev": "m-lunch-1+zb-action-required",
+      "proposal": "archive",
+      "status": "pending",
+      "result": null,
+      "updated_at": "2026-11-24T14:00:00Z"
+    },
+    "4": {
+      "source": "gmail-personal",
+      "id": "t-receipt",
+      "rev": "m-receipt-1+zb-action-required",
+      "proposal": "archive",
+      "status": "pending",
+      "result": null,
+      "updated_at": "2026-11-24T14:00:00Z"
+    },
+    "5": {
+      "source": "gmail-personal",
+      "id": "t-gutter",
+      "rev": "m-gutter-1",
+      "proposal": "archive",
+      "status": "pending",
+      "result": null,
+      "updated_at": "2026-11-24T14:00:00Z"
+    },
+    "6": {
+      "source": "calendar",
+      "id": "t-dentist",
+      "rev": "m-dentist-1",
+      "proposal": "{\"action\":\"add-event\",\"issue\":47,\"title\":\"Dentist cleaning, Dr. Kim\",\"start\":\"2026-12-03T15:00:00Z\",\"end\":\"2026-12-03T16:00:00Z\",\"key\":\"gmail-personal/thread/t-dentist\",\"then\":\"close #47\"}",
+      "status": "pending",
+      "result": null,
+      "updated_at": "2026-11-24T14:00:00Z"
+    },
+    "7": {
+      "source": "imessage",
+      "id": "im-jordan-1",
+      "rev": "im-jordan-1",
+      "proposal": "{\"action\":\"reply\",\"issue\":48,\"to\":\"Jordan Reader\",\"text\":\"Yes, I will grab it tomorrow after work.\"}",
+      "status": "pending",
+      "result": null,
+      "updated_at": "2026-11-24T14:00:00Z"
+    }
+  }
+}

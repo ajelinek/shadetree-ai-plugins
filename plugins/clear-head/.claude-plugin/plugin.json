@@ -1,6 +1,6 @@
 {
   "name": "clear-head",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Clear Head runs the Getting Things Done method across your configured sources (email, Teams, meetings, iMessage, GitHub, calendar) and keeps the task queue as GitHub issues in a private environment repo. Capture, cleanup, weekly review, and engage modes, with every source change proposed and approved before it happens.",
   "author": {
     "name": "ajelinek"
@@ -8,5 +8,6 @@
   "homepage": "https://github.com/ajelinek/shadetree-ai-plugins",
   "repository": "https://github.com/ajelinek/shadetree-ai-plugins",
   "license": "MIT",
+  "dependencies": ["storage"],
   "keywords": ["clear-head", "gtd", "getting-things-done", "tasks", "github-issues", "weekly-review", "shadetree-ai-plugins"]
 }

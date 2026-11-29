@@ -7,6 +7,11 @@
   },
   "plugins": [
     {
+      "name": "storage",
+      "source": "./plugins/storage",
+      "description": "One local broker for every ShadeTree plugin's saved data: skills read and write their config and state in ~/.shadetree-ai-plugins/<plugin>/ through MCP tools (JSON documents, JSON-lines logs, read-only SQL on SQLite), so no folder access needs granting. Required by zero-inbox and clear-head. Requires uv."
+    },
+    {
       "name": "iphone",
       "source": "./plugins/iphone",
       "description": "Read (and send) iMessage history, read Mac/iPhone call history (cellular + FaceTime), and look up Contacts — all locally on this Mac. macOS only; requires Full Disk Access."
@@ -59,7 +64,7 @@
     {
       "name": "clear-head",
       "source": "./plugins/clear-head",
-      "description": "Clear Head runs the Getting Things Done method across your configured sources (email, Teams, meetings, iMessage, GitHub, calendar) and keeps the task queue as GitHub issues in a private environment repo. Capture, cleanup, weekly review, and engage modes; sources are read-only until you approve each proposed reply, event, archive, or trash. Skills-only; needs the GitHub CLI and sqlite3."
+      "description": "Clear Head runs the Getting Things Done method across your configured sources (email, Teams, meetings, iMessage, GitHub, calendar) and keeps the task queue as GitHub issues in a private environment repo. Capture, cleanup, weekly review, and engage modes; sources are read-only until you approve each proposed reply, event, archive, or trash. Skills-only; needs the GitHub CLI and the storage plugin."
     },
     {
       "name": "pilot-light",

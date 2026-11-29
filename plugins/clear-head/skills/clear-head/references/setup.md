@@ -15,7 +15,7 @@ Keep every source read-only throughout setup and doctor. Doctor changes nothing 
 4. **Initial scan window.** Ask once how far back the first scan should look, default 1 month. Record it per source: `since` for queue scopes, `initial_window` for checkpoint scopes.
 5. **Context.** Create `context/focus.md`, `context/roles.md`, and `context/contacts.yml` from the user's answers. Keep them short. Offer to fill contacts from the people who appear most in the sources, and let the user set priorities.
 6. **Save.** Write `gtd.yml` from [the template](../templates/gtd.yml), commit, and push. Re-read the files to verify.
-7. **Schedule.** Offer a local scheduled task on the Mac, such as `/clear-head capture --scheduled` every two hours. GTD runs only on the Mac that holds local state. Scheduled runs need the connectors and, for iMessage, Full Disk Access with no one present. Report this as unverified until a scheduled run succeeds.
+7. **Schedule.** Offer a local scheduled task on the Mac, such as `/clear-head capture --scheduled` every two hours. GTD runs only on the Mac that holds the local state documents. Scheduled runs need the connectors and, for iMessage, Full Disk Access with no one present. Report this as unverified until a scheduled run succeeds.
 8. **Report.** End with the three [report sections](#report-sections). Setup also says whether scheduling was set up or declined.
 
 ## Report sections
@@ -34,9 +34,9 @@ Check, without changing anything:
 - `gtd.yml` parses and every listed source file exists and has the fields `type`, `adapter`, `scope`, and `actions`.
 - Each adapter still answers a read-only probe for the recorded account and scope.
 - Each listed action is still exposed by the adapter.
-- Whether this environment already has local state: it appears in `gtd-state envs`. Check this before `path`, which creates the database when it is missing.
-- The state database in use, from `gtd-state path`, and whether it existed before this check.
-- Local state opens, and the lock is free or held by a live run (`gtd-state lock status`).
+- The storage plugin's `storage_*` tools answer. If they are missing, report it under Missing with the fix: install the storage plugin.
+- Whether this environment already has local state: `state/<env>/env.json` exists, as [state](state.md) describes. Doctor only reads, so it creates nothing when it is missing.
+- The lock is free or held by a live run, from its [status](state.md#run-lock).
 
 Report in the three [report sections](#report-sections).
 

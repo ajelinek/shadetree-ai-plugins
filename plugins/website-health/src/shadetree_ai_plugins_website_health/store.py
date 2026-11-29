@@ -1,4 +1,4 @@
-"""SQLite history store plus raw snapshots, under ``<plugin home>/state/``.
+"""SQLite history in ``<plugin home>/db/history.sqlite3``, raw snapshots in ``state/raw/``.
 
 Rows are keyed by (site, metric, dim, period_end, grain). ``metric`` is
 ``<source>.<name>``; ``dim`` is "" for site totals or e.g. ``page=/pricing``.
@@ -22,6 +22,8 @@ from shadetree_ai_plugins_common.paths import data_dir
 from shadetree_ai_plugins_common.storage import connect_sqlite, write_text_atomic
 
 from .home import PLUGIN
+
+DB_NAME = "history.sqlite3"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS metrics (
@@ -78,9 +80,11 @@ def now_iso() -> str:
 
 class Store:
     def __init__(self, root: Path | None = None):
+        """`root` is the state folder (raw snapshots); the database goes in its sibling `db/`."""
         self.root = root or data_dir(PLUGIN, "state")
         self.root.mkdir(parents=True, exist_ok=True)
-        self.db = connect_sqlite(self.root / "history.sqlite3")
+        self.db_path = (data_dir(PLUGIN, "db") if root is None else root.parent / "db") / DB_NAME
+        self.db = connect_sqlite(self.db_path)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
 

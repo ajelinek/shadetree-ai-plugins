@@ -23,6 +23,6 @@ Based on the [GTD Weekly Review](https://gettingthingsdone.com/wp-content/upload
 9. **Weekly priorities.** Close last week's `priority` issues with how they went. Ask for this week's and open one `priority` issue each.
 10. **Focus.** Compare the week's new work against `context/focus.md` and `context/roles.md`. When incoming work keeps landing outside the current focus areas, open an issue proposing a focus change. Don't edit the focus files without approval.
 
-Release the lock while waiting for the user and take it again before writing, as [actions](actions.md#confirm) describes. After `lock release`, drop `GTD_RUN_TOKEN` from every later call, including `pending set` and `pending edit`, until the next `lock take` gives a new token. A call that still carries the released token fails as lease lost, and the user's answer is never saved. Save each approval before acting on it. Change status as [repo](repo.md#labels) describes, so an issue never carries two status labels.
+Release the lock while waiting for the user and take it again before writing, as [actions](actions.md#confirm) describes. Save each answer to `pending.json` as soon as the user gives it, which needs no lock, and before acting on it. Change status as [repo](repo.md#labels) describes, so an issue never carries two status labels.
 
 Finish with a short summary: issues closed, created, and moved, projects still missing a next action, follow-ups proposed, and this week's priorities.

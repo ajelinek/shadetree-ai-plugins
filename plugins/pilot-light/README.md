@@ -1,11 +1,12 @@
 # pilot-light
 
-A one-row band above the Claude Code prompt that shows how much room you have
+A band above the Claude Code prompt that shows how much room you have
 left. It also helps you keep your prompt cache from going cold while you're
 away.
 
 ```
-ctx 42%  │  5h 63% 2h14m  │  7d 28% 3d4h12m  │  cache 41m [ Keep warm ▾ ] [ 2½h ▾ ] until 4:35  │  [ H ] ↩ 2h · auth-refresh ◐
+ctx 42%  │  5h 63% 2h14m  │  7d 28% 3d4h12m  │  cache 41m [ Keep warm ▾ ] [ 2½h ▾ ] until 4:35  │  [ H ]
+↩ 2h · auth-refresh ◐
 ```
 
 | Gauge | What it shows |
@@ -68,7 +69,7 @@ is running are never held back. Closing the dialog counts as Cancel.
 ## Settings
 
 Settings live in the plugin home's `config.json`
-(`~/.claude/plugins/data/pilot-light-shadetree-ai-plugins/config.json`, see **Your data**), the
+(`~/.shadetree-ai-plugins/pilot-light/config.json`, see **Your data**), the
 same file in Claude Code and any other host on this Mac. You don't need to
 open it:
 
@@ -109,7 +110,7 @@ percentage: leave room, since a turn that reaches 100% stops before the
 handoff can be written.
 
 ```
-~/.claude/plugins/data/pilot-light-shadetree-ai-plugins/state/handoffs/YYYY-MM/handoff-YYYYMMDD-HHMMSS-<slug>.md
+~/.shadetree-ai-plugins/pilot-light/state/handoffs/YYYY-MM/handoff-YYYYMMDD-HHMMSS-<slug>.md
 ```
 
 Each handoff opens with a short header the model writes (`slug`, `status`,
@@ -143,17 +144,18 @@ Handoffs · ~/code/app and below · 3
 - **Resume** (`r`) picks up that snapshot in this session, even when a newer
   one exists. **Copy path** (`c`) copies the file's path. **Delete** (`d`)
   removes the file at once: it doesn't go to the Trash and can't be undone.
-- **The band chip** (`↩ 2h · auth-refresh ◐`) shows the newest handoff another
-  session wrote under this folder, and opens it straight in the panel. It
-  stops showing one you resumed here.
+- **The band chip** (`↩ 2h · auth-refresh ◐`), on the band's second line, shows
+  the newest handoff another session wrote under this folder, and opens it
+  straight in the panel. It stops showing one you resumed here, and the line
+  goes away when there's no handoff to show.
 
 The files are plain Markdown with a frontmatter header, so you can grep or
 query them later.
 
 ## Your data
 
-Everything this plugin keeps is in Claude's data folder for it,
-`~/.claude/plugins/data/pilot-light-shadetree-ai-plugins/`:
+Everything this plugin keeps is in its folder under the ShadeTree root,
+`~/.shadetree-ai-plugins/pilot-light/`:
 
 - `config.json` — the settings (`/pilot settings`, `/pilot set`)
 - `state/` — `handoffs/` (one file per handoff) and `clocks.json` (each session's cache clock)
@@ -162,7 +164,7 @@ Everything this plugin keeps is in Claude's data folder for it,
 it wins. A file that can't be read is never written
 over: pilot-light logs it once and leaves it for you to fix or remove.
 
-Claude deletes this folder when you uninstall the plugin from its last scope.
+The folder stays when you uninstall the plugin; delete it to remove your data.
 
 ## Why bother
 

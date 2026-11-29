@@ -38,19 +38,16 @@ real projects.
 
 ## Where things live
 
-`~/.claude/plugins/data/firebase-user-analytics-shadetree-ai-plugins/` (mode 0700;
-Claude's per-plugin data folder, `$CLAUDE_PLUGIN_DATA`). `check_setup`
+`~/.shadetree-ai-plugins/firebase-user-analytics/` (mode 0700). `check_setup`
 reports this `home` and whether `config.json` exists and is valid:
 
 - `config.json`: project aliases (not secret). An invalid file is never overwritten;
   configure/remove calls return an error naming it until you fix or remove it.
-- `state/users.sqlite3`: SQLite database, mode 0600, holding the cached users (emails,
+- `db/users.sqlite3`: SQLite database, mode 0600, holding the cached users (emails,
   uids, login times) **and** the counts-only history from every refresh
 - `state/exports/`: CSV exports, mode 0600
 
 `remove_project` drops one project's cached users and history. Deleting
-`state/users.sqlite3` (with any `-wal`/`-shm` files next to it) drops all cached users
+`db/users.sqlite3` (with any `-wal`/`-shm` files next to it) drops all cached users
 and all history; `refresh_users` rebuilds the users, not the history.
-Older layouts (`cache/cache.db`, or `cache.db` and `exports/` at the top of the folder)
-move into this layout once when the server starts. The folder survives uninstall;
-delete it for a clean removal.
+The folder survives uninstall; delete it for a clean removal.

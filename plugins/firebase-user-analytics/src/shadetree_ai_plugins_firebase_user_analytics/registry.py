@@ -1,8 +1,7 @@
 """Project registry and plugin home layout (non-secret).
 
-The plugin home is
-``~/.claude/plugins/data/firebase-user-analytics-shadetree-ai-plugins/``: ``config.json``
-(this registry), ``state/users.sqlite3`` (cached users and their history) and
+The plugin home is ``~/.shadetree-ai-plugins/firebase-user-analytics/``: ``config.json``
+(this registry), ``db/users.sqlite3`` (cached users and their history) and
 ``state/exports/``::
 
     {"projects": {"acme": {"projectId": "acme-prod"}}, "default": "acme"}
@@ -38,7 +37,9 @@ def config_path() -> Path:
 
 
 def db_path() -> Path:
-    return _state() / DB_NAME
+    d = data_dir(PLUGIN, "db")
+    d.chmod(0o700)
+    return d / DB_NAME
 
 
 def exports_dir() -> Path:

@@ -121,7 +121,7 @@ test('handoff writes the handoff file before the cache expires', async ($, on) =
 
   await clock.advance(56 * MINUTE)
   expect(written.length).toBe(1)
-  expect(written[0]).toMatch(/^\/home\/u\/\.claude\/plugins\/data\/pilot-light-shadetree-ai-plugins\/state\/handoffs\/\d{4}-\d{2}\/handoff-\d{8}-\d{6}-pilot-light-build\.md$/)
+  expect(written[0]).toMatch(/^\/home\/u\/\.shadetree-ai-plugins\/pilot-light\/state\/handoffs\/\d{4}-\d{2}\/handoff-\d{8}-\d{6}-pilot-light-build\.md$/)
   // One per idle stretch.
   await clock.advance(30 * MINUTE)
   expect(written.length).toBe(1)
@@ -405,6 +405,8 @@ test('the band has H for the panel and a chip for another session’s handoff un
     expect(await ui.find({ type: 'Button', key: 'handoff' })).toBeFalsy()
     expect(await ui.find({ type: 'Button', key: 'hub' })).toBeFalsy()
     expect((await ui.find({ type: 'Text', text: /auth-flow/ }))?.text).toContain('◐')
+    // The chip sits on its own second line, not among the gauges.
+    expect(await ui.find({ type: 'Box', key: 'handoff-line' })).toBeTruthy()
     await ui.unmount()
   }
 })
@@ -418,5 +420,6 @@ test('no chip for this session’s own handoff', async ($, on) => {
   await run($, 'handoff')
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Button', key: 'chip' })).toBeFalsy()
+  expect(await ui.find({ type: 'Box', key: 'handoff-line' })).toBeFalsy()
   await ui.unmount()
 })

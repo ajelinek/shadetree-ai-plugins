@@ -10,7 +10,7 @@ see scripts/vendor_common.py and docs/plugin-authoring.md for the procedure.
 from .fsutil import check_path
 from .logging import get_logger
 from .notify import notify
-from .paths import config_path, data_dir, plugin_home, state_dir
+from .paths import config_path, data_dir, plugin_home, plugins_root, state_dir
 from .secrets import delete_secret, get_secret, set_secret
 from .storage import (
     ConfigError,
@@ -39,6 +39,7 @@ __all__ = [
     "load_project_config",
     "notify",
     "plugin_home",
+    "plugins_root",
     "read_json",
     "save_config",
     "set_secret",

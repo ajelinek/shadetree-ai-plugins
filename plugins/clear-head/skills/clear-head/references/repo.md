@@ -38,28 +38,30 @@ gtd-source: gmail-personal/thread/18c2f rev=18c3a
 ```
 
 - **Source key line.** One per linked item: `gtd-source: <source>/<kind>/<id> rev=<rev>`. `<source>` is the source file's name without `.md`. The line records the rev at creation and never changes after it is written.
-- **Later revs.** Every comment GTD adds for a later rev starts with `gtd-rev: <key> <rev>`. The handled rev of an item is the newest `gtd-rev` for its key, or the key line's rev.
+- **Later revs.** Every comment GTD adds for a later rev starts with `gtd-rev: <key> <rev>`. So does the comment GTD adds after sending an approved reply, with the rev the sent message gives the item. For a source whose item is one message, such as iMessage, that is a new key, and the comment links it to the issue. The handled rev of a key is the newest `gtd-rev` for it, or the key line's rev.
 - **Projects.** Each action issue says `Part of #50` in its body. When GTD adds an action to a project, it also comments on the project naming the new issue. It never rewrites the project body, so the body rule below holds.
 - **Linked issues.** A new issue for a new message on a closed issue says `Follows #38`.
 
 ## Create or update
 
-1. Look up the key with `gtd-state key get <key>`. If it's missing, rebuild the index for it before creating anything.
-2. No issue for the key: `gh issue create --title <title> --body-file <file> --label <status>[,<type>]`. Use `--body-file` so quoting can't break the body. Record the number with `gtd-state key set` and `gtd-state record`.
-3. Issue exists, same handled rev: the item was already handled. Rebuild the local record and do nothing else.
-4. Issue exists, new rev: before commenting, check no comment already carries that `gtd-rev`, so a replay never posts twice. Then `gh issue comment <n> --body-file <file>` and `key set` the new handled rev.
+1. Look up the key in this run's [key index](#key-index).
+2. No issue for the key: `gh issue create --title <title> --body-file <file> --label <status>[,<type>]`. Use `--body-file` so quoting can't break the body. Add the new number to the index.
+3. Issue exists, same handled rev: the item was already handled. Do nothing.
+4. Issue exists, new rev: `gh issue comment <n> --body-file <file>`, starting with the `gtd-rev` line, and update the index. The index was read this run, so a comment an earlier run posted already counts as handled and is never posted twice.
 5. Adding a source key to an existing issue: re-read the body with `gh issue view <n> --json body` right before editing, append only the new key line, and write it back with `gh issue edit <n> --body-file <file>`. GTD edits bodies only to add a key, so edits from people and agents are never lost.
 6. Closing: `gh issue close <n> --comment <outcome>`.
 
-## Rebuild the key index
+## Key index
 
-When the index is missing a key, for example after state loss, page through every issue, open and closed, once per run:
+The key index maps each source key to its issue, that issue's state, and the handled rev. It is never stored. Build it once per run, right after taking the lock, from every issue, open and closed:
 
 ```
-gh issue list --repo <r> --state all --limit <above the issue count> --json number,state,body,comments
+gh issue list --repo <r> --state all --limit 5000 --json number,state,body,comments \
+  --jq '.[] | .number as $n | .state as $s | (.body, .comments[].body) | split("\n")[]
+        | select(startswith("gtd-source: ") or startswith("gtd-rev: ")) | "\($n) \($s) \(.)"'
 ```
 
-Match `gtd-source:` lines and `gtd-rev:` comments locally and load them with `gtd-state key set`. Get the issue count first from `gh api repos/<r> --jq .open_issues_count` plus closed issues, or use a generous limit such as 5000. Avoid `gh search`, which lags and is rate limited.
+Each output line is `<issue> <state> gtd-source: <key> rev=<rev>` or `<issue> <state> gtd-rev: <key> <rev>`, oldest first within an issue. The handled rev of a key is its last `gtd-rev` line, or its `gtd-source` rev when it has none. Raise `--limit` above the repo's issue count when it nears 5000. Avoid `gh search`, which lags and is rate limited. Add each issue the run creates or comments on to the index as you go.
 
 ## Queries
 

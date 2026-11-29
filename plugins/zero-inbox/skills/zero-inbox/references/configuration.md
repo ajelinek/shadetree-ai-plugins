@@ -1,6 +1,6 @@
 # Retention configuration
 
-The policy lives in the plugin home, `~/.claude/plugins/data/zero-inbox-shadetree-ai-plugins/config.json`, under its top-level `accounts` key. Scheduled workflows read it from the same place. Preserve any other top-level keys. Use the selected account's current `labels` as the retention policy.
+The policy lives in the plugin home, `~/.shadetree-ai-plugins/zero-inbox/config.json`, under its top-level `accounts` key. Reach it only through the storage plugin's tools, never with file or shell tools: read it with `storage_get` (`plugin: "zero-inbox"`, `path: "config.json"`). Scheduled workflows read it the same way. If the `storage_*` tools are missing, stop and tell the user to install the `storage` plugin from the same marketplace. Preserve any other top-level keys. Use the selected account's current `labels` as the retention policy.
 
 ## File shape
 
@@ -14,4 +14,4 @@ Reject malformed JSON, duplicate keys or accounts, and missing or invalid policy
 
 ## Save
 
-Create the `zero-inbox` home with owner-only access (`chmod 700`) if it is missing. Write JSON with two-space indentation to a temporary file in the same directory, then rename it over `config.json`, so a second host never reads a half-written file.
+Save with `storage_patch` (`plugin: "zero-inbox"`, `path: "config.json"`, `changes: {"accounts": [...]}`), passing `if_rev` set to the `rev` from the read the change is based on. The patch replaces only `accounts` and keeps every other top-level key. On `conflict: true`, apply the change to the returned `data` and retry with its `rev`. The broker creates the home, writes atomically, and keeps a second session from overwriting the change.

@@ -57,37 +57,48 @@ adding a server later is a version bump, removing one is a migration.
 ## State, config, and secrets — one pattern for every shape
 
 Every plugin (server, hook, mod, skills-only) stores **all** its data in
-the per-plugin data directory Claude recommends and manages, and nowhere
-else — secrets (keychain) and per-project overrides (the repo's
-`.claude/`) are the only exceptions. No `~/.config/<x>`,
+its own folder under one ShadeTree root, and nowhere else — secrets
+(keychain) and per-project overrides (the repo's `.claude/`) are the only
+exceptions. No `${CLAUDE_PLUGIN_DATA}`, no `~/.config/<x>`,
 `~/.local/state/<x>`, `~/.cache/<x>`, no plugin-specific `*_STATE_DIR`
 variables, and never anything under `${CLAUDE_PLUGIN_ROOT}`, which is
 replaced on every update.
 
-The home is **`${CLAUDE_PLUGIN_DATA}`**, which Claude exports to MCP
-servers and hooks: `~/.claude/plugins/data/<name>-shadetree-ai-plugins/`
-for an install from this marketplace. Where the variable isn't set (a
-Bash-tool script, a test), build that same path from `CLAUDE_CONFIG_DIR`
-(default `~/.claude`). `SHADETREE_AI_PLUGINS_HOME`, if set, overrides both
-and puts the home at `<root>/<name>/`; tests set it to a temp dir.
+The home is **`~/.shadetree-ai-plugins/<name>/`**. One root means a host
+that needs folder access is granted it once for every plugin.
+`SHADETREE_AI_PLUGINS_HOME`, if set, replaces the root, so the home is
+`<root>/<name>/`; tests set it to a temp dir. `CLAUDE_PLUGIN_DATA` is
+ignored.
+
+**Skills reach data through the `storage` plugin, never file tools.**
+Code that runs as its own process (an MCP server, a hook, a mod) reads
+and writes its home directly. A skill's instructions to Claude do not:
+they use the `storage_*` tools of `plugins/storage`, a stdio broker over
+every home (JSON documents, JSON-lines logs, read-only SQL on `db/`), so
+no folder access needs granting in Desktop or Cowork and concurrent
+sessions are kept from overwriting each other. A plugin whose skill uses
+it declares `"dependencies": ["storage"]` in its `plugin.json`, which
+Claude Code installs with it, and also lists `storage` as a prerequisite in its
+README, since Desktop's handling of dependencies isn't documented.
 
 | What | Where | Format |
 |---|---|---|
 | **Settings** — scalars the user picks: toggles, thresholds, an account email, a folder | `<home>/config.json` | JSON |
 | **Structured config** — lists and records a tool or the user edits: sites, projects, label policies, trusted contacts | `<home>/config.json` (same file, its own top-level key) | JSON |
 | **Secrets** — API keys, OAuth tokens | OS keychain via `shadetree_ai_plugins_common.secrets`, service `shadetree-ai-plugins:<name>` | — |
-| **State** — what the plugin accumulates: profiles, history, SQLite DBs, exports | `<home>/state/` | JSON or SQLite |
+| **State** — what the plugin accumulates: profiles, history, exports | `<home>/state/` | JSON or JSON lines |
 | **Cache** — anything safe to delete and rebuild: downloaded models, API snapshots | `<home>/cache/` | any |
 | **Logs** | `<home>/logs/` | text |
+| **Databases** — SQLite a plugin's own code writes | `<home>/db/` | SQLite (WAL) |
 | **Per-project overrides** — only when a setting genuinely differs by repo | `.claude/<name>.json` (shared) and `.claude/<name>.local.json` (just you) in the project | JSON |
 
 **Finding the home.**
 
 - Python (server or hook): `shadetree_ai_plugins_common.paths.state_dir(name)`.
-- Skills-only scripts (stdlib, no `common`): the same precedence —
-  `$SHADETREE_AI_PLUGINS_HOME/<name>`, else `$CLAUDE_PLUGIN_DATA`, else
-  `${CLAUDE_CONFIG_DIR:-~/.claude}/plugins/data/<name>-shadetree-ai-plugins`
-  (see `plugins/clear-head/skills/clear-head/scripts/gtd-state`). No path
+- Skill instructions: the `storage_*` tools (see above); a call names only
+  the plugin and a path inside its home.
+- Skills-only scripts (stdlib, no `common`), where one is still needed:
+  `${SHADETREE_AI_PLUGINS_HOME:-~/.shadetree-ai-plugins}/<name>`. No path
   needs passing in from SKILL.md.
 - Mods: build it from `$.process.hookEnv()` the same way
   (`homeOf` in `plugins/pilot-light/hooks/logic.ts`).
@@ -109,17 +120,18 @@ in WAL mode with a busy timeout, and keep append-only records (one file
 per record) where you can instead of rewriting a shared file. `chmod 700`
 the home if it holds anything personal.
 
-**Uninstall removes it.** Claude deletes `${CLAUDE_PLUGIN_DATA}` when
-the plugin is uninstalled from its last scope; keychain entries stay. Say
-so in the README.
+**Uninstall leaves it.** Claude does not delete `~/.shadetree-ai-plugins/<name>/`
+when the plugin is uninstalled, and keychain entries stay too. The README
+says so and names the folder to delete.
 
 Use JSON, not TOML or YAML, for any file the plugin writes: the stdlib
 both reads and writes it, so skills-only scripts can too.
 
 **No data migration.** Plugins start fresh in the layout above. Don't
 add code that finds, moves, converts or seeds from older locations or
-formats (`~/.shadetree-ai-plugins/…`, `~/.config/…`, `~/.cache/…`,
-TOML/YAML, `pluginConfigs`); data from earlier versions is simply not carried over.
+formats (`~/.claude/plugins/data/…`, `${CLAUDE_PLUGIN_DATA}`, `~/.config/…`,
+`~/.cache/…`, TOML/YAML, `pluginConfigs`); data from earlier versions is
+simply not carried over.
 
 ## Anatomy: server-backed plugin (`plugins/<name>/`)
 
@@ -280,7 +292,7 @@ Rules:
   300 ms). Put heavier work on the Stop hook.
 - **State and config follow the shared pattern** (State, config, and
   secrets above): thresholds and toggles in
-  `${CLAUDE_PLUGIN_DATA}/config.json`, data in that home's
+  `~/.shadetree-ai-plugins/<name>/config.json`, data in that home's
   `state/`, and per-repo overrides in `.claude/<name>.json` /
   `.claude/<name>.local.json`.
 - Don't vendor `packages/common` unless you need its helpers;

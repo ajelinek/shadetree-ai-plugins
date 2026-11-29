@@ -13,19 +13,19 @@ Choose one mode by command or intent. For a bare or ambiguous request, show thes
 
 | Mode | Use it to | Read |
 | --- | --- | --- |
-| `/clear-head capture` | Read sources, clarify new items, organize issues, then confirm and act. Scheduled runs stop after organize. | This file, [actions](references/actions.md), [repo](references/repo.md), the source files |
-| `/clear-head cleanup` | Show archive-eligible inbox mail and other pending proposals, then confirm and act. Clarifies nothing new. | [actions](references/actions.md), [repo](references/repo.md) |
-| `/clear-head review` | Run the weekly review | [review](references/review.md), [repo](references/repo.md) |
+| `/clear-head capture` | Read sources, clarify new items, organize issues, then confirm and act. Scheduled runs stop after organize. | This file, [actions](references/actions.md), [repo](references/repo.md), [state](references/state.md), the source files |
+| `/clear-head cleanup` | Show archive-eligible inbox mail and other pending proposals, then confirm and act. Clarifies nothing new. | [actions](references/actions.md), [repo](references/repo.md), [state](references/state.md) |
+| `/clear-head review` | Run the weekly review | [review](references/review.md), [repo](references/repo.md), [state](references/state.md) |
 | `/clear-head engage` | Show the `next-action` queue fitted to today's calendar and record pickup | [engage](references/engage.md), [repo](references/repo.md) |
-| `/clear-head setup`, `/clear-head doctor` | Build or check `gtd.yml` and source files | [setup](references/setup.md), [repo](references/repo.md) |
+| `/clear-head setup`, `/clear-head doctor` | Build or check `gtd.yml` and source files | [setup](references/setup.md), [repo](references/repo.md), [state](references/state.md) |
 
 A direct request such as "add a task to renew my passport" is a capture with only the `conversation` source.
 
 A run is **scheduled** when it is invoked with `--scheduled`. It never prompts and never confirms. Every other run is interactive.
 
-**Which environment.** A scheduled run names its repo. Otherwise the environments are the ones `gtd-state envs` lists (each entry's `repo` is the full `owner/repo`), or the repos from `gh repo list --json nameWithOwner` that end in `-gtd`. Ask which one when there are several and the request doesn't say.
+**Which environment.** A scheduled run names its repo. Otherwise the environments are the ones local state lists, as [state](references/state.md) describes, or the repos from `gh repo list --json nameWithOwner` that end in `-gtd`. Ask which one when there are several and the request doesn't say.
 
-Every interactive run except engage opens with the count of pending proposals, from `gtd-state pending list`. There is no other notification.
+Every interactive run except engage opens with the count of open proposals in `pending.json`. There is no other notification.
 
 For `--dry-run`, "dry run", or "preview", use only reads. Report the issues and proposals the run would create, and make no GitHub, state, or source writes.
 
@@ -42,7 +42,9 @@ For `--dry-run`, "dry run", or "preview", use only reads. Report the issues and 
 
 ## Environment and state
 
-The environment repo holds `gtd.yml`, `sources/`, and `context/` (`focus.md`, `roles.md`, `contacts.yml`). Read `gtd.yml` and the context files before clarifying. Local state lives in `~/.claude/plugins/data/clear-head-shadetree-ai-plugins/state/<owner>-<repo>/state.db` and is reached only through the [gtd-state](scripts/gtd-state) script in this skill's `scripts/` folder. Run it with `help` for its commands; `envs` lists the environments and `path` prints the state database in use. Each shell call starts fresh, so prefix every call with `GTD_REPO=<owner>/<repo>`, plus `GTD_RUN_TOKEN=<token>` while you hold the lock. Writes need the token.
+The environment repo holds `gtd.yml`, `sources/`, and `context/` (`focus.md`, `roles.md`, `contacts.yml`). Read `gtd.yml` and the context files before clarifying.
+
+GitHub is the state. Each issue carries the source keys and revs it handled, and each run reads them into a key index, as [repo](references/repo.md#key-index) describes. The rest is a few small JSON documents (checkpoints, items with no issue, open proposals, and the run lock) reached only through the storage plugin's `storage_*` tools. [State](references/state.md) lists them and how to change each one safely.
 
 Names used in state and in issue keys:
 
@@ -52,18 +54,17 @@ Names used in state and in issue keys:
 - A rev is exactly what the source file's `Item:` line defines. Compute it the same way every run, or `seen` and key matching break.
 - Timestamps are ISO 8601 UTC, such as `2026-11-24T16:00:00Z`. Convert at the adapter when it needs another form, such as Gmail's epoch seconds.
 
-Local state is a cache. Issues carry their source keys, so lost state is rebuilt from GitHub. See [repo](references/repo.md#rebuild-the-key-index).
+Losing the local documents loses no work, as [state](references/state.md) explains.
 
 ## Run lock and recovery
 
-Every mode except engage, setup, and doctor takes the run lock first with `gtd-state lock take`, which prints the token. The lock keeps two runs from clarifying the same item.
+Every mode except engage, setup, and doctor takes the run lock first, as [state](references/state.md#run-lock) describes. The lock keeps two runs from clarifying the same item.
 
-- If it is held, report the holder and stop. In an interactive run, show `lock status` and offer `lock break` in case the holder crashed. An expired lease is cleared automatically.
-- Each call that carries the token renews the lease. Also run `lock renew` before and after any long adapter or gh call.
-- If a call reports the lease lost (exit 4), stop at once. Another run owns the environment now.
+- If it is held, report the holder and stop. In an interactive run, show its status and offer to break it in case the holder crashed. An expired lease is taken over without a break.
+- Renew the lease per item and before each state write. If a renewal conflicts, the lease is lost: stop at once. Another run owns the environment now.
 - Release the lock on every exit path, including errors, and while waiting for the user at Confirm, as [actions](references/actions.md#confirm) describes.
 
-Then finish what an earlier run left. `gtd-state recover` lists intents without an issue and proposals left approved or in flight. Replay each intent from its saved clarify output without re-reading the source, as Organize describes. Handle the proposals as [actions](references/actions.md#recovery) describes.
+Then build the [key index](references/repo.md#key-index) and finish what an earlier run left: proposals in `pending.json` that are `approved` or `in-flight`. Handle them as [actions](references/actions.md#recovery) describes.
 
 ## Capture pipeline
 
@@ -78,9 +79,9 @@ Note the run start time before Capture. Checkpoints advance to it.
 For each source in `gtd.yml`, load its source file and probe its adapter with one cheap read. If the adapter fails, report the source as unreadable with the reason, don't advance its checkpoint, and continue with the others.
 
 - **Queue scopes**, such as the inbox, list the whole queue since the source's `since` date. No checkpoint.
-- **Checkpoint scopes**, such as sent mail, chat, iMessage, and meetings, scan from `checkpoint get` minus the source's overlap through the run start time. Use the connector's cursor instead when it has one. With no checkpoint, on the first run or after state loss, start from the source's initial scan window.
+- **Checkpoint scopes**, such as sent mail, chat, iMessage, and meetings, scan from the scope's entry in `checkpoints.json` minus the source's overlap through the run start time. Use the connector's cursor instead when it has one. With no checkpoint, on the first run or after state loss, start from the source's initial scan window.
 - Map each result to the item shape `{source, id, rev, direction, from, to, subject, excerpt, link, received_at, hints}`. `direction` is `in` for others' messages and `out` for the user's.
-- Skip items where `gtd-state seen` exits 0.
+- Skip items already [handled](references/state.md#handled-items) at this rev.
 - For every inbox item still listed, check archive eligibility as [actions](references/actions.md#archive-eligibility) describes, even when the item itself was already seen.
 - Read the calendar look-ahead window for clarify context and calendar candidates. See [templates/sources/calendar.md](templates/sources/calendar.md).
 - Direct requests from the conversation enter as `conversation` items with id = capture timestamp and rev = id.
@@ -103,16 +104,16 @@ Decide one disposition per new item, renewing the lease per item.
 - **Two-minute rule.** When the action is quick, such as a short reply, still open the `next-action` issue and attach a proposal, such as the drafted reply. The issue closes when the approved action succeeds.
 - **Judge with context.** Favor key contacts from `contacts.yml` and work in the focus areas. Check dates against the calendar ("Can you meet Thursday?" against Thursday). Apply each source's `evaluate` rules.
 - **A new rev on an item with an open issue** goes through clarify with the issue as context. The result is a comment, plus a proposed status change when one fits. A reply to a `waiting` issue can move it back to `next-action` or close it.
-- **The user acting outside GTD.** A new `out` message on an open issue means the user already acted. Propose closing the issue or moving it to `waiting`. A message GTD sent for an approved action is recorded as `gtd-sent` and doesn't count.
+- **The user acting outside GTD.** A new `out` message on an open issue means the user already acted. Propose closing the issue or moving it to `waiting`. A message GTD sent for an approved action carries a `gtd-rev` comment on its issue, so it is already handled and doesn't count.
 - **Same request, several sources.** Link every source key to one issue.
 
 ### 3. Organize
 
-For each item that needs an issue, first save the full clarify output with `gtd-state intent` (disposition, title, body, source key, proposals as JSON on stdin). Then create or update the issue as [repo](references/repo.md) describes, and `gtd-state record` the issue number. Items with no issue are recorded with their disposition. Add each proposal with `gtd-state pending add`.
+For each item that needs an issue, create or update it as [repo](references/repo.md#create-or-update) describes, and add its key to this run's index. Record each item with no issue in its source's [seen file](references/state.md#seen-items) with its disposition. Add each proposal to `pending.json`.
 
-After every item in a checkpoint scope's window is recorded or has an intent, `checkpoint set` the run start time, with the connector's cursor when it has one. Never advance the checkpoint of a source that failed to read.
+After every item in a checkpoint scope's window has its issue, comment, or seen entry, patch that scope's checkpoint to the run start time, with the connector's cursor when it has one. Never advance the checkpoint of a source that failed to read. Then prune the source's seen file.
 
-**Replaying an intent.** Look the key up first, rebuilding the index from GitHub when it's missing. If an issue already carries the key, the earlier run created it before crashing: record that number and create nothing. Otherwise create the issue from the saved clarify output.
+A crash here loses nothing GitHub holds. The next run finds the issues already created by their keys and clarifies again any item that never got one, as long as its source still lists it.
 
 A scheduled run stops here and reports counts: items captured per source, issues opened or updated, proposals pending, sources it could not read. Count only items that became an issue, an update, or a proposal.
 

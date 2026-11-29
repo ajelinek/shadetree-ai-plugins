@@ -1,6 +1,6 @@
 """Site configuration: non-secret IDs per site, stored in the plugin home.
 
-``~/.claude/plugins/data/website-health-shadetree-ai-plugins/config.json``::
+``~/.shadetree-ai-plugins/website-health/config.json``::
 
     {"sites": {"prod": {"url": "https://example.com", "timezone": "America/New_York",
                          "ga4PropertyId": "123456789", ...}}}

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — 2026-11-28
+
+- Data moves back to one ShadeTree root, `~/.shadetree-ai-plugins/clear-head/`, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). Earlier data is not moved; the plugin starts fresh.
+- The folder now stays when you uninstall the plugin; delete it to remove your data.
+- GitHub now holds most of the state. Each run rebuilds the key index from one `gh issue list`, and a sent reply is recorded as a `gtd-rev:` comment on its issue. The SQLite database, saved clarify intents, and the bundled `gtd-state` script are gone, and so is the need for `bash` and `sqlite3`.
+- What GitHub can't hold is a few JSON documents under `state/<owner>-<repo>/` (checkpoints, open proposals, the run lock, and items handled with no issue), read and written only through the [storage](../storage) plugin's tools. Clear Head now needs no folder access granted in Desktop or Cowork. `plugin.json` declares `storage` as a dependency, so Claude Code installs it with clear-head.
+- Done and superseded proposals are removed from `pending.json` instead of being kept; their outcome is already in GitHub or the source.
+- A run that crashes before an item's issue exists clarifies that item again on the next run, as long as its source still lists it.
+
 ## 0.3.0 — 2026-11-28
 
 - Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/clear-head-shadetree-ai-plugins/`), instead of `~/.shadetree-ai-plugins/clear-head/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope.

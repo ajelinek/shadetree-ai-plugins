@@ -803,19 +803,27 @@ export const register: Register = on => {
       </Box>,
       <Box key="actions" flexDirection="row" gap={1}>
         <Button key="handoffs" hotkey="h" label="Handoffs" onPress={() => void openHandoffs($)}>H</Button>
-        {last && (
+      </Box>,
+    ].filter(g => g !== null)
+
+    const gauges = (
+      <Box key="gauges" flexDirection="row">
+        {groups.flatMap((g, i) => (i === 0 ? [g] : [<Text key={`divider-${i}`} dimColor>{divider}</Text>, g]))}
+      </Box>
+    )
+    if (!last) return gauges
+
+    // Another session's handoff gets a second line, so the gauges keep the first one to themselves.
+    return (
+      <Box flexDirection="column">
+        {gauges}
+        <Box key="handoff-line" flexDirection="row">
           <Button key="chip" onPress={() => void openHandoffs($, { openPath: last.path })}>
             <Text color={statusColor(last.status)}>
               ↩ {duration(now - last.writtenAt)} · {last.slug} {statusMark(last.status)}
             </Text>
           </Button>
-        )}
-      </Box>,
-    ].filter(g => g !== null)
-
-    return (
-      <Box flexDirection="row">
-        {groups.flatMap((g, i) => (i === 0 ? [g] : [<Text key={`divider-${i}`} dimColor>{divider}</Text>, g]))}
+        </Box>
       </Box>
     )
   })

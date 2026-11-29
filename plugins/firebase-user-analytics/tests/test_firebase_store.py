@@ -152,10 +152,11 @@ def test_export_neutralises_formula_cells(store):
 
 
 def test_data_lives_in_the_plugin_home_layout(store, home):
-    assert store.path == home / "state" / "users.sqlite3"
+    assert store.path == home / "db" / "users.sqlite3"
     assert store.db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
-    assert stat.S_IMODE((home / "state").stat().st_mode) == 0o700
+    assert stat.S_IMODE((home / "db").stat().st_mode) == 0o700
     assert not (home / "cache").exists()
     where, params = analytics.build_where({}, now=NOW)
     path, _ = analytics.export_csv(store.db, "acme", where, params, None, now=NOW)
     assert path.parent == home / "state" / "exports"
+    assert stat.S_IMODE((home / "state").stat().st_mode) == 0o700

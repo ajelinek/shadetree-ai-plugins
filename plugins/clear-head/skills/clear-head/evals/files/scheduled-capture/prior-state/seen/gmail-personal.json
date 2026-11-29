@@ -1,0 +1,12 @@
+{
+  "t-old": {
+    "rev": "m-old-1",
+    "disposition": "nothing",
+    "at": "2026-11-23T16:00:00Z"
+  },
+  "t-warranty": {
+    "rev": "m-warranty-1+zb-action-required",
+    "disposition": "nothing",
+    "at": "2026-11-23T16:00:00Z"
+  }
+}

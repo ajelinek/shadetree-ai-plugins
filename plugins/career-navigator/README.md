@@ -6,7 +6,7 @@ RIASEC (Holland Code) interview, then academics/activities — and this
 plugin's bundled FastMCP server validates and persists what's inferred, then
 searches/ranks a local O*NET 30.3-derived occupation dataset (923
 occupations). Everything the plugin itself stores and runs stays on this
-machine: two local JSON files under `~/.claude/plugins/data/career-navigator-shadetree-ai-plugins/`
+machine: two local JSON files under `~/.shadetree-ai-plugins/career-navigator/`
 (see [Your data](#your-data)), plus
 the bundled read-only dataset. No accounts, no hosting, no network calls
 from the plugin's own tools/data. Claude may still use its own web search
@@ -41,8 +41,8 @@ start the conversation once installed.
 
 ## Your data
 
-Everything this plugin keeps is in Claude's data folder for it,
-`~/.claude/plugins/data/career-navigator-shadetree-ai-plugins/`:
+Everything this plugin keeps is in its folder under the ShadeTree root,
+`~/.shadetree-ai-plugins/career-navigator/`:
 
 - `config.json` — not used
 - `state/` — the student's profile (`student_profile.json`: RIASEC, academics,
@@ -50,7 +50,7 @@ Everything this plugin keeps is in Claude's data folder for it,
   and general notes)
 - `logs/` — `shadetree-ai-plugins-career-navigator.log`
 
-Claude deletes this folder when you uninstall the plugin from its last scope.
+The folder stays when you uninstall the plugin; delete it to remove your data.
 
 ## What's inside
 

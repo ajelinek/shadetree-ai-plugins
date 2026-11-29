@@ -11,8 +11,7 @@ outside the plugin directory.
 That cache location matters: `~/.claude/plugins/cache/` is owned by the
 client and replaced wholesale on every plugin update, so weights written
 "inside the plugin" would be silently re-downloaded on each version bump.
-The plugin home's `cache/models/` (`$CLAUDE_PLUGIN_DATA`, by default
-`~/.claude/plugins/data/audiobook-creator-shadetree-ai-plugins/`) survives
+The plugin home's `cache/models/` (`~/.shadetree-ai-plugins/audiobook-creator/`) survives
 updates, and is somewhere a user would think to look — or delete to reclaim
 the space.
 

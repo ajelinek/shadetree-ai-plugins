@@ -19,10 +19,10 @@ The goal is to build only what would still be worth keeping if the runtime or co
 
 | Layer | Lives in | Holds | Changes when |
 | --- | --- | --- | --- |
-| Skill | Installed skill folder | Method, disposition rules, repo commands, source templates, state script | The skill is updated |
+| Skill | Installed skill folder | Method, disposition rules, repo commands, source templates, state procedures | The skill is updated |
 | Environment repo | Private GitHub repo, committed | `gtd.yml`, `sources/`, `context/` | You change setup or focus |
 | Issues | GitHub issues in that repo | Tasks, projects, waiting items, weekly priorities, decisions, source keys | Every run |
-| Local state | `<home>/state/<owner>-<repo>/` on the Mac (`<home>` is `${CLAUDE_PLUGIN_DATA}`, `~/.claude/plugins/data/clear-head-shadetree-ai-plugins/`), not committed | Run lock, checkpoints, processed items, pending proposals | Every run |
+| Local state | `<home>/state/<owner>-<repo>/` on the Mac (`<home>` is `~/.shadetree-ai-plugins/clear-head/`), not committed, reached through the storage plugin | Run lock, checkpoints, items handled with no issue, open proposals | Every run |
 | Adapters | Installed skills, connectors, CLIs | Reading sources and carrying out approved actions | Outside this project |
 | Upstream skills | Other skills, such as zero-inbox | Hints about what needs action | On their own schedules |
 | Runtime | Local scheduled tasks on the Mac, Claude Duet | Scheduling, agent pickup | Outside this project |
@@ -39,13 +39,13 @@ GTD and zero-inbox are independent. Neither runs the other, and they keep separa
 
 Every run except `engage` takes the environment's run lock first. A second run that finds the lock held reports that and exits. An interactive run releases the lock while it waits for the user at Confirm, saves the user's choices as `approved`, then takes the lock again for Act, which rechecks everything anyway. If the lock is busy, Act waits and retries, and saved approvals survive even if it gives up.
 
-1. **Capture.** For each source in `gtd.yml`, load its source file and call its adapter. Map each result to the standard item shape. Skip `(id, rev)` pairs already in local state. For every inbox item still listed, check archive eligibility: all linked issues closed, or flagged and judged reference or nothing for GTD, and no `kept` row. A query for recently closed issues makes this cheap, but eligibility is decided per item, so missed runs and lost state still converge. `cleanup` mode runs the same check. Direct requests from the calling conversation enter as items from the `conversation` source, with id = capture timestamp and rev = id. Report every source the run could not read and why.
-2. **Clarify.** Decide each new item's disposition: next action, project, waiting, calendar, someday, reference, or nothing for GTD. Use the repo context, the source's evaluation rules, and any upstream hint. An unclear item gets an `identify` issue, so it never blocks a checkpoint. A two-minute item gets a `next-action` issue plus a proposed action, such as a drafted reply. A new rev on an item with an open issue goes through clarify with the issue as context. The result is a comment, plus a proposed status change when one fits. A reply to a `waiting` issue can move it back to `next-action` or close it. A reply from the user can close it or move it to `waiting`. Items with nothing for GTD are recorded as processed and dropped.
-3. **Organize.** For each item, record an intent in local state that holds the full clarify output: disposition, issue title and body, source key, and proposals. Then create or update its issue and record the issue number. See [Issue linking](#issue-linking). Add proposed actions to local state. See [Source actions](#source-actions).
+1. **Capture.** For each source in `gtd.yml`, load its source file and call its adapter. Map each result to the standard item shape. Skip `(id, rev)` pairs already handled: a key in the index at that rev, or a seen entry. For every inbox item still listed, check archive eligibility: all linked issues closed, or flagged and judged reference or nothing for GTD, and no `kept` proposal. A query for recently closed issues makes this cheap, but eligibility is decided per item, so missed runs and lost state still converge. `cleanup` mode runs the same check. Direct requests from the calling conversation enter as items from the `conversation` source, with id = capture timestamp and rev = id. Report every source the run could not read and why.
+2. **Clarify.** Decide each new item's disposition: next action, project, waiting, calendar, someday, reference, or nothing for GTD. Use the repo context, the source's evaluation rules, and any upstream hint. An unclear item gets an `identify` issue, so it never blocks a checkpoint. A two-minute item gets a `next-action` issue plus a proposed action, such as a drafted reply. A new rev on an item with an open issue goes through clarify with the issue as context. The result is a comment, plus a proposed status change when one fits. A reply to a `waiting` issue can move it back to `next-action` or close it. A reply from the user can close it or move it to `waiting`. Items with nothing for GTD are recorded as seen and dropped.
+3. **Organize.** For each item, create or update its issue, and add its key to the run's index. Items with no issue are recorded as seen. See [Issue linking](#issue-linking). Add proposed actions to `pending.json`. See [Source actions](#source-actions).
 4. **Confirm.** In an interactive run, show the pending proposals grouped by source, with the issue each one belongs to, followed by open `identify` issues that need the user's answer. The user can approve all, change one, or skip one. A scheduled run stops before this step and leaves everything pending.
-5. **Act.** Run approved writes in this order: replies and calendar events, then issue changes, then archive or trash. Record the ID of every message GTD sends as a handled rev, so the next capture does not treat it as the user acting. Mark each proposal in flight before its write. A calendar event, which is not safe to repeat, carries the source key in its description, so recovery looks for it before writing again. Archive touches only the message IDs seen at recheck. Trash re-reads the thread right before `trash_thread` and stops if the rev changed. Recheck each item through the adapter, and recheck its issues, just before acting. Skip anything that changed in a way GTD did not cause and show it again next run. Count a change only after the adapter confirms it.
+5. **Act.** Run approved writes in this order: replies and calendar events, then issue changes, then archive or trash. Record the ID of every message GTD sends as a handled rev in a `gtd-rev:` comment on its issue, so the next capture does not treat it as the user acting. Mark each proposal in flight before its write. A calendar event, which is not safe to repeat, carries the source key in its description, so recovery looks for it before writing again. Archive touches only the message IDs seen at recheck. Trash re-reads the thread right before `trash_thread` and stops if the rev changed. Recheck each item through the adapter, and recheck its issues, just before acting. Skip anything that changed in a way GTD did not cause and show it again next run. Count a change only after the adapter confirms it.
 
-A run that stops partway picks up from local state. An `in-flight` reply is never resent automatically. Recovery re-reads the thread or chat for a user message sent after the in-flight time. If one exists, it is recorded as `gtd-sent`. If not, the reply is proposed again. Items without an intent go through clarify again. Items with an intent but no issue number are replayed from the intent, without re-reading the source. Approved writes that never ran stay pending.
+A run that stops partway picks up from GitHub and `pending.json`. An `in-flight` reply is never resent automatically. Recovery re-reads the thread or chat for a user message sent after the in-flight time. If one exists, it is recorded with a `gtd-rev:` comment. If not, the reply is proposed again. Issues the run created are found by their keys. Items that never got an issue go through clarify again, as long as their source still lists them. Approved writes that never ran stay pending.
 
 ### Modes
 
@@ -79,8 +79,6 @@ gtd/
       imessage.md
       github.md            # issues and mentions in other repos; never the environment repo
       calendar.md          # context for planning; finds conflicts and prep; adds approved events
-  scripts/
-    gtd-state              # local state helper
 ```
 
 One skill keeps the disposition rules in one place. Each run loads only what it needs. Split a mode into its own skill only if it grows large enough to stand alone. The weekly review is the most likely candidate.
@@ -149,7 +147,7 @@ Every source produces the same item shape:
 
 A **queue** source holds items until someone clears them. The inbox is a queue. The source file's `since` date is a standing filter. Setup sets it from the initial scan window, so older mail stays out of scope for good. Every run lists the whole queue and skips `(id, rev)` pairs already processed. A queue needs no checkpoint, so missed runs and lost state cannot drop items. Mail leaves the queue when it is archived, by GTD or anyone else. A new reply brings a thread back.
 
-A **checkpoint** source is a stream with nothing to clear, such as sent mail, chat, or iMessage. Each run scans from the saved checkpoint through the start of the run, with a short overlap for late arrivals. It saves the run's start time as the next checkpoint once every item in the window is recorded or has an intent that holds the full clarify output. With no checkpoint, on the first run or after state loss, it starts from the initial scan window.
+A **checkpoint** source is a stream with nothing to clear, such as sent mail, chat, or iMessage. Each run scans from the saved checkpoint through the start of the run, with a short overlap for late arrivals. It saves the run's start time as the next checkpoint once every item in the window has its issue, comment, or seen entry. With no checkpoint, on the first run or after state loss, it starts from the initial scan window.
 
 **Initial scan window.** The first run, and a rescan after state loss, looks back only as far as the user asks. The default is 1 month. Setup asks once and records it per source, as `since` for queues and the starting point for checkpoints. The user can widen it later by asking, such as "scan the last 3 months of the inbox". Widening clarifies only the newly covered items.
 
@@ -238,7 +236,7 @@ A missing upstream hint, such as an account with no `zb-action-required` label, 
 
 ## Source actions
 
-Pending proposals live in local state, so a scheduled capture and a later interactive confirmation work together.
+Pending proposals live in `pending.json`, so a scheduled capture and a later interactive confirmation work together.
 
 ```
 Pending (5)
@@ -263,7 +261,7 @@ Rules:
 - Teams has no proposals today. iMessage offers only replies. A reply proposal can carry "then archive" when it completes the item.
 - A skipped proposal stays pending. A `keep` choice closes it until the item's rev changes.
 - A new rev supersedes every older pending proposal for the same item. So does an item leaving the queue, or a proposal whose end state already holds, such as mail someone else archived.
-- `pending add` is idempotent and does nothing when a `kept` row exists for the same rev.
+- Adding a proposal is idempotent and does nothing when a `kept` proposal exists for the same rev.
 - Today, mail GTD archives is kept permanently. zero-inbox cleanup only trashes mail with one retention label and no action label, and GTD adds neither. [Issue #3](https://github.com/ajelinek/gtd-with-claude/issues/3) changes zero-inbox so every message gets a retention label, including a forever label, and retention becomes a choice.
 - Never act on an item whose issue failed to save.
 
@@ -271,13 +269,11 @@ Rules:
 
 Every issue body has a summary, the relevant details as quoted source excerpts, and one source key line per linked item, such as `gtd-source: gmail-personal/thread/18c2f rev=18c3a`. The key line records the rev at creation and never changes after it is written. Every comment GTD adds for a later rev starts with `gtd-rev: <key> <rev>`. The handled rev of an item is the newest `gtd-rev` for its key, or the key line's rev.
 
-- Local state keeps a key-to-issue index. Before creating an issue, GTD looks there first.
-- When the index is missing a key, for example after state loss, GTD rebuilds it by paging through every issue, open and closed, with `gh issue list --state all --limit` set above the issue count and `--json number,state,body,comments`, and matches keys and handled revs locally. This avoids search lag and rate limits.
-- A key match with the same handled rev means the item was already handled. Rebuild the local record and do nothing else. Archive eligibility then adds any proposal that is due.
+- Each run builds a key-to-issue index once, by paging through every issue, open and closed, with `gh issue list --state all --limit` set above the issue count and `--json number,state,body,comments`, and matching key lines and `gtd-rev:` comments locally. This avoids search lag and rate limits. Before creating an issue, GTD looks there first.
+- A key match with the same handled rev means the item was already handled. Do nothing else. Archive eligibility then adds any proposal that is due.
 - A rev change with no new message, such as a hint zero-inbox added later, is re-clarified against the existing issue. It never opens a new issue or counts as the user acting.
 - A new message from others on an open issue adds a comment. On a closed issue, a new message from others opens a new issue that links the old one, so new work is never hidden.
-- Before posting a comment, check that no comment already carries that `gtd-rev`, so a replay never posts twice.
-- Organize records an intent in local state before calling gh and the issue number after. A run that finds an intent without an issue number rebuilds the index for that key before creating anything.
+- The index is read fresh each run, so a `gtd-rev` comment an earlier run posted already counts as handled and is never posted twice.
 - GTD edits issue bodies only to add a source key. It re-reads the body right before editing and changes only that line, so edits from people and agents are never lost.
 - When the same request arrives from more than one source, add each source key to one issue.
 - A calendar issue closes when its event is added.
@@ -296,57 +292,36 @@ Proposals follow the same rule. A drafted reply is shown in full before it is se
 
 ## Local state
 
-Local state lives outside the skill folder, because installing or updating a skill can replace that folder. It is keyed by repo so home and work never mix.
+GitHub is the state. Each issue body carries a `gtd-source:` key line per linked item, and every later rev GTD handles, including a reply it sent, adds a `gtd-rev:` comment. Each run reads all of them into a key index with one `gh issue list --state all`, so the index is never stored and can't drift from GitHub.
+
+What GitHub can't hold is a few small JSON documents in clear-head's ShadeTree home, keyed by repo so home and work never mix:
 
 ```
-~/.claude/plugins/data/clear-head-shadetree-ai-plugins/state/<owner>-<repo>/state.db
+~/.shadetree-ai-plugins/clear-head/state/<owner>-<repo>/
+  env.json            # {"repo": "<owner>/<repo>"}, so environments can be listed
+  checkpoints.json    # {"<source>/<scope>": {timestamp, cursor}}
+  seen/<source>.json  # items handled with no issue: {"<id>": {rev, disposition, at}}
+  pending.json        # open proposals: {next, proposals: {pid: {source, id, rev, proposal, status, result, updated_at}}}
+  lock.json           # the run lease while a run holds it: {token, host, expires_at}
 ```
 
-Each environment folder also holds `env.json` with the environment's full `owner/repo`, written atomically when the folder's state is first created, so `gtd-state envs` can list environments exactly; `envs` lists only folders that have it. `CLAUDE_PLUGIN_DATA` sets that folder when Claude runs the plugin; `SHADETREE_AI_PLUGINS_HOME`, if set, overrides both and puts it at `<root>/clear-head/`.
+The skill reaches these only through the [storage](../plugins/storage) plugin's `storage_*` tools, never through file or shell tools, so no folder access needs granting in Desktop or Cowork. `SHADETREE_AI_PLUGINS_HOME`, if set, replaces the `~/.shadetree-ai-plugins` root. `references/state.md` in the skill gives the exact steps for each document.
 
 GTD runs only on the Mac that holds this state. Scheduled capture uses local scheduled tasks there, which also keeps iMessage reachable.
 
-It uses SQLite through the `gtd-state` script. SQLite gives indexed lookups by source ID and one transaction for "record every item, then advance the checkpoint". SQLite alone does not stop two runs from clarifying the same item, so the script also holds a run lock per environment. The lock is a lease. It records a run token, the host, and an expiry. Every `gtd-state` call with the token renews the lease, and Clarify renews it per item and around long adapter or gh calls. A call whose token no longer holds the lease fails, and that run stops at once. A run releases it on every exit path, including errors. A lease that has expired without renewal, such as 30 minutes after a crash, is stale, and the next `lock take` clears it. `lock break` clears a lease right away from an interactive run. `sqlite3` ships with macOS.
+- **Run lock.** `lock.json` is a 30-minute lease. A run takes it with `storage_put` and `if_rev: "absent"`, or over an expired lease with that lease's rev. It renews per item and before each state write by putting with the rev it holds, so a conflict means the lease was lost and the run stops at once. It releases with `storage_delete` and its rev on every exit path. An interactive run can break a crashed holder's lease with a delete that carries no rev.
+- **Pending proposals.** Every change to `pending.json` is a read, a change, and a `storage_put` with the read's rev, retried on conflict. That is what lets Confirm save the user's choices without the lock. Status is `pending`, `approved`, `in-flight`, `skipped`, or `kept`. A done or superseded proposal is removed, because its outcome is already in GitHub or the source.
+- **Seen items** are pruned each run to ids the queue still lists, or recorded inside the next checkpoint window, which keeps each file small.
+- **Checkpoints** change one key at a time with `storage_patch`.
 
-```
-gtd-state envs                                        # every environment with local state, as JSON; read-only
-gtd-state path                                        # the state database in use
-gtd-state lock take | renew <token> | release <token> | break | status
-gtd-state checkpoint get <source> <scope>
-gtd-state checkpoint set <source> <scope> <timestamp> [cursor]
-gtd-state seen <source> <id> <rev>                    # exit 0 if already processed, 2 if intent only
-gtd-state intent <source> <id> <rev> < clarify.json   # before calling gh
-gtd-state record <source> <id> <rev> <disposition> [issue[,issue]]
-gtd-state sent <source> <id> <rev>                    # a message GTD sent, recorded as gtd-sent
-gtd-state get <source> <id> [rev]
-gtd-state key get <key> | set <key> <issue> <rev> | list
-gtd-state pending add <source> <id> <rev> <proposal>  # prints the proposal id
-gtd-state pending list [source] [--all]
-gtd-state pending set <pid> <status> [result]
-gtd-state pending edit <pid> <proposal>
-gtd-state pending done <pid> <result>
-gtd-state pending supersede <source> <id>
-gtd-state recover                                     # intents without an issue, approved or in-flight proposals
-```
-
-Every write needs the run token, except saving the user's choices at Confirm (`pending set` to approved, skipped, or kept, and `pending edit`), so saved approvals survive when Act can't take the lock.
-
-| Table | Columns |
-| --- | --- |
-| `locks` | environment, run_token, host, expires_at |
-| `issue_keys` | source key, issue, handled rev |
-| `checkpoints` | source, scope, timestamp, cursor |
-| `processed` | source, id, rev, status (intent, recorded, or gtd-sent), clarify output, disposition, issues, processed_at |
-| `pending` | source, id, rev, proposal, status (pending, approved, in-flight, done, skipped, kept, superseded), result, updated_at |
-
-Local state is a cache. If it is lost, queue sources lose nothing. Checkpoint sources rescan from the initial scan window. Either way, issue linking rebuilds the key index from GitHub. Lost pending proposals are rebuilt by archive eligibility on the next capture. Items earlier judged nothing for GTD may be clarified again, and they still produce nothing.
+Losing the folder loses no work. The key index comes back from GitHub. Checkpoint sources rescan from the initial scan window. Items earlier judged nothing for GTD are judged again and still produce nothing. Archive proposals are rebuilt by archive eligibility on the next capture. Other proposals are lost, but their issues stay open.
 
 ## How others know GTD picked up an item
 
 | Marker | Where | Purpose |
 | --- | --- | --- |
-| Processed record | Local state | Source of truth for GTD runs |
-| Issue source keys | Issue body | Lets anyone go from a task back to its source and find duplicates |
+| Issue source keys and `gtd-rev:` comments | Issue body and comments | Source of truth for GTD runs. Lets anyone go from a task back to its source and find duplicates |
+| Seen entries | Local state | Items handled with no issue |
 
 GTD adds no markers to sources. A skill that wants to avoid duplicate work searches issues for the source key.
 
@@ -358,7 +333,7 @@ Work down the list and stop at the first level that works:
 2. Skill instructions for judgment and method.
 3. Existing skills, connectors, and upstream hints for every source.
 4. Local scheduled tasks for recurring runs.
-5. Small scripts for steps that must be exact, such as `gtd-state`.
+5. Small scripts for steps that must be exact.
 6. Plugin packaging once the skill is stable, so home and work install the same way.
 7. Mods, hooks, or custom MCP servers only for a gap you have actually hit.
 

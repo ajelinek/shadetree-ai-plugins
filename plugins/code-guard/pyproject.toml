@@ -1,6 +1,6 @@
 [project]
 name = "shadetree-ai-plugins-code-guard"
-version = "0.3.0"
+version = "0.4.0"
 description = "Hook runner bundled with the shadetree-ai-plugins 'code-guard' plugin: complexity and duplication checks on the code Claude writes."
 requires-python = ">=3.12"
 dependencies = [

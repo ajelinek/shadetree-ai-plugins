@@ -1,6 +1,6 @@
 {
   "name": "zero-inbox",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Set up Inbox Zero with per-account retention rules. Scan for missing or conflicting retention labels, flag actionable mail, archive with retention, and move expired archive mail to recoverable trash. Uses your connected mailbox and supports dry runs.",
   "author": {
     "name": "ajelinek"
@@ -8,5 +8,6 @@
   "homepage": "https://github.com/ajelinek/shadetree-ai-plugins",
   "repository": "https://github.com/ajelinek/shadetree-ai-plugins",
   "license": "MIT",
+  "dependencies": ["storage"],
   "keywords": ["email", "inbox-zero", "mailbox", "retention", "shadetree-ai-plugins"]
 }

@@ -5,7 +5,7 @@ Clear Head runs the Getting Things Done method across every source you configure
 ## Prerequisites
 
 - The GitHub CLI (`gh`), signed in, with access to create a private repo for your environment.
-- `bash` and `sqlite3` on `PATH` for the bundled local-state script. Both ship with macOS.
+- The [storage](../storage) plugin, from the same marketplace. Clear Head keeps its few local documents through storage's tools, so it needs no folder access granted in Desktop or Cowork.
 - A connector, skill, or CLI for each source you want GTD to read. Setup matches each source to what you already have installed.
 
 ## Install
@@ -28,12 +28,14 @@ Add `--dry-run` to preview a run without any GitHub, state, or source writes. Cl
 
 ## Your data
 
-Everything this plugin keeps is in Claude's data folder for it,
-`~/.claude/plugins/data/clear-head-shadetree-ai-plugins/`:
+Everything this plugin keeps is in its folder under the ShadeTree root,
+`~/.shadetree-ai-plugins/clear-head/`:
 
 - `config.json` — not used. Settings live in the environment repo's `gtd.yml`, and your issues stay in that repo too.
-- `state/` — one `<owner>-<repo>/` folder per environment, holding `state.db` (checkpoints, the run lock, and pending proposals) and `env.json` (the environment's full `owner/repo`, which `gtd-state envs` lists).
+- `state/<owner>-<repo>/` — one folder per environment, with small JSON documents: `env.json` (the environment's full `owner/repo`), `checkpoints.json`, `pending.json` (open proposals), `lock.json` (the run lock, while a run holds it), and `seen/<source>.json` (items handled with no issue).
 
-Claude deletes this folder when you uninstall the plugin from its last scope.
+Everything else lives in GitHub: each issue records the source keys and revisions it handled, so deleting this folder loses no work.
+
+The folder stays when you uninstall the plugin; delete it to remove your data.
 
 Design notes: [design](../../docs/clear-head-design.md) and [architecture](../../docs/clear-head-architecture.md).

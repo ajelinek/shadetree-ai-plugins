@@ -199,7 +199,7 @@ may not.
 
 PostToolUse records each touched file as its own small file,
 `<home>/state/sessions/<session_id>/<sha1 of path>.json`, written atomically
-(`<home>` is `${CLAUDE_PLUGIN_DATA}`, `~/.claude/plugins/data/code-guard-shadetree-ai-plugins/`,
+(`<home>` is `~/.shadetree-ai-plugins/code-guard/`,
 or `$SHADETREE_AI_PLUGINS_HOME/code-guard` when that is set),
 not inside the plugin directory (which is wiped on update). Records are
 append-only, so parallel hooks never read-modify-write a shared file. Stop

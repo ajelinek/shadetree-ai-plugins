@@ -22,8 +22,8 @@ Item: key kind = thread, id = thread or conversation ID, link = web link.
   rev = the latest non-draft message ID, plus `+` and its hints sorted and comma-joined when it
   has any: `18c3a` or `18c3a+zb-action-required`. A hint added later changes rev, so GTD
   re-clarifies.
-  direction comes from the sender. A message GTD sent for an approved action is recorded
-  as gtd-sent and does not count as the user acting.
+  direction comes from the sender. A message GTD sent for an approved action gets a gtd-rev
+  comment on its issue and does not count as the user acting.
 
 New message from others on an open issue: comment on the issue.
 New message from others on a closed issue: open a new issue that links the old one.

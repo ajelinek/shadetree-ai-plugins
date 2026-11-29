@@ -21,8 +21,8 @@ and it runs `set`, which edits one key in the right layer and keeps the rest.
 
 ## Your data
 
-Everything this plugin keeps is in Claude's data folder for it,
-`~/.claude/plugins/data/code-guard-shadetree-ai-plugins/`:
+Everything this plugin keeps is in its folder under the ShadeTree root,
+`~/.shadetree-ai-plugins/code-guard/`:
 
 - `config.json` — your user-wide settings (optional); the skill changes them for you
 - `state/` — `sessions/`: the files edited in each session, one small record per file, cleared
@@ -35,7 +35,7 @@ Per-project settings live in `<project>/.claude/code-guard.json` (commit it) and
 also appended to that project-relative file; it is off by default and, apart from the settings
 files above, the only file code-guard writes outside the home.
 
-Claude deletes this folder when you uninstall the plugin from its last scope.
+The folder stays when you uninstall the plugin; delete it to remove your data.
 
 Limits: lizard is a tokenizer, not a full parser, so exotic syntax can be miscounted. Duplication
 finds exact copies after whitespace normalization; renamed-variable copies are not detected yet.

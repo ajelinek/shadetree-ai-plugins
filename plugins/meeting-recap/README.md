@@ -35,7 +35,7 @@ In Claude Desktop, open **Customize → Plugins → (+) → Add marketplace**, e
 ## Your data
 
 This plugin stores nothing in its Claude data folder
-(`~/.claude/plugins/data/meeting-recap-shadetree-ai-plugins/`). Fetched transcripts
+(`~/.shadetree-ai-plugins/meeting-recap/`). Fetched transcripts
 and chat are temporary files in `$TMPDIR`, and they are saved somewhere
 lasting only when you ask, at a place you choose.
 

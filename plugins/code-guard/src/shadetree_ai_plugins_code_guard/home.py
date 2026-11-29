@@ -15,41 +15,39 @@ from typing import Any, Literal
 
 PLUGIN = "code-guard"
 HOME_ENV = "SHADETREE_AI_PLUGINS_HOME"
-PLUGIN_DATA_ENV = "CLAUDE_PLUGIN_DATA"
-CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR"
-MARKETPLACE = "shadetree-ai-plugins"
+DEFAULT_ROOT = "~/.shadetree-ai-plugins"
 LOG_MAX_BYTES = 256 * 1024
-DataKind = Literal["state", "cache", "logs"]
-_DATA_KINDS = frozenset({"state", "cache", "logs"})
+DataKind = Literal["state", "cache", "logs", "db"]
+_DATA_KINDS = frozenset({"state", "cache", "logs", "db"})
+
+
+def plugins_root() -> Path:
+    """The root holding every plugin home, not created.
+
+    `$SHADETREE_AI_PLUGINS_HOME` if set, else `~/.shadetree-ai-plugins`.
+    """
+    return Path(os.environ.get(HOME_ENV) or DEFAULT_ROOT).expanduser()
 
 
 def plugin_home() -> Path:
-    """The plugin home, not created.
-
-    `$SHADETREE_AI_PLUGINS_HOME/code-guard` if set, else `$CLAUDE_PLUGIN_DATA`, else
-    `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins/data/code-guard-shadetree-ai-plugins`.
-    """
-    override = os.environ.get(HOME_ENV)
-    if override:
-        return Path(override).expanduser() / PLUGIN
-    plugin_data = os.environ.get(PLUGIN_DATA_ENV)
-    if plugin_data:
-        return Path(plugin_data).expanduser()
-    config_dir = os.environ.get(CONFIG_DIR_ENV)
-    base = Path(config_dir).expanduser() if config_dir else Path.home() / ".claude"
-    return base / "plugins" / "data" / f"{PLUGIN}-{MARKETPLACE}"
+    """The plugin home, `<root>/code-guard/`, not created."""
+    return plugins_root() / PLUGIN
 
 
 def state_dir() -> Path:
-    """Return (creating if needed, mode 0700) the plugin home."""
-    d = plugin_home()
-    d.mkdir(parents=True, exist_ok=True)
+    """Return (creating if needed, mode 0700) the plugin home; a root it creates is 0700 too."""
+    root = plugins_root()
+    if not root.exists():
+        root.mkdir(parents=True, exist_ok=True)
+        root.chmod(0o700)
+    d = root / PLUGIN
+    d.mkdir(exist_ok=True)
     d.chmod(0o700)
     return d
 
 
 def data_dir(kind: DataKind) -> Path:
-    """Return (creating if needed) `<plugin home>/<kind>/` for state, cache, or logs."""
+    """Return (creating if needed) `<plugin home>/<kind>/` for state, cache, logs, or db."""
     if kind not in _DATA_KINDS:
         raise ValueError(f"unknown data kind {kind!r}; expected one of {sorted(_DATA_KINDS)}")
     d = state_dir() / kind

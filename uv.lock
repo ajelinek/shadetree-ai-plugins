@@ -5,7 +5,6 @@ requires-python = ">=3.12, <3.14"
 [manifest]
 members = [
     "shadetree-ai-plugins",
-    "shadetree-ai-plugins-ai-usage-analyzer",
     "shadetree-ai-plugins-audiobook-creator",
     "shadetree-ai-plugins-career-navigator",
     "shadetree-ai-plugins-code-guard",
@@ -13,6 +12,7 @@ members = [
     "shadetree-ai-plugins-email-domain-reputation",
     "shadetree-ai-plugins-firebase-user-analytics",
     "shadetree-ai-plugins-iphone",
+    "shadetree-ai-plugins-storage",
     "shadetree-ai-plugins-website-health",
 ]
 
@@ -1385,23 +1385,8 @@ dev = [
 ]
 
 [[package]]
-name = "shadetree-ai-plugins-ai-usage-analyzer"
-version = "0.9.0"
-source = { editable = "plugins/ai-usage-analyzer" }
-dependencies = [
-    { name = "fastmcp" },
-    { name = "keyring" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "fastmcp", specifier = ">=4.0" },
-    { name = "keyring", specifier = ">=25.5.0" },
-]
-
-[[package]]
 name = "shadetree-ai-plugins-audiobook-creator"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "plugins/audiobook-creator" }
 dependencies = [
     { name = "fastmcp" },
@@ -1420,7 +1405,7 @@ requires-dist = [
 
 [[package]]
 name = "shadetree-ai-plugins-career-navigator"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "plugins/career-navigator" }
 dependencies = [
     { name = "fastmcp" },
@@ -1435,7 +1420,7 @@ requires-dist = [
 
 [[package]]
 name = "shadetree-ai-plugins-code-guard"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "plugins/code-guard" }
 dependencies = [
     { name = "lizard" },
@@ -1457,7 +1442,7 @@ requires-dist = [{ name = "keyring", specifier = ">=25.5.0" }]
 
 [[package]]
 name = "shadetree-ai-plugins-email-domain-reputation"
-version = "1.1.0"
+version = "1.2.0"
 source = { editable = "plugins/email-domain-reputation" }
 dependencies = [
     { name = "dnspython" },
@@ -1474,7 +1459,7 @@ requires-dist = [
 
 [[package]]
 name = "shadetree-ai-plugins-firebase-user-analytics"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "plugins/firebase-user-analytics" }
 dependencies = [
     { name = "fastmcp" },
@@ -1491,7 +1476,7 @@ requires-dist = [
 
 [[package]]
 name = "shadetree-ai-plugins-iphone"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "plugins/iphone" }
 dependencies = [
     { name = "fastmcp" },
@@ -1505,8 +1490,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "shadetree-ai-plugins-storage"
+version = "0.1.0"
+source = { editable = "plugins/storage" }
+dependencies = [
+    { name = "fastmcp" },
+    { name = "keyring" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=3.4" },
+    { name = "keyring", specifier = ">=25.5.0" },
+]
+
+[[package]]
 name = "shadetree-ai-plugins-website-health"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "plugins/website-health" }
 dependencies = [
     { name = "dnspython" },

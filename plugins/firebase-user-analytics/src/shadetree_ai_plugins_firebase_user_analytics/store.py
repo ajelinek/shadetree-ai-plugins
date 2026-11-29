@@ -1,4 +1,4 @@
-"""SQLite database ``state/users.sqlite3`` (mode 0600): cached users and their history.
+"""SQLite database ``db/users.sqlite3`` (mode 0600): cached users and their history.
 
 Users are replaced per project on refresh; counts-only history is appended.
 

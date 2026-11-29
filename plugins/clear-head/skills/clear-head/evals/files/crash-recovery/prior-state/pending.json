@@ -1,0 +1,32 @@
+{
+  "next": 4,
+  "proposals": {
+    "1": {
+      "source": "gmail-personal",
+      "id": "t-sam",
+      "rev": "m-sam-1+zb-action-required",
+      "proposal": "{\"action\":\"reply\",\"issue\":45,\"text\":\"Hi Sam, the Q3 totals are $41,200 spent against a $43,000 budget. Full sheet Monday. Thanks!\",\"then\":\"close #45\"}",
+      "status": "in-flight",
+      "result": null,
+      "updated_at": "2026-11-24T15:10:30Z"
+    },
+    "2": {
+      "source": "gmail-personal",
+      "id": "t-gina",
+      "rev": "m-gina-1",
+      "proposal": "{\"action\":\"reply\",\"issue\":49,\"text\":\"Hi Gina, yes, I can drive Monday and Wednesday. Thanks for taking Tuesday and Thursday!\",\"then\":\"close #49\"}",
+      "status": "in-flight",
+      "result": null,
+      "updated_at": "2026-11-24T15:11:00Z"
+    },
+    "3": {
+      "source": "calendar",
+      "id": "t-dentist",
+      "rev": "m-dentist-1",
+      "proposal": "{\"action\":\"add-event\",\"issue\":47,\"title\":\"Dentist cleaning, Dr. Kim\",\"start\":\"2026-12-03T15:00:00Z\",\"end\":\"2026-12-03T16:00:00Z\",\"key\":\"gmail-personal/thread/t-dentist\",\"then\":\"close #47\"}",
+      "status": "in-flight",
+      "result": null,
+      "updated_at": "2026-11-24T15:11:30Z"
+    }
+  }
+}

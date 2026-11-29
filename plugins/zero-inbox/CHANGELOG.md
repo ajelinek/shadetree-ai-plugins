@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 2026-11-28
+
+- Data moves back to one ShadeTree root, `~/.shadetree-ai-plugins/zero-inbox/`, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). Earlier data is not moved; the plugin starts fresh.
+- The folder now stays when you uninstall the plugin; delete it to remove your data.
+- The retention policy is read and saved through the new `storage` plugin's tools instead of file edits, so Claude needs no access to the folder. `plugin.json` declares `storage` as a dependency, so Claude Code installs it with zero-inbox.
+
 ## 0.3.0 — 2026-11-28
 
 - Data now lives in Claude's per-plugin data folder, `${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/zero-inbox-shadetree-ai-plugins/`), instead of `~/.shadetree-ai-plugins/zero-inbox/`. Earlier data is not moved; the plugin starts fresh. Claude removes the folder when the plugin is uninstalled from its last scope.
