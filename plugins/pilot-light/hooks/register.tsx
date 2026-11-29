@@ -459,7 +459,7 @@ function handoffCard($: EngineInterface, els: PaneElements, item: Handoff, i: nu
   const { label, text } = summaryParts(item)
   return (
     <Box key={`h-${item.path}`} flexDirection="column">
-      <Button key={`row-${item.path}`} plain hotkey={i < DIGITS ? String(i + 1) : undefined} onPress={() => void setView($, { openPath: item.path })}>
+      <Button key={`row-${item.path}`} plain autoFocus={i === 0 || undefined} hotkey={i < DIGITS ? String(i + 1) : undefined} onPress={() => void setView($, { openPath: item.path })}>
         {`${statusMark(item.status)} `}
         <Text bold={!isOlder} dimColor={isOlder}>{item.title}</Text>
       </Button>
@@ -522,7 +522,7 @@ function paneList($: EngineInterface, els: PaneElements, d: PaneData) {
         <Box key="tools" flexDirection="row" flexWrap="wrap" columnGap={1}>
           <Button key="find" hotkey="f" onPress={() => void setView($, { isSearchOpen: true })}>{v.query ? 'Edit find' : 'Find'}</Button>
           {v.query && <Button key="clear" hotkey="x" onPress={() => void setView($, { query: '' })}>Clear</Button>}
-          <Button key="write" hotkey="w" onPress={() => void writeNow($)}>{layout === 'wide' ? '✎ Write handoff' : '✎ Write'}</Button>
+          <Button key="write" hotkey="w" autoFocus={list.length === 0 || undefined} onPress={() => void writeNow($)}>{layout === 'wide' ? '✎ Write handoff' : '✎ Write'}</Button>
           <Button key="help" hotkey="h" onPress={() => void setView($, { isHelpOpen: true })}>Help</Button>
         </Box>
       )}
@@ -581,7 +581,7 @@ function paneDoc($: EngineInterface, els: PaneElements, d: PaneData & { item: Ha
       <Text key="where" color="suggestion">{where}</Text>
       {isOlderSnapshot(item, d.all) && <Text key="older" color="warning">older snapshot: its session wrote a newer one</Text>}
       <Box key="actions" flexDirection="row" flexWrap="wrap" columnGap={1}>
-        <Button key="resume" hotkey="r" variant="primary" onPress={() => void resume($, item)}>Resume</Button>
+        <Button key="resume" hotkey="r" variant="primary" autoFocus onPress={() => void resume($, item)}>Resume</Button>
         <Button key="copy" hotkey="c" onPress={() => void copyPath($, item, d.surface)}>Copy path</Button>
         <Button key="delete" hotkey="d" onPress={() => void deleteHandoff($, item, after)}>Delete</Button>
         <Button key="help" hotkey="h" onPress={() => void setView($, { isHelpOpen: true })}>Help</Button>
