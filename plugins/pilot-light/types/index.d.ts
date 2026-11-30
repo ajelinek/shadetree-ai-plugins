@@ -112,6 +112,8 @@ declare module 'claude-code' {
       tick: number
       /** Whether this session's mode was seeded from the defaultMode option (a reload doesn't reseed). */
       seeded: boolean
+      /** A handoff asked for now is being written: the band's ✎ H shows it. */
+      writing: boolean
       /** Every handoff file, read when the panel opens or one is written or deleted. */
       handoffs: Shaped<Handoff[]>
       /** The Handoffs pane's view. */

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0 — 2026-11-29
+
+- **✎ H** on the band now writes a handoff instead of opening the Handoffs panel, and it is the first thing on the band, so `ctrl+x tab` lands on it. It toasts `writing a handoff…`, then where the file went, and shows `✎ H…` while it writes; a second press waits for the first. Open the panel with `/handoffs` or the band chip.
+- Fix: pressing the band chip when the panel can't open now says why instead of doing nothing.
+- The hooks module is split by job (`band.tsx`, `pane.tsx`, `panel.ts`, `store.ts`), clearing code-guard's complexity findings.
+
 ## 0.11.0 — 2026-11-29
 
 - Data moves to `~/.shadetree-ai-plugins/pilot-light/`, the folder every ShadeTree plugin shares and the storage plugin serves, instead of Claude's per-plugin data folder. Every install (marketplace, dev, synced) now reads and writes the same handoffs; before, each had its own `CLAUDE_PLUGIN_DATA` folder, so the Handoffs panel showed none written by another install. Earlier data is not moved; the plugin starts fresh.

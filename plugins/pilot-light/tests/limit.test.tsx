@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { limitText, limitsDue } from '../hooks/logic'
-import { CONFIG, DATA, MINUTE, T0, WRITE_1H, engine, files, run } from './engine'
+import { CONFIG, DATA, MINUTE, T0, WRITE_1H, engine, files, reply, run } from './engine'
 
 const HOUR = 60 * MINUTE
 
@@ -41,12 +41,7 @@ const REPLY = {
   },
 }
 
-async function turn($: any, id: string) {
-  const stream = $.turn.step({ turnId: id, index: 0, model: 'claude-opus-5-5', messageCount: 1 })
-  for await (const _ of stream);
-  await stream.result
-  await $.turn.complete({ reason: 'answer', answer: 'hi', durationMs: 1000, isAborted: false, turnId: id })
-}
+const turn = reply
 
 function setup(on: any, config?: Record<string, unknown>) {
   mock.clock(on, { now: T0 })

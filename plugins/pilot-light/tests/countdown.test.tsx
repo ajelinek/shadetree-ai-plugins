@@ -1,20 +1,12 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { BAND, MINUTE, T0, WRITE_1H, engine } from './engine'
+import { BAND, MINUTE, T0, engine, startWith } from './engine'
 
 /** A session whose first reply wrote a 1h cache, the clock started at the wall clock. */
 async function replied($: any, on: any) {
   const clock = mock.clock(on, { now: T0 })
   engine(on)
-  on('turn.step', async function* (_: unknown, e: { turnId: string; index: number }) {
-    return { turnId: e.turnId, index: e.index, answer: 'hi', toolUses: [], stopReason: 'end_turn', usage: WRITE_1H }
-  })
-  on('turn.complete', () => ({ text: 'hi' }))
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  const stream = $.turn.step({ turnId: 't1', index: 0, model: 'claude-opus-5-5', messageCount: 1 })
-  for await (const _ of stream);
-  await stream.result
-  await $.turn.complete({ reason: 'answer', answer: 'hi', durationMs: 1000, isAborted: false, turnId: 't1' })
+  await startWith($, on)
   return clock
 }
 

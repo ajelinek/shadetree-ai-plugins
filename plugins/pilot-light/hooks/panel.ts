@@ -1,0 +1,232 @@
+// The handoffs the panel, the chip and /handoffs work from: files in state/handoffs/YYYY-MM/, each
+// describing itself in its frontmatter. This file holds their atoms; pane.tsx draws them.
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface } from 'claude-code'
+
+import type { Handoff, HandoffScope, HandoffsView } from '../types'
+import {
+  chipOf,
+  handoffFrom,
+  handoffsRoot,
+  inScope,
+  isUnder,
+  join,
+  listText,
+  matchesQuery,
+  parseHandoffsCommand,
+  pickHandoff,
+  resumePrompt,
+} from './handoffs'
+import type { PaneActions, PaneElements } from './pane'
+import { paneTree } from './pane'
+import { dataDir, logNote, messageOf } from './store'
+
+const EMPTY_VIEW: HandoffsView = { scope: 'tree', query: '', isSearchOpen: false, isHelpOpen: false }
+const handoffs = atom({ plugin: 'pilot-light', key: 'handoffs' } as const, [] as Handoff[], { shape: 'handoffs-1' })
+const view = atom({ plugin: 'pilot-light', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-2' })
+const resumed = atom({ plugin: 'pilot-light', key: 'resumed' } as const, '')
+
+/** The Handoffs pane's id. */
+export const PANE = 'handoffs'
+/** The dock width the panel asks for (the engine caps it at 45% of the terminal), and its inline height. */
+const PANE_COLUMNS = 64
+const PANE_ROWS = 24
+
+export type Surface = Parameters<EngineInterface['ui']['copy']>[0]['surface']
+
+/** Writes a handoff and says where it went, as `ctl.handoff` does. */
+export type Writer = () => Promise<string>
+
+/** The handoff files in one month's folder. */
+async function monthFiles($: EngineInterface, dir: string): Promise<Handoff[]> {
+  const out: Handoff[] = []
+  for (const entry of await $.fs.list(dir)) {
+    if (entry.kind !== 'file' || !entry.name.endsWith('.md') || entry.name.startsWith('.')) continue
+    const path = join(dir, entry.name)
+    const text = await $.fs.read(path).catch(() => null)
+    if (text !== null) out.push(handoffFrom(path, text))
+  }
+  return out
+}
+
+/** Every handoff file, read into the `handoffs` atom. Fail open: none on any error. */
+export async function loadHandoffs($: EngineInterface): Promise<void> {
+  const out: Handoff[] = []
+  try {
+    const root = handoffsRoot(await dataDir($))
+    const months = (await $.fs.exists(root)) ? await $.fs.list(root) : []
+    for (const month of months) {
+      if (month.kind === 'dir') out.push(...(await monthFiles($, join(root, month.name))))
+    }
+  } catch (err) {
+    logNote($, `pilot-light: handoffs not read (${messageOf(err)})`)
+  }
+  await update($, handoffs, () => out)
+}
+
+/** The handoffs as last read. */
+export function allHandoffs($: EngineInterface): Promise<Handoff[]> {
+  return read($, handoffs)
+}
+
+/** The band chip's handoff. */
+export async function chipNow($: EngineInterface): Promise<Handoff | undefined> {
+  const list = await read($, handoffs)
+  if (list.length === 0) return undefined
+  return chipOf(list, await $.session.cwd(), await $.session.id(), await read($, resumed))
+}
+
+/** Opens the panel: in This folder + subfolders, or on one document (the chip). Escape or q closes it. */
+export async function openHandoffs($: EngineInterface, at: { scope?: HandoffScope; query?: string; openPath?: string } = {}) {
+  await loadHandoffs($)
+  await update($, view, () => ({ ...EMPTY_VIEW, scope: at.scope ?? 'tree', query: at.query ?? '', openPath: at.openPath }))
+  return $.ui.open({ id: PANE, title: 'Handoffs', focus: true, closeOnEscape: true, columns: PANE_COLUMNS, rows: PANE_ROWS })
+}
+
+/** Opens the panel from a press, which has no output of its own: a panel that can't open says why. */
+export async function openFromPress($: EngineInterface, openPath?: string): Promise<void> {
+  const placed = await openHandoffs($, { openPath }).catch((err: unknown) => ({ isPlaced: false as const, reason: messageOf(err) }))
+  if (!placed.isPlaced) $.ui.toast(`pilot-light: the Handoffs panel can't open here (${placed.reason}). /handoffs list shows them.`)
+}
+
+function setView($: EngineInterface, change: Partial<HandoffsView>) {
+  return update($, view, v => ({ ...v, ...change }))
+}
+
+function closeHandoffs($: EngineInterface) {
+  return $.ui.close({ id: PANE }).catch(() => undefined)
+}
+
+/** Resume: hand the snapshot to this session, whatever newer one exists. */
+async function resume($: EngineInterface, h: Handoff): Promise<void> {
+  await update($, resumed, () => h.path)
+  await closeHandoffs($)
+  await $.prompt.submit({ text: resumePrompt(h.path) })
+}
+
+/**
+ * Resume in a fresh session: /clear, then the resume prompt, with any message the person held back
+ * riding after it. Run it unawaited from a hook: /clear queues until the session is idle. Fail open:
+ * a refused clear resumes nothing and says why.
+ */
+export async function resumeFresh($: EngineInterface, path: string, message?: string): Promise<void> {
+  try {
+    await closeHandoffs($)
+    await $.command.run({ command: 'clear' })
+    await update($, resumed, () => path)
+    await $.prompt.submit({ text: resumePrompt(path, message) })
+  } catch (err) {
+    if (message) await $.prompt.fill({ text: message }).catch(() => undefined)
+    transcriptNote($, `pilot-light: couldn't start a fresh session from ${path} (${messageOf(err)}). Run /clear, then /handoffs resume latest.`)
+  }
+}
+
+/**
+ * A line in the transcript that every surface shows, a phone over Remote Control included: a system
+ * notice, stored at once and never read by the model. Falls back to the drawn-only log line.
+ */
+export function transcriptNote($: EngineInterface, text: string): void {
+  void $.session
+    .append({ message: { type: 'system', content: [{ type: 'text', text }] } })
+    .then(r => {
+      if ('deny' in r) $.ui.log(text)
+    })
+    .catch(() => $.ui.log(text))
+}
+
+/** The handoffs a text list shows (and `resume <n>` numbers): in scope, matching, newest first. */
+async function listed($: EngineInterface, scope: HandoffScope, query: string): Promise<Handoff[]> {
+  await loadHandoffs($)
+  const cwd = await $.session.cwd()
+  const home = await $.env.get('HOME')
+  return inScope(await read($, handoffs), scope, cwd).filter(h => matchesQuery(h, query, cwd, home))
+}
+
+/** The last text list's paths, so `/handoffs resume 2` means the second row the person saw. */
+let lastListed: string[] = []
+
+/** `/handoffs` as text: the list, remembered for `resume <n>`. */
+async function handoffsText($: EngineInterface, scope: HandoffScope, query: string): Promise<{ text: string; list: Handoff[] }> {
+  const list = await listed($, scope, query)
+  lastListed = list.map(h => h.path)
+  const text = listText(list, await read($, handoffs), { scope, query, cwd: await $.session.cwd(), home: await $.env.get('HOME'), now: await $.clock.now() })
+  return { text, list }
+}
+
+/** After a list on a phone: tap one of the newest three to resume it in a fresh session. Dismissed: nothing. */
+async function offerResume($: EngineInterface, list: readonly Handoff[]): Promise<void> {
+  const top = list.slice(0, 3)
+  if (top.length === 0) return
+  const labels = top.map((h, i) => `${i + 1}: ${h.title.length > 40 ? `${h.title.slice(0, 39)}…` : h.title}`)
+  const answer = await $.ui.ask('Resume one of these handoffs in a fresh session (this clears the chat)?', { header: 'Handoffs', options: [...labels, 'Not now'] }).catch(() => 'Not now')
+  const at = labels.indexOf(answer)
+  if (at >= 0) await resumeFresh($, top[at]!.path)
+}
+
+/** `/handoffs resume <n|latest>`: numbered as the last text list showed them, else this folder and below. */
+async function resumeCommand($: EngineInterface, pick: string): Promise<{ text: string }> {
+  const pool = lastListed.length > 0 ? lastListed : (await listed($, 'tree', '')).map(h => h.path)
+  const list = (await listed($, 'all', '')).filter(h => pool.includes(h.path)).sort((a, b) => pool.indexOf(a.path) - pool.indexOf(b.path))
+  const h = pickHandoff(list, pick)
+  if (!h) return { text: `pilot-light: no handoff ${pick || 'to resume'} here. /handoffs list shows them, numbered.` }
+  void resumeFresh($, h.path)
+  return { text: `pilot-light: starting a fresh session from ${h.path}.` }
+}
+
+/** `/handoffs`: the panel, or the list as text (asked for, or on a remote client that shows no panel), or resume. */
+export async function handoffsCommand($: EngineInterface, args: string, isRemote: boolean): Promise<{ text: string }> {
+  const cmd = parseHandoffsCommand(args)
+  if (cmd.kind === 'resume') return resumeCommand($, cmd.pick)
+  if (cmd.kind === 'list' || isRemote) {
+    const { text, list } = await handoffsText($, cmd.scope, cmd.query)
+    if (isRemote) void offerResume($, list)
+    return { text }
+  }
+  const placed = await openHandoffs($, cmd).catch(() => null)
+  if (placed && !placed.isPlaced) return { text: `${(await handoffsText($, cmd.scope, cmd.query)).text}\n\n(The Handoffs panel isn't shown here: ${placed.reason}.)` }
+  return { text: 'pilot-light: Handoffs open.' }
+}
+
+async function copyPath($: EngineInterface, h: Handoff, surface: Surface) {
+  await $.ui.copy({ text: h.path, surface })
+  $.ui.toast(`pilot-light: path copied: ${h.path}`)
+}
+
+/** Deletes the file (`rm`), only ever one under state/handoffs/, then shows the next one in the list (or the list). */
+async function deleteHandoff($: EngineInterface, h: Handoff, then?: Handoff): Promise<void> {
+  const root = handoffsRoot(await dataDir($))
+  if (!isUnder(h.path, root) || h.path.includes('/../')) return
+  const r = await $.process.run(['rm', '-f', h.path]).catch(() => null)
+  if (r?.exitCode !== 0) {
+    $.ui.toast(`pilot-light: ${h.name} was not deleted${r?.stderr.trim() ? ` (${r.stderr.trim()})` : ''}.`)
+    return
+  }
+  await update($, handoffs, list => list.filter(x => x.path !== h.path))
+  await setView($, { openPath: then?.path })
+  $.ui.toast(`pilot-light: deleted ${h.name}.`)
+}
+
+/** Writes a handoff now (the panel's w, the band's ✎ H): a toast while it runs and one with where it went. */
+export async function writeNow($: EngineInterface, write: Writer): Promise<void> {
+  $.ui.toast('pilot-light: writing a handoff…')
+  $.ui.toast(await write())
+  await loadHandoffs($)
+}
+
+/** The Handoffs pane: the help, the open document, or the list. */
+export async function renderPane($: EngineInterface, els: PaneElements, at: { width: number; surface: Surface }, write: Writer) {
+  const v = await read($, view)
+  const all = await read($, handoffs)
+  const open = v.openPath ? all.find(h => h.path === v.openPath) : undefined
+  const text = open ? await $.fs.read(open.path).catch(() => null) : null
+  const act: PaneActions = {
+    close: () => void closeHandoffs($),
+    setView: change => void setView($, change),
+    write: () => void writeNow($, write),
+    resume: h => void resume($, h),
+    copy: h => void copyPath($, h, at.surface),
+    remove: (h, then) => void deleteHandoff($, h, then),
+  }
+  const input = { all, v, cwd: await $.session.cwd(), home: await $.env.get('HOME'), now: await $.clock.now(), width: at.width }
+  return paneTree(els, { ...input, doc: open && text !== null ? { item: open, text } : undefined }, act)
+}

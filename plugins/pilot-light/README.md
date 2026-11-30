@@ -5,12 +5,13 @@ left. It also helps you keep your prompt cache from going cold while you're
 away.
 
 ```
-ctx 42%  │  5h 63% 2h14m  │  7d 28% 3d4h12m  │  cache 41m [ Keep warm ▾ ] [ 2½h ▾ ] until 4:35  │  [ H ]
+[ ✎ H ]  │  ctx 42%  │  5h 63% 2h14m  │  7d 28% 3d4h12m  │  cache 41m [ Keep warm ▾ ] [ 2½h ▾ ] until 4:35
 ↩ 2h · auth-refresh 🚧
 ```
 
 | Gauge | What it shows |
 |---|---|
+| `✎ H` | writes a handoff now (first on the band, so `ctrl+x tab` lands on it; then `h` or Enter); shows `✎ H…` while it writes |
 | `ctx` | how full the context window is; before the first reply, a local estimate marked `~` |
 | `5h` / `7d` | % of your 5-hour and weekly limits used, with time until each resets, down to the minute (subscriptions only) |
 | `cache` | time left before the prompt cache expires, or how long it has been cold |
@@ -65,7 +66,7 @@ commands, prompts sent by automation, `-p` runs and messages sent while a turn
 is running are never held back. Closing the dialog counts as Cancel.
 
 If a handoff of this conversation was saved since its last reply (Handoff mode
-before the cache expired, `/handoff`, the panel's **✎ Write**, or near a usage
+before the cache expired, `/handoff`, **✎ H** on the band, the panel's **✎ Write**, or near a usage
 limit), the question shows its path and offers a third choice:
 
 ```
@@ -104,11 +105,12 @@ A missing setting takes its default.
 
 A handoff is a Markdown document a fresh session can pick up from: the goal,
 what's in flight, the decisions made, and the next step. Write one now with
-**✎ Write handoff** in the panel or **`/handoff [focus]`**, or let Handoff mode
+**✎ H** on the band, **✎ Write handoff** in the panel or **`/handoff [focus]`**, or let Handoff mode
 write one before the cache expires. Nothing is written on `/clear` or when a
 session ends.
 
-Every handoff leaves a dim line in the transcript with its path (`/handoff`'s
+**✎ H** toasts `writing a handoff…` as it starts and the saved path when it is
+done. Every handoff leaves a dim line in the transcript with its path (`/handoff`'s
 own output says the same), so the chat shows it was written even when you open
 it later from your phone:
 
@@ -141,7 +143,7 @@ complete, the document is a completion summary instead of next steps.
 
 ### The Handoffs panel
 
-**H** on the band (hotkey `h` after `ctrl+x tab`), or `/handoffs`, opens it.
+`/handoffs`, or the band chip when another session wrote one, opens it.
 Docked beside the transcript it asks for 64 columns, and each handoff is a
 card: its title (wrapped, never cut), where and when it came from, and its
 next step, done summary or blocked reason.

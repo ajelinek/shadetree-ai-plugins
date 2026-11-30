@@ -303,3 +303,26 @@ export function limitsDue(
 export function limitText(u: Usage, kinds: readonly LimitKind[]): string {
   return kinds.map(k => `the ${LIMIT_NAME[k]} limit is at ${Math.round(u[k]?.pct ?? 0)}%`).join(' and ')
 }
+
+/** The handoff that covers this whole conversation: one written since the cache's last touch. */
+export function savedHandoff(m: Mode, c: CacheClock | null): string | undefined {
+  if (!c || !m.handoffPath) return undefined
+  const at = m.handoffAt ?? (m.handoffFor === c.at ? c.at : -1)
+  return at >= c.at ? m.handoffPath : undefined
+}
+
+/** What a due timer does: nothing (off, or no reply yet), stop (expired, window over), write the expiry handoff, or ping. */
+export type NextAct = 'none' | 'expired' | 'expiry-handoff' | 'window-ended' | 'ping'
+
+/** Whether the keep-warm window has run out (always false with no window). */
+function isWindowOver(m: Mode, now: number): boolean {
+  return m.until !== undefined && now >= m.until
+}
+
+export function nextAct(m: Mode, c: CacheClock | null, now: number): NextAct {
+  if (m.kind === 'off' || !c) return 'none'
+  if (now >= c.at + c.ttlMs) return 'expired'
+  const isOver = isWindowOver(m, now)
+  if (m.kind === 'handoff' || (m.kind === 'both' && isOver)) return 'expiry-handoff'
+  return m.kind === 'warm' && isOver ? 'window-ended' : 'ping'
+}

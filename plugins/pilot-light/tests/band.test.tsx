@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { monthOf } from '../hooks/handoffs'
-import { BAND, CONFIG, DATA, MINUTE, T0, WRITE_1H, engine, files, run } from './engine'
+import { BAND, CONFIG, DATA, MINUTE, T0, WRITE_1H, engine, files, run, startWith } from './engine'
 
 test('the band shows the gauges and the mode picker, on every surface', async ($, on) => {
   mock.clock(on, { now: T0 })
@@ -63,16 +63,7 @@ test('keep warm pings five minutes before a 1h cache expires', async ($, on) => 
       },
     }
   })
-  on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: 'hi', toolUses: [], stopReason: 'end_turn', usage: WRITE_1H }
-  })
-  on('turn.complete', () => ({ text: 'hi' }))
-
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  const stream = $.turn.step({ turnId: 't1', index: 0, model: 'claude-opus-5-5', messageCount: 1 })
-  for await (const _ of stream);
-  await stream.result
-  await $.turn.complete({ reason: 'answer', answer: 'hi', durationMs: 1000, isAborted: false, turnId: 't1' })
+  await startWith($, on)
   await pilot($, 'warm 2')
 
   await clock.advance(54 * MINUTE)
@@ -107,16 +98,7 @@ test('handoff writes the handoff file before the cache expires', async ($, on) =
       usage: { input_tokens: 5, output_tokens: 400, cache_read_input_tokens: 80_000, cache_creation_input_tokens: 0 },
     },
   }))
-  on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: 'hi', toolUses: [], stopReason: 'end_turn', usage: WRITE_1H }
-  })
-  on('turn.complete', () => ({ text: 'hi' }))
-
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  const stream = $.turn.step({ turnId: 't1', index: 0, model: 'claude-opus-5-5', messageCount: 1 })
-  for await (const _ of stream);
-  await stream.result
-  await $.turn.complete({ reason: 'answer', answer: 'hi', durationMs: 1000, isAborted: false, turnId: 't1' })
+  await startWith($, on)
   await pilot($, 'handoff')
 
   await clock.advance(56 * MINUTE)
@@ -126,18 +108,6 @@ test('handoff writes the handoff file before the cache expires', async ($, on) =
   await clock.advance(30 * MINUTE)
   expect(written.length).toBe(1)
 })
-
-async function startWith($: any, on: any, usage: typeof WRITE_1H) {
-  on('turn.step', async function* (_: unknown, e: { turnId: string; index: number }) {
-    return { turnId: e.turnId, index: e.index, answer: 'hi', toolUses: [], stopReason: 'end_turn', usage }
-  })
-  on('turn.complete', () => ({ text: 'hi' }))
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  const stream = $.turn.step({ turnId: 't1', index: 0, model: 'claude-opus-5-5', messageCount: 1 })
-  for await (const _ of stream);
-  await stream.result
-  await $.turn.complete({ reason: 'answer', answer: 'hi', durationMs: 1000, isAborted: false, turnId: 't1' })
-}
 
 test('a ping that misses the cache turns keep-warm off', async ($, on) => {
   const clock = mock.clock(on)
@@ -387,7 +357,7 @@ test('/handoff writes a handoff stamped with where and when it came from', async
   expect([...disk.keys()].some(k => k.includes('/sessions/'))).toBe(false)
 })
 
-test('the band has H for the panel and a chip for another session’s handoff under this folder', async ($, on) => {
+test('the band leads with ✎ H and has a chip for another session’s handoff under this folder', async ($, on) => {
   mock.clock(on)
   engine(on, { fs: false })
   const disk = files(on)
@@ -401,14 +371,48 @@ test('the band has H for the panel and a chip for another session’s handoff un
 
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
-    expect(await ui.find({ type: 'Button', key: 'handoffs' })).toBeTruthy()
-    expect(await ui.find({ type: 'Button', key: 'handoff' })).toBeFalsy()
+    // ✎ H is the first thing on the band, so ctrl+x tab lands on it.
+    const buttons = await ui.findAll({ type: 'Button' })
+    expect(String(buttons[0]?.key)).toBe('write-handoff')
+    expect(await ui.find({ type: 'Button', key: 'handoffs' })).toBeFalsy()
     expect(await ui.find({ type: 'Button', key: 'hub' })).toBeFalsy()
     expect((await ui.find({ type: 'Text', text: /auth-flow/ }))?.text).toContain('🚧')
     // The chip sits on its own second line, not among the gauges.
     expect(await ui.find({ type: 'Box', key: 'handoff-line' })).toBeTruthy()
     await ui.unmount()
   }
+})
+
+test('✎ H writes a handoff, says so while it writes and where it went, and notes it in the transcript', async ($, on) => {
+  mock.clock(on)
+  const { toasts } = engine(on, { fs: false })
+  const disk = files(on)
+  const session = mock.session(on)
+  on('model.fork', () => HANDOFF_REPLY)
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: 'write-handoff' })
+  for (let i = 0; i < 50; i++) await new Promise(r => setTimeout(r, 0))
+  await ui.unmount()
+  expect(toasts[0]).toContain('writing a handoff')
+  expect(toasts.some(t => t.includes('handoff saved to') && t.includes(`${DATA}/handoffs/`))).toBe(true)
+  expect([...disk.keys()].some(k => k.includes('/handoffs/') && k.endsWith('-auth-flow.md'))).toBe(true)
+  const text = (session.appended()[0]!.message.content[0] as unknown as { text: string }).text
+  expect(text).toContain('written on request')
+})
+
+test('the chip says why when the Handoffs panel can’t open', async ($, on) => {
+  mock.clock(on)
+  const { toasts } = engine(on, { fs: false })
+  const disk = files(on)
+  disk.set(`${DATA}/handoffs/${monthOf(0)}/handoff-x-auth-flow.md`, '---\nslug: auth-flow\nstatus: incomplete\ncwd: /code/app\nsessionId: older\n---\n# Auth\n')
+  on('ui.open', () => ({ value: { isPlaced: false, reason: 'no surface attached' } }))
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: 'chip' })
+  for (let i = 0; i < 50; i++) await new Promise(r => setTimeout(r, 0))
+  await ui.unmount()
+  expect(toasts.some(t => t.includes('no surface attached') && t.includes('/handoffs list'))).toBe(true)
 })
 
 test('no chip for this session’s own handoff', async ($, on) => {

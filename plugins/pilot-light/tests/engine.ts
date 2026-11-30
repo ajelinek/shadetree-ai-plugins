@@ -133,6 +133,24 @@ export function isTemp(path: string): boolean {
   return /\/\.[^/]+\.tmp-[^/]+$/.test(path)
 }
 
+/** One main-thread reply: a step, its stream drained, then the turn's completion. */
+export async function reply($: any, turnId = 't1'): Promise<void> {
+  const stream = $.turn.step({ turnId, index: 0, model: 'claude-opus-5-5', messageCount: 1 })
+  for await (const _ of stream);
+  await stream.result
+  await $.turn.complete({ reason: 'answer', answer: 'hi', durationMs: 1000, isAborted: false, turnId })
+}
+
+/** A session started, and its first reply finished with `usage` (a 1h cache write by default). */
+export async function startWith($: any, on: any, usage: typeof WRITE_1H = WRITE_1H): Promise<void> {
+  on('turn.step', async function* (_: unknown, e: { turnId: string; index: number }) {
+    return { turnId: e.turnId, index: e.index, answer: 'hi', toolUses: [], stopReason: 'end_turn', usage }
+  })
+  on('turn.complete', () => ({ text: 'hi' }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await reply($)
+}
+
 /** Runs a slash command as the person would. */
 export function run($: any, command: string, args = ''): Promise<{ text: string }> {
   return $.command.run({ command, args, origin: { kind: 'user' }, presentation: 'text' })
