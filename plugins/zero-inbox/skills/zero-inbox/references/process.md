@@ -38,7 +38,7 @@ When a calendar connector is available, search the user's calendar by date and t
 - **A matching entry.** Add the useful details from the email that the entry lacks to a section at the end of the event description. These details include the address, parking, what to bring, cost, links, confirmation numbers, contacts, and the source email's subject, sender, and link. The section looks like this:
 
   ```text
-  🤖 jelly-bot-details
+  🤖 email-details
   - Parking: Lot C, $5 cash
   - Bring: signed permission slip
   Source: "Spring concert" from Lincoln Elementary, 2026-11-20 <link>
@@ -61,7 +61,7 @@ The report covers:
 - Archives grouped by retention label.
 - Counts of newly flagged mail.
 - New `zb-action-event` mail, with each date, time, and place, and whether a calendar entry was found.
-- Calendar entries updated with `jelly-bot-details`.
+- Calendar entries updated with `email-details`.
 - `zb-action-event` mail released because its date passed.
 - Mail left untouched, with the reason for each.
 - Other exceptions.

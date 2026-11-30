@@ -1,6 +1,6 @@
 {
   "name": "code-guard",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Checks the code Claude writes: per-function complexity, length, parameters and nesting after every edit (powered by lizard, ~30 languages), and cross-file duplicate code at the end of each turn. Layered JSON config, severity levels, and delta mode so it only reports what the current work made worse.",
   "author": {
     "name": "ajelinek"

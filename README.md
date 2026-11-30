@@ -1,121 +1,68 @@
-# shadetree-ai-plugins
+# ShadeTree AI plugins
 
-A growing collection of Claude plugins ("solutions") for consulting
-clients, each bundling its own local MCP server(s) (and, over time,
-Skills/hooks) as a single one-command install. This repo is itself a
-plugin marketplace.
+Plugins for Claude from ShadeTree. Each one adds a skill, and sometimes a small local tool server, that helps Claude do one job well on your own machine: auditing a website, triaging your inbox, recapping a meeting, keeping an eye on the code it writes.
 
-## What this is
+## The plugins
 
-The consultant behind this repo builds automation tools and ships them
-to consulting clients. Early tools were Python CLI scripts invoked
-through Claude's Bash tool, which sometimes can't reach a client's real
-machine because Bash-tool commands execute wherever that session's
-code-execution sandbox happens to be hosted (for a default Cowork
-session, that's a fully isolated, ephemeral VM on Anthropic's servers
-with no path to the local machine or home network). MCP servers fix
-this: an MCP tool call is dispatched to wherever the MCP server process
-actually lives. Once a server is installed and spawned by **Claude
-Desktop**, it runs as a real local subprocess on the user's own
-machine — and both a plain chat session and a Cowork session in that
-same Desktop app can reach that already-running local server, since its
-lifecycle is owned by Desktop, not by whatever sandbox a particular
-session's own reasoning/code-execution happens to use.
+| Plugin | What it does |
+|---|---|
+| [website-health](plugins/website-health) | Daily health checks across Google Analytics, Search Console, Bing, Clarity, PageSpeed and a live probe of your site, with regressions traced to the deploy that caused them |
+| [email-domain-reputation](plugins/email-domain-reputation) | Audits a client's email domain (SPF, DKIM, DMARC, blocklists, expiry and more) and explains why mail bounces or lands in spam |
+| [firebase-user-analytics](plugins/firebase-user-analytics) | Read-only Firebase Authentication reports: users by domain, sign-in provider, recency and signups over time |
+| [meeting-recap](plugins/meeting-recap) | Turns a meeting transcript into decisions, action items with owners and dates, and open questions |
+| [zero-inbox](plugins/zero-inbox) | Inbox Zero with retention labels: scan, flag what needs action, archive, and clear expired mail |
+| [clear-head](plugins/clear-head) | Getting Things Done across your email, calendar, messages and GitHub, with tasks kept as GitHub issues |
+| [iphone](plugins/iphone) | Search and send iMessages, read call history and look up contacts. macOS only |
+| [audiobook-creator](plugins/audiobook-creator) | Turns a document into a chaptered audiobook with offline text-to-speech |
+| [career-navigator](plugins/career-navigator) | A conversational career exploration for high school students, matched against O*NET occupations |
+| [grilling](plugins/grilling) | Stress-tests a plan or decision by asking you hard questions one at a time |
+| [code-guard](plugins/code-guard) | Flags complex or duplicated code as Claude writes it and shows what got fixed |
+| [pilot-light](plugins/pilot-light) | A band above the prompt with context, usage limits and the cache clock, plus handoffs between sessions. Claude Code only |
+| [storage](plugins/storage) | Saved settings and history for zero-inbox and clear-head. Claude Code installs it with them; in Desktop, install it first |
 
-Each solution here is a **Claude plugin**: it bundles its own MCP
-server (built with [FastMCP](https://gofastmcp.com)) plus a Skill that
-tells Claude how to use it. This repo is the **marketplace** that lists
-every solution, so a client can add it once and install whichever
-solutions they need.
+Each plugin's README covers what to ask, setup, privacy and where its data lives.
 
-## Repo layout
+## Install
 
-```
-shadetree-ai-plugins/
-  CLAUDE.md                        # how this repo works — read this to add a new plugin
-  .claude-plugin/marketplace.json  # the marketplace manifest
-  packages/common/                 # shared helpers, vendored (not installed) into plugins
-  plugins/<name>/                  # one directory per solution
-```
+**Claude Desktop:** open **Customize → Plugins → (+) → Add marketplace**, enter `ajelinek/shadetree-ai-plugins`, then install the plugins you want.
 
-## Installing a plugin (for clients)
-
-In Claude Desktop: **Customize → Plugins → (+) → Add marketplace**,
-enter `ajelinek/shadetree-ai-plugins`, then install a plugin from the list (the
-current list is in `.claude-plugin/marketplace.json`).
-
-The equivalent commands also work the same way in a Desktop or Cowork
-chat window, since both reach the same locally-running MCP server once
-it's registered through Desktop:
+**Claude Code:**
 
 ```
 /plugin marketplace add ajelinek/shadetree-ai-plugins
-/plugin install iphone@shadetree-ai-plugins
+/plugin install website-health@shadetree-ai-plugins
 ```
 
-To update or remove a plugin later:
+Many plugins run a small local server and need [`uv`](https://docs.astral.sh/uv/getting-started/installation/) installed. `uv` brings its own Python, so you do not need to install Python separately. A plugin that needs `uv` tells you when a session starts if it is missing.
+
+## Updates
+
+Plugins never update on their own. Update from Desktop's Plugins panel, or in Claude Code:
 
 ```
-/plugin update iphone@shadetree-ai-plugins
 /plugin marketplace update shadetree-ai-plugins
-/plugin uninstall iphone@shadetree-ai-plugins
+/plugin update website-health@shadetree-ai-plugins
 ```
 
-**Prerequisite:** the machine running Claude Desktop needs
-[`uv`](https://docs.astral.sh/uv/getting-started/installation/)
-installed and on `PATH`. `uv` fetches the right Python version itself,
-so no separate Python install is required.
+Each plugin has its own version and a `CHANGELOG.md` listing what changed.
 
-Each plugin's own README (e.g. `plugins/iphone/README.md`) has
-plugin-specific usage notes; this section covers the marketplace
-mechanics, which are identical for every plugin here.
+## Your data
 
-## Adding a new solution (for you)
+Plugins keep their settings and history in one folder, `~/.shadetree-ai-plugins/<plugin>/`, on your machine. API keys go in your operating system's keychain, never in a file and never in the chat. When a plugin needs a key, Claude gives you a command to run in your own terminal.
 
-There's no scaffolding script — this repo is meant to be worked on
-with Claude's help. **`CLAUDE.md` documents the full pattern** (file
-layout, naming, the `packages/common` vendoring trick, registration,
-versioning); just ask Claude to add a new plugin (e.g. "add a plugin
-called `my-solution` that does X") and it will generate the files
-directly from that doc, copying an existing plugin's shape
-(`plugins/iphone` or `plugins/career-navigator` for server-backed,
-`plugins/grilling` for skills-only).
+Uninstalling a plugin leaves its folder and keychain entries in place, so a reinstall picks up where you left off. Each plugin's README says how to remove them.
 
-## Local development
+## Building plugins
+
+This repo is also the source for every plugin. [`CLAUDE.md`](CLAUDE.md) holds the rules and [`docs/plugin-authoring.md`](docs/plugin-authoring.md) the step-by-step procedures. To work on it locally:
 
 ```
-uv sync --all-packages --locked   # one-time / after pulling changes
+uv sync --all-packages --locked
 uv run ruff check .
 uv run pytest
-claude plugin validate .           # maintainer-side only — see CLAUDE.md
+claude plugin validate .
 ```
 
-Run a single plugin's tests with `uv run pytest plugins/<name>/tests`.
+## License
 
-Server-backed plugins contain real copies of their shared helpers and startup
-hook, so installing only a plugin folder from Git does not leave broken
-checkout-relative symlinks. After committing shared-code changes, refresh the
-affected plugins with `python3 scripts/vendor_common.py <name> [<other-name> ...]`.
-The standalone-install regression tests run as part of `uv run pytest`.
-
-## Versioning and releases
-
-Each plugin is versioned independently — bump `version` in
-`plugins/<name>/.claude-plugin/plugin.json`, add a dated entry to
-`plugins/<name>/CHANGELOG.md`, then `claude plugin tag plugins/<name>`
-(`--dry-run` to preview, `--push` to push) and push the commit. Clients
-only receive the update when they explicitly update (via the Desktop
-Plugins panel, or `/plugin update <name>@shadetree-ai-plugins`) — nothing changes
-on a client's machine on its own. Explicit semver (rather than letting
-every commit auto-count as a new version) is deliberate here: these are
-client deliverables that need controlled releases, not an
-internal/rapidly-iterating tool.
-
-## Roadmap
-
-Next up: finishing the `skills-stash` migration (see
-`docs/plugin-authoring.md`) and a real Microsoft 365/Graph-related
-solution. Nothing in this structure blocks a
-future plugin from also mixing in a third-party/remote MCP server
-(e.g. an OAuth-authenticated Microsoft Graph endpoint) alongside its
-own local FastMCP server, in the same `.mcp.json`.
+[MIT](LICENSE)

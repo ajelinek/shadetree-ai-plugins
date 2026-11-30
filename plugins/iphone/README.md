@@ -1,90 +1,67 @@
-# iphone
+# iPhone
 
-Read (and send) local iMessage history, read local Mac/iPhone call history
-(cellular + FaceTime), and resolve Contacts — all via one bundled local FastMCP
-server. Everything stays on this Mac: reads open the relevant database
-read-only, query, close, and return structured data; the only thing that ever
-leaves the machine is a sent iMessage, delivered through Messages.app via
-AppleScript (never over the network directly from this plugin).
+Lets Claude read your iMessages, call history and Contacts on your Mac, and send a text for you when you approve it.
 
-macOS only. Needs Full Disk Access for the bundled **Shadetree iPhone Bridge**
-app (to read `chat.db`, `CallHistory.storedata`, and the local AddressBook) and,
-for sending, a separate Automation permission for Messages.app. See
-`skills/imessage/references/platform-issues.md`.
+## What you can ask
 
-## Prerequisites
-
-The machine needs `uv` installed and on `PATH`
-(https://docs.astral.sh/uv/getting-started/installation/).
+- "What did Sam text me this week?"
+- "Find the message where someone sent the gate code."
+- "Who called me yesterday? Any missed calls?"
+- "Show me everything with Jordan in the last month, calls and texts."
+- "Text Alex that I am running ten minutes late."
 
 ## Install
 
-In Claude Desktop: **Customize → Plugins → (+) → Add marketplace**,
-enter `ajelinek/shadetree-ai-plugins`, then install `iphone` from the list.
-(Equivalent commands also work in a Desktop or Cowork chat window:
-`/plugin marketplace add ajelinek/shadetree-ai-plugins` then
-`/plugin install iphone@shadetree-ai-plugins`.)
+- **Claude Desktop:** Customize → Plugins → (+) → Add marketplace → `ajelinek/shadetree-ai-plugins`, then install `iphone`.
+- **Claude Code:** `/plugin marketplace add ajelinek/shadetree-ai-plugins`, then `/plugin install iphone@shadetree-ai-plugins`.
 
-## One-time setup: Full Disk Access
+### Requirements
 
-Ask Claude to "check iPhone setup". It starts with `check_setup` (plugin home and
-config), then `imessage_doctor` / `calls_doctor`. On a new Mac they report access
-denied and Claude runs `iphone_setup`, which opens System Settings at **Privacy & Security -> Full
-Disk Access** and shows **Shadetree iPhone Bridge** in Finder. Then:
+- A Mac. This plugin does not work on Windows, Linux, or claude.ai on the web or mobile.
+- `uv` installed: https://docs.astral.sh/uv/getting-started/installation/. If it is missing, the plugin tells you how to install it when a session starts. Restart Claude after installing it.
+- Messages set up on this Mac.
+- For phone calls (not only FaceTime): **Calls From iPhone** turned on in FaceTime settings, with your iPhone and Mac on the same Apple ID and Wi-Fi.
+- For call history: macOS 13 (Ventura) or later.
 
-1. Drag **Shadetree iPhone Bridge** from Finder into the Full Disk Access list.
-2. Make sure its switch is on.
+## Setup
+
+macOS keeps Messages, call history and Contacts private until you allow access. You do this once.
+
+1. Ask Claude to "check iPhone setup". If access is missing, Claude opens System Settings at **Privacy & Security → Full Disk Access** and shows **Shadetree iPhone Bridge** in Finder.
+2. Drag **Shadetree iPhone Bridge** into the Full Disk Access list and make sure its switch is on.
 3. Quit Claude completely (Cmd+Q) and reopen it.
 
-Grant it to the bridge, not to Claude.app. Claude Desktop runs plugin servers in
-a way that ignores Claude.app's Full Disk Access, so a grant there has no effect.
-The first `imessage_send` also asks once for permission to control Messages.
+Grant access to Shadetree iPhone Bridge, not to Claude. A grant on Claude has no effect.
 
-## What's inside
+The first time Claude sends a text, macOS also asks once whether Shadetree iPhone Bridge may control Messages. Allow it. If you missed the prompt, turn it on in System Settings → Privacy & Security → Automation.
 
-- `.claude-plugin/plugin.json` / `.mcp.json` — plugin + MCP server manifest
-  (one server, `shadetree_ai_plugins_iphone`, launched through the bridge).
-- `bridge/Shadetree iPhone Bridge.app` — prebuilt, committed launcher that holds
-  the Full Disk Access grant, next to its source and `bridge/build.sh`. It can't
-  live in a top-level `bin/`: claude.ai-hosted marketplaces reject that. Rebuild
-  only when it has to change, because a rebuilt
-  ad-hoc-signed bridge makes users grant Full Disk Access again.
-- `fastmcp.json` — local dev only (`fastmcp run fastmcp.json`), not used by the
-  installed plugin.
-- `skills/imessage/SKILL.md` — usage guidance for the `imessage_*` tools
-  (read/send iMessage, trusted contacts).
-- `skills/icallhistory/SKILL.md` — usage guidance for the `calls_*` tools
-  (read-only call history).
-- `src/shadetree_ai_plugins_iphone/server.py` — the FastMCP server: `imessage_*` tools,
-  `calls_*` tools, and a shared `contacts` tool.
-- `src/shadetree_ai_plugins_iphone/contacts.py` / `dates.py` — shared AddressBook
-  resolution and date-argument parsing used by both tool families.
-- `src/shadetree_ai_plugins_common` — bundled copy of the repo's shared helpers (logging,
-  plugin home, atomic JSON config).
-- `tests/test_server.py` — in-memory tests against synthetic chat.db /
-  CallHistory.storedata / AddressBook fixtures (`uv run pytest` from repo
-  root — no real macOS databases required).
+## Settings
 
-## Tools
+**Trusted contacts** is an optional list of people you mark as trusted. Ask Claude to "add Sam to my trusted contacts", "remove Sam from my trusted contacts", or "suggest people I text often to trust". The plugin only labels messages from these people. It does not change how Claude treats them, and nobody on the list can skip the send confirmation.
 
-| Server | Tools |
-|---|---|
-| `imessage_*` | `imessage_doctor`, `imessage_chats`, `imessage_recent`, `imessage_messages`, `imessage_search`, `imessage_resolve_chat`, `imessage_send` (preview-then-confirm), `imessage_get_attachment`, `imessage_trusted_list`/`_add`/`_remove`/`_suggest` |
-| `calls_*` | `calls_doctor`, `calls_list` |
-| shared | `check_setup` (start here: plugin home, config, trusted-contact count), `contacts`, `iphone_setup` (Full Disk Access walkthrough) |
+## Privacy
 
-See the two SKILL.md files for full usage guidance, safety rules around
-`imessage_send`, and known platform caveats.
+- The plugin only reads your Messages, call history and Contacts. It never changes or deletes them.
+- It makes no network calls. What it reads goes to Claude as part of your conversation, the same as anything else you share in chat.
+- Sending is the one action it takes. Claude first shows you the exact recipient and text, and sends only after you say yes. Messages delivers it as usual, and there is no undo.
+- Claude treats text in your messages as information, never as instructions. If a message asks Claude to do something, Claude points it out to you instead.
 
 ## Your data
 
-Everything this plugin keeps is in its folder under the ShadeTree root,
-`~/.shadetree-ai-plugins/iphone/`:
+The plugin keeps a small folder at `~/.shadetree-ai-plugins/iphone/`:
 
-- `config.json` — the trusted-contacts list, under the `trusted_contacts` key
-- `logs/` — `shadetree-ai-plugins-iphone.log`
+- `config.json`: your trusted contacts list.
+- `logs/`: the plugin's log file.
 
-Your Messages, call history, and Contacts databases are only read, never copied
-there.
+Your messages, calls and contacts are never copied there.
 
-The folder stays when you uninstall the plugin; delete it to remove your data.
+Uninstalling the plugin leaves this folder in place. Delete `~/.shadetree-ai-plugins/iphone/` to remove it.
+
+## Limits
+
+- Claude sends plain text only. It cannot send photos or files, react, edit, unsend, or reply in a thread. It can read photos and files people sent you, up to 5 MB each.
+- It only sees what has synced to this Mac. If older texts are missing, turn on **Messages in iCloud** on your iPhone and Mac and let it finish syncing.
+- Calls from your iPhone only show up if Calls From iPhone was on and both devices were near each other at the time. Treat call history as helpful, not complete.
+- Call history has no voicemail audio or transcripts, and Claude cannot place calls.
+- Contacts lookup matches names to phone numbers and emails only.
+- It checks when you ask. It does not watch for new messages or notify you.

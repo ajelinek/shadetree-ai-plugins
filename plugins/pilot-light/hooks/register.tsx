@@ -61,7 +61,7 @@ let opts: Options = readOptions(undefined)
 let ctl: Control | undefined
 
 /** A handoff asked for now (the band's ✎ H, the panel's w). */
-const asked: Writer = () => (ctl ? ctl.handoff() : Promise.resolve('pilot-light is starting.'))
+const asked: Writer = () => (ctl ? ctl.handoff() : Promise.resolve('still starting; try again in a moment.'))
 
 /** The settings, defaults filled. A missing or unreadable config.json gives the defaults and is never written. */
 async function loadOptions($: EngineInterface): Promise<Options> {
@@ -78,7 +78,7 @@ async function saveSetting($: EngineInterface, key: keyof Options, value: string
   try {
     await writeJsonAtomic($, await configPath($), { ...(config === 'missing' ? {} : config), [key]: value })
   } catch (err) {
-    return `pilot-light ${messageOf(err)}; the setting is unchanged.`
+    return `${messageOf(err)}; the setting is unchanged.`
   }
   opts = changed
   return settingsText(opts, await configPath($), 'ok')
@@ -138,13 +138,13 @@ let isWritingNow = false
 
 /** A handoff asked for now; `announce` false when the caller's own output (a command's text) already says where it went. */
 async function askedHandoff($: EngineInterface, focus?: string, announce = true): Promise<string> {
-  if (isWritingNow) return 'pilot-light: a handoff is already being written.'
+  if (isWritingNow) return 'a handoff is already being written.'
   isWritingNow = true
   await update($, writing, () => true)
   try {
     const done = await writeHandoff($, { why: 'asked', focus, announce })
-    if (!done.path) return `pilot-light: handoff not written (${done.error}).`
-    return `pilot-light: handoff saved to ${done.path}.${done.status ? ` Status: ${done.status}.` : ''}`
+    if (!done.path) return `handoff not written (${done.error}).`
+    return `handoff saved to ${done.path}.${done.status ? ` Status: ${done.status}.` : ''}`
   } finally {
     isWritingNow = false
     await update($, writing, () => false)
@@ -479,7 +479,7 @@ export const register: Register = on => {
 
   on('command.run', { command: 'pilot' }, async ($, e) => {
     const parsed = parseCommand(e.args)
-    if (parsed.kind === 'status') return { text: (await ctl?.status()) ?? 'pilot-light is starting.' }
+    if (parsed.kind === 'status') return { text: (await ctl?.status()) ?? 'Still starting; try again in a moment.' }
     if (parsed.kind === 'error') return { text: parsed.text }
     if (parsed.kind === 'settings') return { text: settingsText(opts, await configPath($), await configStatus($)) }
     if (parsed.kind === 'config') return { text: await saveSetting($, parsed.key, parsed.value) }
@@ -488,7 +488,7 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: 'handoff' }, async ($, e) => {
-    if (!ctl) return { text: 'pilot-light is starting.' }
+    if (!ctl) return { text: 'Still starting; try again in a moment.' }
     const text = await ctl.handoff(e.args.trim() || undefined, false)
     await loadHandoffs($)
     return { text }

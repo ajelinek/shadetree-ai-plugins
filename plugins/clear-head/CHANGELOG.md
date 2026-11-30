@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 — 2026-11-29
+
+- Setup now settles the environment repo first: it proposes `<your GitHub login>/<env>-gtd`, asks you to confirm or change it, connects to an existing repo or creates a private one, and names the repo and its link in the setup report.
+- README rewritten for people installing the plugin, with the repo requirement up front.
+
 ## 0.4.0 — 2026-11-28
 
 - Data moves back to one ShadeTree root, `~/.shadetree-ai-plugins/clear-head/`, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). Earlier data is not moved; the plugin starts fresh.

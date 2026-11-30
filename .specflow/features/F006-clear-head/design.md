@@ -2,7 +2,7 @@
 
 One skill pulls from every configured source, applies the Getting Things Done method, and keeps the task queue as GitHub issues in a private repo. Run it directly or schedule it on the Mac. An agent such as Claude Duet can use the GitHub queue to pick up work.
 
-GTD is the first module of a broader life management plugin. Later modules read the same repo context. See [the architecture](clear-head-architecture.md) for how the skill, repo, and local state are split.
+GTD is the first module of a broader life management plugin. Later modules read the same repo context. See [the architecture](architecture.md) for how the skill, repo, and local state are split.
 
 ## Environments
 
@@ -46,7 +46,7 @@ The user decides every change to a source. GTD proposes; nothing in a source cha
 
 A source with a queue, such as the inbox, needs no checkpoint. Each run lists the whole queue and skips items already processed. Mail leaves the queue when it is archived.
 
-For stream sources, keep a checkpoint in local state for each source and scope. Scan from that timestamp through the start of the current scan, with a short overlap for late arrivals. Use the connector's cursor where available. Save the scan's start time as the next checkpoint once every item in the window has its issue, comment, or seen entry. An item that never got an issue is clarified again on the next scan. See [the architecture](clear-head-architecture.md).
+For stream sources, keep a checkpoint in local state for each source and scope. Scan from that timestamp through the start of the current scan, with a short overlap for late arrivals. Use the connector's cursor where available. Save the scan's start time as the next checkpoint once every item in the window has its issue, comment, or seen entry. An item that never got an issue is clarified again on the next scan. See [the architecture](architecture.md).
 
 Record processed source IDs and revisions in local state, including items that produced no task. Skip versions already processed before sending content for triage. For changed items, check the linked issue before creating another one.
 

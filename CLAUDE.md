@@ -27,6 +27,7 @@ shadetree-ai-plugins/
   packages/common/                  # shared helpers, vendored (not installed) into plugins
   plugins/<name>/                   # one directory per solution
   docs/plugin-authoring.md          # detailed authoring procedures
+  .specflow/                        # SpecFlow: D10 feature index, one folder per feature's design docs
 ```
 
 ## Two plugin shapes — MCP only when earned

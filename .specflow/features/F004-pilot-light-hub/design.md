@@ -1,8 +1,8 @@
 # pilot-light 0.4.0 — the hub
 
-> **Superseded in 0.6.0:** the hub, `/where`, session records and the inbox were removed; handoffs now stamp their own folder and session, and the Handoffs panel lists them. See [F001](../plugins/pilot-light/F001-handoffs-panel.md).
+> **Superseded in 0.6.0:** the hub, `/where`, session records and the inbox were removed; handoffs now stamp their own folder and session, and the Handoffs panel lists them. See [F001](../F001-handoffs-panel/overview.md).
 
-> **Storage since 0.11.0:** everything is in `~/.shadetree-ai-plugins/pilot-light/` (the shared ShadeTree root, found from `HOME` via `$.env.get`) — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `userConfig` or `$.store`). See the [README](../plugins/pilot-light/README.md#your-data).
+> **Storage since 0.11.0:** everything is in `~/.shadetree-ai-plugins/pilot-light/` (the shared ShadeTree root, found from `HOME` via `$.env.get`) — records, handoffs, inbox and hub state in `state/`, settings in `config.json` via `/pilot set` (no `userConfig` or `$.store`). See the [README](../../../plugins/pilot-light/README.md#your-data).
 
 A pane that shows every Claude Code session on this Mac, sorted by what
 needs you: who is waiting on you and why, who is stuck, who is working, and
@@ -12,7 +12,7 @@ switching sessions.
 Mockup: [Pilot Light Hub](https://claude.ai/artifact/TLJz6GfMCSk5fpGsXa8GUM)
 (desktop pane, session detail, widget, terminal pane).
 
-Builds on the 0.3.0 session tracker ([pilot-light-0.3.0-design.md](pilot-light-0.3.0-design.md)):
+Builds on the 0.3.0 session tracker ([pilot-light-0.3.0-design.md](../F003-pilot-light-session-tracker/design.md)):
 the per-session record files are the hub's data source.
 
 ## 1. Scope: only what the sidebar can't do

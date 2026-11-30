@@ -1,112 +1,52 @@
-# meeting-recap
+# Meeting Recap
 
-Turns a meeting transcript into a short, skimmable recap — decisions, action
-items with owners and due dates, topics, and open questions — readable in
-under a minute.
+Turns a meeting transcript into a short recap you can read in under a minute: decisions, action items with owners and due dates, topics, and open questions.
 
-There is no shortage of "summarize this meeting" skills. What almost none of
-them do: enforce a real length limit (most rely on "be concise," which isn't
-a rule anything can be held to), or signal uncertainty about what they
-extracted (a guessed owner name and a quoted one end up looking equally
-confident). This one's edge is discipline — a short recap by default, hard
-`UNASSIGNED`/`TBD` fallbacks instead of invented names or dates, explicit
-markers on anything inferred, and source tags on anything that didn't come
-from the transcript itself.
+It never makes up a name or a date. An action item with no clear owner says `UNASSIGNED`, one with no stated deadline says `TBD`, and anything Claude inferred rather than heard is marked as such.
 
-Skills-only: no MCP server, no dependencies. The one bundled script is
-stdlib-only Python.
+## What you can ask
 
-## Prerequisites
-
-`python3` on PATH. That's it for the normal path.
-
-Retrieving a meeting you *haven't* got a transcript for additionally needs a
-**Microsoft 365 connector** enabled in Claude. Without one, hand over a file
-or a paste — that path is unchanged and fully supported.
+- "Summarize this transcript." (paste it, or attach a `.vtt`, `.srt`, or text export from Teams, Zoom, Otter and similar tools)
+- "What did we decide in this call, and who owes what?"
+- "Recap this morning's architecture sync." (needs a Microsoft 365 connector, see below)
+- "Give me the full blow-by-blow on the pricing discussion." (after a recap)
+- "Draft a follow-up email with the action items."
 
 ## Install
 
-In Claude Desktop, open **Customize → Plugins → (+) → Add marketplace**, enter `ajelinek/shadetree-ai-plugins`, then install `meeting-recap`. In Claude Code, use this command.
+- **Claude Desktop:** Customize → Plugins → (+) → Add marketplace → `ajelinek/shadetree-ai-plugins`, then install `meeting-recap`.
+- **Claude Code:** `/plugin marketplace add ajelinek/shadetree-ai-plugins`, then `/plugin install meeting-recap@shadetree-ai-plugins`.
 
-```text
-/plugin install meeting-recap --marketplace ajelinek/shadetree-ai-plugins
-```
+### Requirements
+
+- Python 3 (`python3`), which runs the bundled transcript parser.
+- Optional: a **Microsoft 365 connector** in Claude. With it, you can name a meeting and Claude finds it on your calendar, confirms which one if there are several, and pulls the Teams transcript, the meeting chat, referenced files, and related email. Without it, paste the transcript or hand over the file.
+
+## How the recap reads
+
+- **Length scales with the meeting.** A standup gets a few lines. A full day or a multi-day event gets a short summary on top and a section per session below it.
+- **Decisions are kept apart from discussion.** "Let's go with B" is a decision. "What if we tried B" is an open question. A decision reversed later in the meeting is recorded as it ended.
+- **Chat counts, and is labeled.** A commitment typed in the meeting chat is recorded and tagged `[chat]`.
+- **Shared links and images get lookup tables.** Images are opened and described by what they show. Links are listed with what was said about them, but not opened unless you ask.
+- **Files and email are context only.** They help explain what "the deck" meant. They cannot add anything to the recap that the meeting did not cover.
+
+## Privacy
+
+- Claude reads your transcript and writes the recap in the conversation. Nothing is posted anywhere.
+- Links shared in the meeting are not opened unless you ask.
+- Images shared by link are opened so Claude can describe them. Images on your organization's file hosts (for example SharePoint) are opened only after Claude asks you.
+- Claude drafts follow-up messages only when you ask, shows you the exact text, and sends nothing without your confirmation.
+- A transcript or chat fetched from Microsoft 365 is written to a temporary file for the session. Claude offers to save it somewhere lasting, and only does so where you choose.
 
 ## Your data
 
-This plugin stores nothing in its Claude data folder
-(`~/.shadetree-ai-plugins/meeting-recap/`). Fetched transcripts
-and chat are temporary files in `$TMPDIR`, and they are saved somewhere
-lasting only when you ask, at a place you choose.
+This plugin keeps nothing in `~/.shadetree-ai-plugins/meeting-recap/`. If that folder exists on your machine, it is safe to delete, before or after you uninstall.
 
-## What it does
+## Limits
 
-Paste a transcript, point at a file, or just name the meeting:
-
-> *"Recap this morning's architecture sync"*
-
-With a Microsoft 365 connector available, that second form finds the meeting
-on your calendar, confirms which one if there's any ambiguity, and pulls the
-Teams transcript, the meeting chat, referenced files, and related email
-itself.
-
-- **The recap stays short as the meeting gets longer.** A sliding ruler
-  scales structure from a 10-minute standup to a multi-day offsite; past a
-  point extra content goes into skippable per-session sections rather than
-  inflating the summary everyone reads first.
-- **Nothing gets invented.** No owner name that isn't a real participant, no
-  due date that wasn't stated. Missing ones say `UNASSIGNED` and `TBD`.
-- **Decisions are distinguished from discussion.** "Let's go with B" is a
-  decision; "what if we tried B" is an open question. A decision reversed
-  later in the meeting is recorded at its final state.
-- **Chat is merged into the timeline but stays labeled.** A commitment typed
-  in chat is a real commitment and gets recorded — tagged `[chat]`, because
-  a reader needs to know it was typed rather than said.
-- **Links and images shared in the call get their own lookup tables.**
-  Collected from the chat as well as the transcript, since that's where
-  people actually paste them. Images are *opened and described by what they
-  show* — a filename like `checkout-v3.png` tells a reader nothing — while
-  links are listed but not fetched by default. An image that couldn't be
-  opened is still listed, marked as unavailable rather than guessed at.
-- **Files and email are context-only.** They resolve what "the deck" meant;
-  they can't put anything in the recap that the meeting didn't cover.
-- **Meeting length can't be gamed by chat volume.** Every statistic driving
-  the recap's size comes from transcript segments alone, enforced in the
-  parser rather than left as a rule to remember.
-
-## Known gaps
-
-- **Transcript retrieval is often blocked by the tenant, not the skill.**
-  Verified against a live tenant: Graph access to Teams transcripts is an
-  admin setting that's frequently off; meetings you didn't organize return a
-  permissions error; and a `.vtt` sitting in SharePoint can't be read at all
-  because the connector rejects its MIME type. In each case the skill names
-  the specific failure and asks for the file rather than retrying. Calendar,
-  chat, files, and email work regardless.
-- **Chat interleaving is approximate** — transcript times are relative to
-  when recording started, chat times are absolute, and the anchor bridging
-  them is the scheduled start. Adjacency is never treated as causation.
-- **Google Meet transcripts aren't reachable** — they live in Google Drive
-  and there's no Drive connector. Export the file and hand it over.
-- **Only links and images that survived as text are found.** A URL read
-  aloud is transcribed as words and missed; an image that lives inside the
-  meeting platform with no URL, path, or filename can't be opened. The recap
-  says an image was shared and isn't captured rather than describing one
-  nobody can see.
-
-## What's inside
-
-- `.claude-plugin/plugin.json` — plugin manifest.
-- `skills/meeting-recap/SKILL.md` — the six-step flow, non-goals, and limits.
-- `skills/meeting-recap/references/sources.md` — the Microsoft 365 retrieval
-  chain, the chat anchor, and temp-file handling.
-- `skills/meeting-recap/references/extraction-rules.md` — decision-vs-discussion
-  heuristics, action-item rules, source provenance, shared-link and
-  shared-image selection and fetching policy, confidence signaling.
-- `skills/meeting-recap/references/output-template.md` — the sliding ruler,
-  recap templates, source tags, worked examples.
-- `skills/meeting-recap/scripts/normalize_transcript.py` — stdlib-only format
-  detection, normalization, chat merge, duration, shared-link and
-  shared-image extraction, and tier recommendation.
-- `tests/test_normalize_transcript.py` — parser tests, including the
-  stats-purity guarantees.
+- **Teams transcripts are often blocked by your tenant.** Your Microsoft 365 admin may have turned off transcript access, meetings you did not organize can return a permissions error, and a `.vtt` file stored in SharePoint or OneDrive cannot be read through the connector. Claude tells you which one it hit and asks for the file. Calendar, chat, files, and email still work.
+- **Google Meet transcripts are not fetched.** Export the file from Google Drive and hand it over.
+- **Chat placement is approximate.** A chat message sitting next to a remark is never taken as a reply to it.
+- **Only links and images that appear as text are found.** A URL read out loud, or a screenshot with no link or filename left behind, is missed. The recap says an image was shared but not captured rather than guessing.
+- **Quality follows the transcript.** Without speaker labels, ownership is less reliable, and Claude warns you up front.
+- One meeting per recap. It does not transcribe audio, track whether action items get done, or post to tools like Jira or Asana.

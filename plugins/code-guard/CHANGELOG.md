@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 — 2026-11-30
+
+- README rewritten for people installing the plugin with a screenshot.
+
 ## 0.7.0 — 2026-11-29
 
 - The end-of-turn summary in Claude Code is now a colored, bordered row placed in the transcript instead of a one-line toast: counts in color (fixed green, flagged yellow, still open red), then each finding with its metrics before → after, marked ▼ (better), ▲ (worse) or = (same). A finding flagged and fixed in the same turn is listed once, as fixed.

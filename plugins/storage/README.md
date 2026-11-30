@@ -1,66 +1,41 @@
-# storage
+# Storage
 
-One local broker for every ShadeTree plugin's saved data. Skills read and write their config
-and state through MCP tools, so Claude never touches the files itself, and no folder access
-has to be granted in Claude Desktop or Cowork.
+Storage is where other ShadeTree plugins keep their settings and saved data. Install it when a ShadeTree plugin lists it as a requirement (today that is Zero Inbox and Clear Head). With it, Claude can read and save that data for you without you granting folder access in Claude Desktop or Cowork.
 
-Each plugin's data lives in its own folder under one root, `~/.shadetree-ai-plugins/<plugin>/`:
+## What you can ask
 
-```
-~/.shadetree-ai-plugins/<plugin>/
-  config.json        settings and structured config
-  state/             what the plugin accumulates: .json documents, .jsonl logs
-  cache/             safe to delete and rebuild
-  logs/
-  db/                SQLite databases written by the plugin's own server
-```
+- "What has Zero Inbox saved?"
+- "Show me my Clear Head settings."
+- "Change that setting and save it."
 
-## Tools
-
-| Tool | Does |
-|---|---|
-| `storage_get` | Read a `.json` document, or the last records of a `.jsonl` log, with its `rev` |
-| `storage_put` | Replace a `.json` document atomically |
-| `storage_patch` | Merge top-level keys into a `.json` object (`null` removes a key) |
-| `storage_append` | Add one record to a `.jsonl` log |
-| `storage_delete` | Delete a document |
-| `storage_list` | List a plugin's files, newest first, including `db/` databases |
-| `storage_query` | One read-only SQL statement against a `db/` database |
-
-Writes take `if_rev`. Omit it to write unconditionally, pass `"absent"` to only create, or
-pass the `rev` from a read to only replace that version. A mismatch returns
-`conflict: true` with the current data instead of writing. Every write holds a per-plugin
-lock, so this check works across sessions (Code, Desktop, Cowork) running at once.
-
-Limits: a document or record is at most 1 MB. A `.jsonl` read returns up to 1,000 records,
-and a query returns up to 1,000 rows and stops after 5 seconds. `storage_query` refuses
-writes, `ATTACH` and multiple statements.
-
-This is a local stdio server. It runs in Claude Code, Claude Desktop and Cowork on this
-machine. It is not reachable from claude.ai on the web or mobile.
-
-## Prerequisites
-
-The machine needs `uv` installed and on `PATH`
-(https://docs.astral.sh/uv/getting-started/installation/).
+Most of the time you will not talk to Storage directly. The plugins that need it use it in the background.
 
 ## Install
 
-In Claude Desktop: **Customize → Plugins → (+) → Add marketplace**, enter
-`ajelinek/shadetree-ai-plugins`, then install `storage` from the list. (Equivalent commands
-also work in a chat window: `/plugin marketplace add ajelinek/shadetree-ai-plugins` then
-`/plugin install storage@shadetree-ai-plugins`.) Install it alongside
-any ShadeTree plugin whose skill uses the `storage_*` tools (zero-inbox, clear-head).
+- **Claude Desktop:** Customize → Plugins → (+) → Add marketplace → `ajelinek/shadetree-ai-plugins`, then install `storage`.
+- **Claude Code:** `/plugin marketplace add ajelinek/shadetree-ai-plugins`, then `/plugin install storage@shadetree-ai-plugins`. Claude Code also installs it for you along with any plugin that needs it.
+
+### Requirements
+
+- `uv` installed and on your `PATH`: https://docs.astral.sh/uv/getting-started/installation/. If it is missing, the plugin tells you how to install it when a session starts. Restart Claude after installing it.
+- macOS or Linux.
+
+## Privacy
+
+- Everything stays on this machine. Storage makes no network calls.
+- It only reads and writes inside `~/.shadetree-ai-plugins/`. It refuses any path that points outside a plugin's folder.
+- Databases are read-only through Storage. Only the plugin that owns a database writes to it.
+- It never holds API keys or passwords. Plugins that need keys keep them in your system keychain.
+- Several Claude sessions can use the same plugin at once without overwriting each other's changes.
 
 ## Your data
 
-This plugin keeps nothing of its own. It reads and writes the other plugins' folders under
-`~/.shadetree-ai-plugins/`, plus a `.storage.lock` file in each one it writes. The folders
-stay when you uninstall a plugin; delete one to remove that plugin's data.
+Storage keeps nothing of its own. It works inside each plugin's folder, `~/.shadetree-ai-plugins/<plugin>/`, and adds a small `.storage.lock` file there when it writes.
 
-## Development
+Uninstalling a plugin, or Storage, leaves those folders in place. Delete `~/.shadetree-ai-plugins/<plugin>/` to remove that plugin's data.
 
-```bash
-uv run pytest plugins/storage/tests
-claude plugin validate ./plugins/storage
-```
+## Limits
+
+- Works in Claude Desktop, Claude Code and Cowork on this machine. It is not available from claude.ai on the web or mobile.
+- A single saved document or record is at most 1 MB.
+- A read returns up to 1,000 records, and a database query returns up to 1,000 rows and stops after 5 seconds.

@@ -1,50 +1,30 @@
-# grilling
+# Grilling
 
-Stress-tests a plan, decision, or idea by interviewing you about it relentlessly
-— one question at a time, down each branch of the decision tree, until you and
-Claude reach a shared understanding.
+Stress-tests a plan, decision or idea. Claude interviews you about it one question at a time until you both agree on what the plan actually is.
 
 Based on Matt Pocock's `grill-me` skill.
 
-Skills-only: no MCP server, no scripts, no dependencies. Nothing runs and
-nothing leaves the machine; the plugin is guidance that changes how Claude
-conducts the conversation.
+## What you can ask
 
-## Prerequisites
+- "Grill me on this plan."
+- "Grill me on whether we should move the launch to March."
+- "I want to switch vendors. Grill me before I decide."
 
-None.
+## How it works
+
+- One question at a time, as a set of choices you can click. You can always type your own answer instead.
+- Each question starts with Claude's recommended answer and why.
+- Claude looks up what it can find on its own (your files, code, docs, connected tools) and only asks about what is yours to decide.
+- It settles decisions in order. When an answer changes something later in the plan, it reworks that part instead of asking questions that no longer apply.
+- At the end it sums up the plan as agreed, including every place you went against its recommendation, and asks you to confirm. It does nothing with the plan until you do.
 
 ## Install
 
-In Claude Desktop, open **Customize → Plugins → (+) → Add marketplace**, enter `ajelinek/shadetree-ai-plugins`, then install `grilling`. In Claude Code, use this command.
+- **Claude Desktop:** Customize → Plugins → (+) → Add marketplace → `ajelinek/shadetree-ai-plugins`, then install `grilling`.
+- **Claude Code:** `/plugin marketplace add ajelinek/shadetree-ai-plugins`, then `/plugin install grilling@shadetree-ai-plugins`.
 
-```text
-/plugin install grilling --marketplace ajelinek/shadetree-ai-plugins
-```
-
-Once installed, say "grill me on this plan" — or any other *grill* phrasing —
-to start an interview.
+There are no other requirements.
 
 ## Your data
 
-This plugin stores nothing; there is no `~/.shadetree-ai-plugins/grilling/` folder.
-
-## What it does
-
-- Every question goes through the structured question tool, one per turn, so
-  answering stays a click and "Other" always leaves free text available.
-- Each question leads with Claude's own recommended answer and why, rather
-  than handing you a blank prompt.
-- Anything discoverable from the filesystem, tools, code, or docs gets looked
-  up instead of asked — questions are reserved for things that are genuinely
-  yours to decide.
-- Decisions are resolved in dependency order, and an answer that invalidates a
-  downstream branch re-derives it instead of asking questions that are now moot.
-- Nothing is implemented, written, or executed until you explicitly confirm the
-  summary at the end, including every point where you overrode a recommendation.
-
-## What's inside
-
-- `.claude-plugin/plugin.json` — plugin manifest.
-- `skills/grilling/SKILL.md` — the interview rules, and the whole substance of
-  the plugin.
+Grilling saves nothing and adds no tools. It only changes how Claude runs the conversation, so there is no `~/.shadetree-ai-plugins/grilling/` folder to clean up after you uninstall it.

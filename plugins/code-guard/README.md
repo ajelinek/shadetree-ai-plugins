@@ -1,61 +1,85 @@
 # code-guard
 
-Hooks that check the code Claude writes and report problems back to Claude.
+Checks the code Claude writes as it writes it. When an edit makes a function too complex, too long or too hard to call, code-guard tells Claude right away so it can fix it in the same turn. At the end of the turn it flags code copied from elsewhere in the project and shows you what was flagged and what changed.
+
+![The code-guard summary after Claude split a complex function](images/code-guard-turn.png)
+
+## What it checks
 
 | When | Check | What it flags |
 |---|---|---|
-| After every Write/Edit | **complexity** (lizard, ~30 languages) | cyclomatic complexity, function length, parameter count, optional nesting and cognitive complexity, file length |
-| End of each turn | **duplication** | blocks of code copied between files touched this turn and the rest of the project |
+| After every edit | **Complexity** (about 30 languages) | Cyclomatic complexity, function length, parameter count and file length. Nesting depth and cognitive complexity are available but off by default. |
+| End of each turn | **Duplication** | Blocks of code copied between the files touched this turn and the rest of the project |
 
-Only what the current work made worse is reported (delta mode, using `git show HEAD:<file>`).
-Findings carry a `warn` or `error` severity; a `level` preset (`off`, `info`, `warn`, `strict`)
-decides whether they are logged, shown to Claude, or must be fixed. Configuration is layered JSON;
-see `skills/code-guard/SKILL.md` and `src/shadetree_ai_plugins_code_guard/defaults.json`.
+It reports only what the current work made worse, compared with the last commit, so an old messy file does not bury Claude in findings it did not cause.
 
-Needs `uv` on `PATH` (a SessionStart hook says so if it's missing). The hooks never block Claude
-because of their own failure: any error is swallowed and the hook exits 0.
+## Install
 
-At the end of each turn in which it reported something, code-guard tells you what happened:
-`code-guard this turn: 2 flagged, 1 fixed, 1 silenced, 1 still open`, with each fix's metrics
-before and after (`CCN 19, params 8 → CCN 7, params 3`). In Claude Code with mods on, this is a
-colored row in the transcript, each metric marked ▼ (better), ▲ (worse) or = (same), or a one-line
-toast where no row can be placed; elsewhere (Claude Desktop, Cowork, mods off) it is a line in the
-chat. Either way it is shown to you only and never sent to Claude. `report.turn_summary` picks
-`toast` (the default: the mod's row), `chat` or `off`.
+In Claude Desktop: **Customize → Plugins → (+) → Add marketplace**, enter `ajelinek/shadetree-ai-plugins`, then install **code-guard**.
 
-Type `/code-guard-stats` (`/code-guard-stats all 7` for every project, last 7 days) to open the
-stats panel beside the chat: totals, the share resolved, each check, recent fixes and the
-most-flagged files, with buttons for this project or all projects and 7, 30 or 90 days. Nothing
-it shows goes into the conversation. Ask Claude what code-guard has caught instead when you want
-Claude to work with the numbers: it runs `stats` for the last 30 days.
+In Claude Code:
 
-Ask Claude whether code-guard is set up and it runs the `doctor` command, which prints the home,
-each config layer as ok, missing or invalid, and the effective level. Ask it to change a setting
-and it runs `set`, which edits one key in the right layer and keeps the rest.
+```
+/plugin marketplace add ajelinek/shadetree-ai-plugins
+/plugin install code-guard@shadetree-ai-plugins
+```
+
+**Requirements:** [`uv`](https://docs.astral.sh/uv/getting-started/installation/) on your `PATH`. If it is missing, code-guard says so when a session starts. Your project should be a git repository, since findings are measured against the last commit.
+
+## What you see
+
+At the end of each turn where code-guard reported something, you get a summary: how many findings were flagged, fixed, silenced or are still open, with each function's numbers before and after (`CCN 22 → 5`). In Claude Code with mods on, it is a colored row in the transcript (▼ better, ▲ worse, = same). In Claude Desktop, Cowork, or with mods off, it is a line in the chat. Either way it is shown to you only and is never sent to Claude.
+
+"Silenced" means Claude added a `code-guard: ignore` comment instead of changing the code. Claude is told to do that only when you agree the code is acceptable as it is.
+
+## What you can ask
+
+- "Is code-guard set up?"
+- "What has code-guard caught this week?"
+- "Loosen the complexity limit to 20 for this repo."
+- "Turn code-guard off for the `scripts` folder."
+- "Make code-guard strict in this project."
+
+In Claude Code, `/code-guard-stats` opens a stats panel beside the chat: totals, the share resolved, each check, recent fixes and the most-flagged files, for this project or all of them, over 7, 30 or 90 days. Nothing it shows goes into the conversation. `/code-guard-stats all 7` opens it on every project for the last 7 days.
+
+## Settings
+
+You never need to open a file. Ask Claude to change a setting and it edits only that key, in the right place:
+
+- **Everywhere:** your user settings.
+- **This repo, for the whole team:** `.claude/code-guard.json` in the project. Commit it.
+- **This repo, just you:** `.claude/code-guard.local.json` in the project. Keep it out of git.
+
+The main setting is the **level**:
+
+| Level | What happens |
+|---|---|
+| `off` | Nothing is checked. |
+| `info` | Warnings are only logged; errors are shown to Claude. |
+| `warn` (default) | Warnings and errors are shown to Claude. |
+| `strict` | Errors must be fixed before Claude can finish. |
+
+Default limits (warn / error): complexity 10 / 15, function length 50 / 100 lines, parameters 5 / 8, file length 500 / 1000 lines, duplicates from 6 lines. Each can be changed per language or per folder. Generated code, `node_modules`, `dist`, `build`, `vendor`, `.venv`, minified files and migrations are skipped. Test files are checked like any other code unless you exclude them.
+
+code-guard never blocks Claude because of its own failure. If something goes wrong inside the hook, it skips the check and Claude carries on.
+
+## Privacy
+
+Everything runs on your machine. code-guard reads the files Claude edits and the project around them, and sends nothing anywhere. Its findings reach Claude only as part of your session.
 
 ## Your data
 
-Everything this plugin keeps is in `~/.shadetree-ai-plugins/code-guard/`, the folder every
-ShadeTree plugin shares, so the [storage](../storage) plugin's `storage_*` tools can read it too
-(`doctor` prints the path; `SHADETREE_AI_PLUGINS_HOME` moves the root):
+Everything code-guard keeps is in `~/.shadetree-ai-plugins/code-guard/`:
 
-- `config.json` — your user-wide settings (optional); the skill changes them for you
-- `state/` — `sessions/`: the files edited in each session (cleared at the end of each turn),
-  the findings still open and this turn's outcomes, all pruned after a week; `events.jsonl`:
-  one line per finding flagged, fixed or silenced, with the project path, file, function and
-  metrics, read by `stats` (kept under 1 MB by dropping the oldest half); `toast/`: one small
-  file per session that hands the end-of-turn summary to the toast, pruned after a week
-- `logs/` — `code-guard.log`: one line each time a hook skips because of its own error (kept
-  under 256 KB)
+- `config.json`: your user-wide settings, if you changed any
+- `state/`: this week's open findings per session, and a history of findings flagged, fixed or silenced (project path, file, function and metrics) that the stats read; it trims itself to stay under 1 MB
+- `logs/code-guard.log`: one line each time a hook skipped because of its own error
 
-Per-project settings live in `<project>/.claude/code-guard.json` (commit it) and
-`<project>/.claude/code-guard.local.json` (just you). If you set `report.log_file`, findings are
-also appended to that project-relative file; it is off by default and, apart from the settings
-files above, the only file code-guard writes outside the home.
+The only files code-guard writes in your project are the two settings files above, plus a findings log if you turn one on (off by default).
 
-Uninstalling the plugin leaves the folder in place; delete
-`~/.shadetree-ai-plugins/code-guard/` to remove your data.
+Uninstalling the plugin leaves the folder in place. Delete `~/.shadetree-ai-plugins/code-guard/` to remove your data.
 
-Limits: lizard is a tokenizer, not a full parser, so exotic syntax can be miscounted. Duplication
-finds exact copies after whitespace normalization; renamed-variable copies are not detected yet.
-Design: `docs/code-guard-design.md`.
+## Limits
+
+- Complexity is measured with a tokenizer, not a full parser, so unusual syntax can be miscounted.
+- Duplication finds exact copies after whitespace is normalized. A copy with renamed variables is not caught yet.

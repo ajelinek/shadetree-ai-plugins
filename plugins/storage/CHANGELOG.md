@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 — 2026-11-30
+
+- README rewritten for people installing the plugin.
+
 ## 0.1.0 — 2026-11-28
 
 - First release: `storage_get`, `storage_put`, `storage_patch`, `storage_append`,

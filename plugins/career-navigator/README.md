@@ -1,100 +1,53 @@
-# career-navigator
+# Career Navigator
 
-A local, conversational career-exploration companion for one high school
-student. Claude runs the actual conversation — a natural, ~8-15 question
-RIASEC (Holland Code) interview, then academics/activities — and this
-plugin's bundled FastMCP server validates and persists what's inferred, then
-searches/ranks a local O*NET 30.3-derived occupation dataset (923
-occupations). Everything the plugin itself stores and runs stays on this
-machine: two local JSON files under `~/.shadetree-ai-plugins/career-navigator/`
-(see [Your data](#your-data)), plus
-the bundled read-only dataset. No accounts, no hosting, no network calls
-from the plugin's own tools/data. Claude may still use its own web search
-mid-conversation for time-sensitive facts (current wages, program/licensing
-specifics) the static dataset can't have — see the skill's "Filling gaps
-with web search" section.
+Helps a high school student explore careers that fit them. Claude talks with the student about what they enjoy, works out their interest profile (a Holland Code, or RIASEC), and suggests real occupations one at a time. It remembers the conversation between sessions, so a returning student picks up where they left off.
 
-This plugin is primarily its skill (`skills/career-navigator/SKILL.md`) —
-the conversational RIASEC-interview technique and career-presentation flow
-live there; the MCP tools are deliberately thin (validate + persist +
-rank/search).
+## What you can ask
 
-Includes data from O*NET OnLine (USDOL/ETA), used under CC BY 4.0 — see
-`skills/career-navigator/references/onet-data.md` for the full attribution
-text and dataset provenance.
+- "Help me figure out what career might fit me."
+- "I don't know what I want to study after high school."
+- "What jobs mix music and computers?"
+- "Show me careers that don't need more than two years of school."
+- "What does a veterinary technician earn?"
 
-## Prerequisites
+## How it works
 
-The machine needs `uv` installed and on `PATH`
-(https://docs.astral.sh/uv/getting-started/installation/).
+1. Claude asks 8 to 15 open questions over the conversation, about free time, school, group work and what holds the student's attention. There is no rating-scale quiz.
+2. It asks about grade level, favorite subjects, and clubs, sports or jobs. Grades and test scores are optional and never used to hide careers.
+3. It suggests careers one at a time, explains why each one matched, and asks for the student's reaction. Careers the student already reacted to are not repeated, and ones similar to a career they disliked move down the list.
 
 ## Install
 
-In Claude Desktop: **Customize → Plugins → (+) → Add marketplace**,
-enter `ajelinek/shadetree-ai-plugins`, then install `career-navigator` from the list.
-(Equivalent commands also work in a Desktop or Cowork chat window:
-`/plugin marketplace add ajelinek/shadetree-ai-plugins` then
-`/plugin install career-navigator@shadetree-ai-plugins`.)
+- **Claude Desktop:** Customize → Plugins → (+) → Add marketplace → `ajelinek/shadetree-ai-plugins`, then install `career-navigator`.
+- **Claude Code:** `/plugin marketplace add ajelinek/shadetree-ai-plugins`, then `/plugin install career-navigator@shadetree-ai-plugins`.
 
-Ask Claude something like "help me figure out what career might fit me" to
-start the conversation once installed.
+### Requirements
+
+- `uv` installed and on your `PATH`: https://docs.astral.sh/uv/getting-started/installation/. If it is missing, the plugin tells you how to install it when a session starts. Restart Claude after installing it.
+
+## Privacy
+
+- The student's profile and reactions are saved only on this computer. There is no account and nothing is hosted.
+- The career data ships with the plugin, so matching makes no network calls.
+- The conversation itself goes to Claude, like any other chat. For current facts the bundled data does not have (wages, job outlook, colleges, licensing), Claude may search the web and will say when it did.
+- The saved files are plain, unencrypted JSON.
 
 ## Your data
 
-Everything this plugin keeps is in its folder under the ShadeTree root,
-`~/.shadetree-ai-plugins/career-navigator/`:
+Everything is in `~/.shadetree-ai-plugins/career-navigator/`:
 
-- `config.json` — not used
-- `state/` — the student's profile (`student_profile.json`: RIASEC, academics,
-  activities) and preferences (`student_preferences.json`: career reactions
-  and general notes)
-- `logs/` — `shadetree-ai-plugins-career-navigator.log`
+- `state/student_profile.json`: interest scores, academics and activities.
+- `state/student_preferences.json`: reactions to suggested careers and other notes.
+- `logs/`: the plugin's log file.
 
-The folder stays when you uninstall the plugin; delete it to remove your data.
+To start over, delete the folder. Uninstalling the plugin leaves it in place, so delete `~/.shadetree-ai-plugins/career-navigator/` to remove the student's data.
 
-## What's inside
+## Limits
 
-- `.claude-plugin/plugin.json` / `.mcp.json` — plugin + MCP server manifest
-  (one server, `shadetree_ai_plugins_career_navigator`).
-- `fastmcp.json` — local dev only (`fastmcp run fastmcp.json`), not used by
-  the installed plugin.
-- `skills/career-navigator/SKILL.md` — the conversational RIASEC-interview
-  technique, career-presentation flow, and tool usage guidance.
-- `skills/career-navigator/references/riasec-interview.md` — the full
-  question bank (tagged by RIASEC dimension) and tone examples.
-- `skills/career-navigator/references/onet-data.md` — dataset provenance,
-  build process, field schema, and required attribution text.
-- `src/shadetree_ai_plugins_career_navigator/server.py` — the FastMCP server:
-  `check_setup` and the six `career_*` tools.
-- `src/shadetree_ai_plugins_career_navigator/onet_data.py` / `matching.py` — dataset
-  loading and RIASEC-overlap/keyword ranking logic.
-- `src/shadetree_ai_plugins_career_navigator/profile_store.py` /
-  `preferences_store.py` — read/write for the two local state files; `home.py`
-  names the plugin home.
-- `src/shadetree_ai_plugins_career_navigator/data/onet_occupations.json` — the bundled,
-  pre-processed O*NET 30.3 extract (923 occupations, ~1.3MB).
-- `scripts/enrich_onet_dataset.py` — re-runnable script that joins O*NET's
-  `task_ratings`/`work_styles` tables onto the dataset above (the `tasks`/
-  `top_work_styles` fields); see onet-data.md for how to re-run it.
-- `src/shadetree_ai_plugins_common` — bundled copy of the repo's shared helpers (logging,
-  plugin home, JSON storage helpers).
-- `tests/conftest.py` — points `SHADETREE_AI_PLUGINS_HOME` at a temp dir so
-  no test touches the real home.
-- `tests/test_server.py` — in-memory tests against a small synthetic
-  occupation dataset (`uv run pytest` from repo root — no dependency on the
-  real bundled dataset's exact contents).
+- It is a starting point for talking with a school counselor, not a replacement for one. The interest profile is Claude's judgment from the conversation, not a validated test.
+- One student per computer. There is no switching between students and no sync across devices.
+- The career data is a fixed snapshot of 923 occupations from O\*NET 30.3. It has no wages, job outlook, or school programs, and it does not change after release.
 
-## Tools
+## Credits
 
-| Tool | Purpose |
-|---|---|
-| `check_setup` | Plugin home, `config.json` status, state/log paths, which state files exist. Start here. |
-| `career_status` | Session-start preflight: profile + completeness + next-step hint. |
-| `career_update_profile` | Merge new RIASEC/academic/activity signal onto the stored profile. |
-| `career_update_preferences` | Append a freeform note. |
-| `career_search` | Ad-hoc O*NET search by RIASEC codes and/or free text. |
-| `career_record_feedback` | Log a reaction to one presented career. |
-| `career_rank_matches` | The primary shortlist — combines stored profile + prior reactions. |
-
-See `skills/career-navigator/SKILL.md` for the full usage guidance, the
-RIASEC interview technique, and known limitations.
+This product includes information from O\*NET OnLine by the U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). Used under the CC BY 4.0 license. O\*NET® is a trademark of USDOL/ETA.

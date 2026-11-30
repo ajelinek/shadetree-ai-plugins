@@ -4,7 +4,11 @@ Keep every source read-only throughout setup and doctor. Doctor changes nothing 
 
 ## Setup
 
-1. **Environment.** Ask the environment name, such as home or work. Connect its private repo, `<owner>/<env>-gtd` by default, or create it with `gh repo create <owner>/<env>-gtd --private`. Refuse a public repo, because `contacts.yml` holds contact details. Create the labels in [repo](repo.md#labels).
+1. **Environment and repo.** Ask the environment name, such as home or work. Then settle the repo's full name before anything else:
+   1. Read the signed-in account with `gh api user --jq .login`. If `gh` is missing or signed out, stop and tell the user to install it and run `gh auth login` in their own terminal.
+   2. Propose `<login>/<env>-gtd`, and ask the user to confirm it or give another `owner/name`, such as an organization they belong to or a repo they already use.
+   3. If the repo exists, connect to it. Otherwise create it with `gh repo create <owner>/<name> --private`. Refuse a public repo, because `contacts.yml` holds contact details.
+   4. Create the labels in [repo](repo.md#labels), and say the repo's full name and URL back to the user.
 2. **Discover adapters.** Never assume an adapter is missing without checking.
    1. List the installed skills and connector tools in this runtime.
    2. Match each to the [source templates](../templates/sources/). Prefer an installed skill for the source, then a connector, then a CLI.
@@ -16,7 +20,7 @@ Keep every source read-only throughout setup and doctor. Doctor changes nothing 
 5. **Context.** Create `context/focus.md`, `context/roles.md`, and `context/contacts.yml` from the user's answers. Keep them short. Offer to fill contacts from the people who appear most in the sources, and let the user set priorities.
 6. **Save.** Write `gtd.yml` from [the template](../templates/gtd.yml), commit, and push. Re-read the files to verify.
 7. **Schedule.** Offer a local scheduled task on the Mac, such as `/clear-head capture --scheduled` every two hours. GTD runs only on the Mac that holds the local state documents. Scheduled runs need the connectors and, for iMessage, Full Disk Access with no one present. Report this as unverified until a scheduled run succeeds.
-8. **Report.** End with the three [report sections](#report-sections). Setup also says whether scheduling was set up or declined.
+8. **Report.** End with the three [report sections](#report-sections). Setup also names the environment repo (`owner/name` and URL) and says whether scheduling was set up or declined.
 
 ## Report sections
 

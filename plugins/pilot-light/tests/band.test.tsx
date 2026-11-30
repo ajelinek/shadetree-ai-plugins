@@ -122,7 +122,7 @@ test('a ping that misses the cache turns keep-warm off', async ($, on) => {
   await clock.advance(56 * MINUTE)
   expect(forks).toBe(1)
   const status = await pilot($, '')
-  expect(status.text).toContain('pilot-light: Off')
+  expect(status.text).toMatch(/^Off\n/)
   expect(status.text).toContain('missed the cache')
 })
 
@@ -131,7 +131,7 @@ test('keep-warm refuses a 5-minute cache and points at promptCacheTtl', async ($
   engine(on)
   await startWith($, on, { ...WRITE_1H, ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 80_000 })
   const r = await pilot($, 'warm')
-  expect(r.text).toContain('pilot-light: Off')
+  expect(r.text).toMatch(/^Off\n/)
   expect(r.text).toContain('promptCacheTtl')
 })
 

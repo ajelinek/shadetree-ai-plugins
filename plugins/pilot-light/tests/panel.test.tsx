@@ -94,7 +94,7 @@ test('the panel opens wide, Escape closes it, and q closes it from the list, a d
   const { opened, closed } = setup(on)
   await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
   await openPanel($)
-  expect(opened.at(-1)).toMatchObject({ id: 'handoffs', focus: true, closeOnEscape: true, columns: 64 })
+  expect(opened.at(-1)).toMatchObject({ id: 'handoffs', focus: true, closeOnEscape: true, columns: 72 })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'close' })
   await ui.press({ key: `row-${DIR}/handoff-a-auth-new.md` })
@@ -286,7 +286,7 @@ test('/handoffs list numbers them anywhere, and /handoffs resume <n> clears and 
   await settle()
   expect(cleared).toEqual(['clear'])
   expect(submitted.at(-1)).toContain(`Resume from handoff ${DIR}/handoff-a-auth-new.md`)
-  expect((await run($, 'handoffs', 'resume 99')).text).toContain('no handoff 99')
+  expect((await run($, 'handoffs', 'resume 99')).text).toContain('No handoff 99')
 })
 
 test('/handoffs resume latest, with no list before it, takes the newest from this folder and below', async ($, on) => {

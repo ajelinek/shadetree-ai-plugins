@@ -1,126 +1,62 @@
-# audiobook-creator
+# Audiobook Creator
 
-Turns a document's text into a real, chaptered `.m4b` audiobook using local,
-offline neural TTS. Nothing is uploaded, nothing is metered, and the finished
-file lands in a folder you name — typically one your phone already syncs.
+Turns a document into a chaptered `.m4b` audiobook, using a speech model that runs on your own machine. Your text is never uploaded, and there is no per-use cost.
 
-## What you get
+The file has real chapter markers, so Apple Books, Podcasts, Overcast and similar apps give you chapter navigation, resume position, and speed controls. Save it to a folder your phone syncs, and it shows up there.
 
-One `.m4b` with chapter markers embedded via `FFMETADATA1` and
-`genre=Audiobook` set — the tag that makes Apple Books, Podcasts, Overcast
-and friends treat it as an audiobook: real chapter navigation, remembered
-resume position, and speed controls. Not a folder of MP3s, not a playlist.
+## What you can ask
 
-Two modes:
+- "Turn this report into an audiobook."
+- "Make this something I can listen to on my commute. Use a male voice."
+- "Read this onboarding guide as a noir detective story."
+- "Turn these release notes into a kids' bedtime story."
 
-- **Plain narration** — verbatim reading, one voice, maximum fidelity.
-- **Story mode** — rewrites dry or dense source material into a themed
-  narrative (noir detective, true-crime podcast, kids' bedtime story,
-  sports-commentary energy — whatever theme you name), with narrator and
-  character lines automatically split across voices.
+There are two modes:
 
-## Requirements
+- **Plain narration** reads your text as written, in one voice.
+- **Story mode** starts when you name a theme. Claude rewrites the material as a story in that theme, keeping the facts, and splits narrator and character lines across voices.
 
-- **`ffmpeg` on PATH.** A system dependency; `uv` and `pip` can't supply it.
-  `brew install ffmpeg` on macOS, `apt install ffmpeg` on Debian/Ubuntu,
-  `winget install ffmpeg` on Windows.
-- **Network access, once.** The Kokoro-82M model (~120MB across two files)
-  downloads on first use into the plugin home (see below). Every run after
-  that is fully offline. The weights are deliberately not bundled: the
-  marketplace is cloned whole to install any one plugin, so shipping a TTS
-  model here would charge every client of every other plugin 120MB they'd
-  never use.
-- **Python 3.12 or 3.13.** `kokoro-onnx` has no 3.14 support yet.
+Claude always asks where to save the file. There is no default folder.
+
+## Install
+
+- **Claude Desktop:** Customize → Plugins → (+) → Add marketplace → `ajelinek/shadetree-ai-plugins`, then install `audiobook-creator`.
+- **Claude Code:** `/plugin marketplace add ajelinek/shadetree-ai-plugins`, then `/plugin install audiobook-creator@shadetree-ai-plugins`.
+
+### Requirements
+
+- **`uv`** on your PATH. [Install uv](https://docs.astral.sh/uv/getting-started/installation/). The plugin warns you at the start of a session if it is missing.
+- **`ffmpeg`** on your PATH: `brew install ffmpeg` on macOS, `apt install ffmpeg` on Debian/Ubuntu, `winget install ffmpeg` on Windows.
+- **Internet access once**, for the first run. See Setup.
+
+## Setup
+
+The first time you ask for an audiobook, Claude checks for `ffmpeg` and downloads the Kokoro speech model (about 120MB) from its public GitHub release. If something is missing, Claude tells you the exact command to fix it. Every run after that works offline.
+
+## Privacy
+
+- Speech is generated on your machine. Your text does not leave it.
+- The only network call is the one-time model download.
+- The plugin writes the finished `.m4b` to the folder you name, and nothing else outside its own data folder.
 
 ## Your data
 
-Everything this plugin keeps is in its folder under the ShadeTree root,
-`~/.shadetree-ai-plugins/audiobook-creator/`:
+Everything the plugin keeps is in `~/.shadetree-ai-plugins/audiobook-creator/`:
 
-- `config.json` — not used
-- `cache/` — the Kokoro weights in `cache/models/` (~120MB), safe to delete;
-  `check_setup` downloads them again
-- `logs/` — `shadetree-ai-plugins-audiobook-creator.log`
+- `cache/models/`: the speech model (about 120MB). Safe to delete; it downloads again on next use.
+- `logs/`: a log of setup checks and jobs.
 
-The folder stays when you uninstall the plugin; delete it to remove your data.
+Your audiobooks are not stored here. They go to the folder you chose.
 
-Finished `.m4b` files go to the `output_dir` you choose, not the home.
+Uninstalling the plugin leaves this folder in place. Delete it to remove the model and logs.
 
-## How to use it
+## Limits
 
-Just ask — "turn this into an audiobook", "make this something I can listen
-to on my commute", "read me this report as a noir detective story". The skill
-handles the rest.
+- **Markdown or pasted text in.** Convert a PDF, Word file, or web page to markdown first.
+- **It takes a while.** Synthesis runs on your CPU at roughly half the length of the finished audio, so a one-hour audiobook takes about 30 minutes. Claude reports progress while it works.
+- **No resume.** If Claude Desktop restarts or the plugin updates mid-run, the job is lost. Ask again and it starts over.
+- **Six voices**, three female and three male, with US and UK accents. No custom or cloned voices, and in story mode you cannot pick which voice plays which character.
+- **Story mode varies.** Two runs of the same document will not sound the same.
+- One document per audiobook. No background music or sound effects.
 
-**Its input is markdown.** Getting text out of a PDF, a Word file, or a web
-page happens before this plugin is involved; convert to markdown first.
-
-You'll be asked where to put the file. That's required and has no default —
-the point is that it lands somewhere useful, not in whatever directory
-happened to be current.
-
-## How it's built
-
-The split is deliberate. Claude does everything requiring comprehension:
-reading the source, choosing the mode, deciding chapter boundaries, rewriting
-for a theme, assigning voices, and setting prosody. The bundled MCP server
-does only what's mechanical once those decisions exist: validate, synthesize,
-timestamp chapters, encode.
-
-Three tools:
-
-| Tool | Purpose |
-|---|---|
-| `check_setup` | Verify `ffmpeg` and the model cache; download the model if needed. Called first, so a missing prerequisite costs seconds instead of surfacing mid-run. |
-| `start_synthesis` | Validate a finished script and start the job. Returns a `job_id` immediately. |
-| `synthesis_status` | Poll a job for progress, then its result. |
-
-Synthesis takes roughly half the finished audio's own duration on CPU, so an
-hour-long audiobook is around thirty minutes of work — well past what any
-single tool call survives. Hence the job-and-poll shape.
-
-**Jobs are held in memory only.** If the server process restarts mid-run —
-Desktop restart, plugin update, a crash — the job is lost and you rerun it.
-There is no resume and no cancel, deliberately: the failure is rare, the
-recovery is one command, and the alternative is durable state that has to
-stay correct for no real benefit. The finished `.m4b` is the only thing that
-needs to survive, and it's written straight to your output directory.
-
-## Non-goals
-
-- No text extraction — markdown in.
-- No voice cloning or custom voices; the roster is a fixed six.
-- No manual voice-to-role override in story mode.
-- No background music, sound effects, or mixing.
-- Not a cloud-upload integration — it writes to a local folder and stops.
-- Not streaming or real-time narration; it produces a finished file.
-- Not a batch tool — one document, one `.m4b`, one deliberate run.
-
-## Development
-
-```bash
-uv run python -m pytest plugins/audiobook-creator/tests
-uv run ruff check plugins/audiobook-creator
-claude plugin validate ./plugins/audiobook-creator
-```
-
-(`python -m pytest` rather than bare `uv run pytest`: if a system-wide
-`pytest` is earlier on `PATH`, `uv run` will pick that one up and collection
-fails against the wrong interpreter.)
-
-Tests never load the model weights, download anything, or shell out to
-`ffmpeg`. The tool-surface and job tests stub at the `build_audiobook`
-boundary; the pipeline tests stub `kokoro_onnx.Kokoro` with a fake returning
-fixed-length silence, which makes chapter-timestamp arithmetic and the
-streaming wav writes checkable without a 92MB model or a real encode. Between
-them they cover script validation, gap accounting, progress counters, the job
-registry's terminal states, `FFMETADATA1` escaping, and the tool surface.
-
-Regenerating `uv.lock` after a dependency change follows the standalone
-procedure in `docs/plugin-authoring.md` — `uv lock` run inside the plugin
-directory operates on the workspace root's lock instead.
-
-## Credits
-
-Speech synthesis by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
-via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx).
+Speech synthesis by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx).

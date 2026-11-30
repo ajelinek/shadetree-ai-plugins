@@ -122,9 +122,16 @@ export function bandTree(els: PaneElements, d: BandInput, act: BandActions) {
     cacheGroup(els, d, act),
   ].filter(g => g !== null)
 
+  // Each gauge, with the divider before it, keeps its width: when the row is too narrow (a panel docked
+  // beside the transcript), whole gauges move to the next line instead of a gauge breaking in two.
   const gauges = (
-    <Box key="gauges" flexDirection="row">
-      {groups.flatMap((g, i) => (i === 0 ? [g] : [<Text key={`divider-${i}`} dimColor>{divider}</Text>, g]))}
+    <Box key="gauges" flexDirection="row" flexWrap="wrap">
+      {groups.map((g, i) => (
+        <Box key={`group-${i}`} flexDirection="row" flexShrink={0}>
+          {i > 0 && <Text dimColor>{divider}</Text>}
+          {g}
+        </Box>
+      ))}
     </Box>
   )
   const { last } = d

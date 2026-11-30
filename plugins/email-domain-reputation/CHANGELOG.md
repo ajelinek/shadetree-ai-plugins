@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 — 2026-11-30
+
+- README rewritten for people installing the plugin.
+
 ## 1.2.0 — 2026-11-28
 
 - Data moves back to one ShadeTree root, `~/.shadetree-ai-plugins/email-domain-reputation/`, instead of Claude's per-plugin data folder (`CLAUDE_PLUGIN_DATA` is no longer read). Earlier data is not moved; the plugin starts fresh.

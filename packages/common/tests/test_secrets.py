@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import keyring
 import pytest
 from shadetree_ai_plugins_common import secrets
@@ -31,9 +34,6 @@ def test_set_get_delete_roundtrip():
 
 
 # --- macOS: real `/usr/bin/security`, but only ever against a throwaway keychain ---
-
-import subprocess
-import sys
 
 mac_only = pytest.mark.skipif(sys.platform != "darwin", reason="macOS Keychain only")
 
@@ -87,7 +87,7 @@ def test_mac_secret_never_in_argv(mac_backend, monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", spy)
     mac_backend.set_password("svc", "acct", "hunter2-secret")
-    assert seen and not any("hunter2" in part or "hunter2".encode().hex() in part
+    assert seen and not any("hunter2" in part or b"hunter2".hex() in part
                             for cmd in seen for part in cmd)
 
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 — 2026-11-29
+
+- The section `process` adds to calendar events is now named `🤖 email-details`. Events updated by earlier versions keep their old section; new details go in the new one.
+- README rewritten for people installing the plugin.
+
 ## 0.5.1 — 2026-11-28
 
 - A message can carry both `zb-action-event` and `zb-action-required` when it depends on a date and also needs a separate action, such as a payment, form, or reply. When the date passes or the calendar entry is updated, only `zb-action-event` is removed. The message stays in the Inbox until the action is done.

@@ -1,80 +1,68 @@
-# website-health
+# Website Health
 
-Cross-source website health checks plus an account-free site audit for Claude: GA4, Google Search Console,
-Bing Webmaster Tools, Microsoft Clarity, CrUX/PageSpeed Insights, a live-site
-probe, Firebase Auth signups, Safe Browsing and DNS blocklists, plus optional
-Cloud Monitoring (Firebase Hosting status codes and uptime checks). Regressions are
-correlated with GitHub deploys, PRs and commits so Claude can point at the
-change that caused them and propose a fix.
+Checks how your website is doing across the tools you already use, and when something drops, points at the deploy or commit that likely caused it and proposes a fix.
 
-`audit_site` needs no account and adds nothing to your site. It crawls the site and checks
-SEO (titles, descriptions, canonicals, duplicates, sitemap consistency, structured data),
-accessibility basics, performance (compression, caching, images, scripts, TTFB, HTTP/2,
-redirects), security headers, whether GA4/Clarity tags are really on every page, and AI
-access: robots.txt per AI and search bot, real fetches as each bot's user agent to expose
-CDN blocks, content present in raw HTML, `Content-Signal`, `llms.txt` and Common Crawl.
-Findings are tracked between audits as new, persisting or resolved. PageSpeed scores and
-timings are stored weekly so performance has a trend.
+It reads Google Analytics 4, Google Search Console, Bing Webmaster Tools, Microsoft Clarity, Chrome UX Report and PageSpeed Insights, Firebase Auth signups, Safe Browsing, DNS blocklists and, optionally, Cloud Monitoring for Firebase Hosting. It also probes your live site and runs a site audit that needs no account at all.
+
+## What you can ask
+
+- "Run a website health check on my site."
+- "Why did search clicks drop last week?"
+- "I just deployed. Did anything break?"
+- "Audit my site for SEO, accessibility and performance."
+- "Can ChatGPT, Claude and Perplexity crawlers see my site?"
+- "Are any pages broken or not indexed?"
+- "Give me growth ideas from my search data."
 
 ## Install
 
-```
-/plugin marketplace add ajelinek/shadetree-ai-plugins
-/plugin install website-health@shadetree-ai-plugins
-```
+- **Claude Desktop:** Customize → Plugins → (+) → Add marketplace → `ajelinek/shadetree-ai-plugins`, then install `website-health`.
+- **Claude Code:** `/plugin marketplace add ajelinek/shadetree-ai-plugins`, then `/plugin install website-health@shadetree-ai-plugins`.
 
-Requires `uv` on `PATH`. Deploy correlation also needs the GitHub CLI
-(`gh auth login`).
+### Requirements
 
-## Set up
+- [`uv`](https://docs.astral.sh/uv/getting-started/installation/) on your `PATH`. Claude warns you at the start of a session if it is missing.
+- Optional: the GitHub CLI, signed in with `gh auth login`, so Claude can match a regression to your deploys, PRs and commits.
 
-1. Ask Claude to "check website health setup". It calls `check_setup` and
-   gives you a `doctor` command.
-2. Run that command **in your own terminal**. It asks for each credential
-   with hidden input (Enter skips one) and validates it. Credentials are
-   stored only in the OS keychain (macOS Keychain, Windows Credential
-   Locker, Linux Secret Service).
-3. Grant the Google service account's email access in the account that owns
-   the data (GA4 Viewer, Search Console user, Firebase Authentication
-   Viewer). Doctor tells you which grants are missing.
-4. Ask Claude to discover your properties and configure your site.
+## Setup
 
-Full detail: `skills/website-health/references/setup.md`.
+The live-site probe, blocklist check and site audit work with no setup. Everything else needs a credential for that service.
 
-## Your data
+1. Ask Claude to "check website health setup". It shows which sources are ready and gives you a setup command.
+2. Run that command **in your own terminal**. It asks for each credential with hidden input (press Enter to skip one), checks that it works, and saves it to your OS keychain. Never paste a key into the chat.
+3. In the account that owns the data, give the Google service account read access (GA4 Viewer, a Search Console user, Firebase Authentication Viewer). The setup command tells you which grants are missing.
+4. Ask Claude to discover your properties and set up your site.
 
-Everything this plugin keeps is in its folder under the ShadeTree root,
-`~/.shadetree-ai-plugins/website-health/`:
+You only need the credentials for the sources you want. A source you skip is left out of the check.
 
-- `config.json` — your sites and their non-secret IDs, timezones and thresholds
-- `db/history.sqlite3` — metric history
-- `state/raw/` — raw JSON snapshots
+## Settings
 
-API keys are in the OS keychain
-(service `shadetree-ai-plugins:website-health`), never in a file.
-
-The folder stays when you uninstall the plugin; delete it to remove your data.
-The keychain entries stay: remove them with the `setup_command` from `check_setup` (choose `d` for each stored credential).
+Ask Claude to change a site's settings, such as its timezone, key pages to watch, text that must appear on a page, GitHub repos to compare against, or alert thresholds. "List my sites" and "remove this site" work too.
 
 ## Privacy
 
-- Runs locally. Requests go only to the APIs you configure and to your own
-  site.
-- Firebase Auth exports are reduced to daily counts; no user emails are stored.
-- The only external write is `indexnow_submit`, which Claude confirms with
-  you first.
+- Runs on your machine. Requests go only to the services you set up and to your own site.
+- Everything is read-only except one action: submitting changed URLs to Bing and Yandex through IndexNow. Claude shows you the list and asks first.
+- Firebase Auth data is reduced to daily signup counts. No user emails are stored.
+- Credentials live in your OS keychain, never in a file.
 
-## Limits worth knowing
+## Your data
 
-- Clarity allows 10 API calls per project per day and returns only the last
-  1–3 days, so a check gaps if runs are more than 3 days apart.
-- PageSpeed works without a key, but Google's shared keyless quota is usually exhausted; a
-  free `google-api-key` (set with doctor) makes it reliable. `skills/website-health/references/browser-audit.md`
-  covers an account-free alternative (browser measurement, local Lighthouse).
-- The AI-bot fetch test sends each bot's user-agent string to your own site only. CDNs that
-  verify bots by IP may treat the real crawler differently, so a block is strong evidence
-  and a pass is weak.
-- There's no built-in scheduler: data is collected when you run a check.
-  Every source except Clarity backfills on the next run.
-- Bing's AI Performance report and Search Console's generative-AI report
-  have no API; the daily report reminds you monthly to check them.
+Everything is kept in `~/.shadetree-ai-plugins/website-health/`:
+
+- `config.json`: your sites and their settings (no secrets)
+- `db/history.sqlite3`: metric history and audit results
+- `state/raw/`: raw snapshots from each service
+
+Credentials are in the OS keychain under `shadetree-ai-plugins:website-health`.
+
+Uninstalling leaves the folder and the keychain entries in place. Delete the folder to remove your data. To remove credentials, run the setup command again and choose `d` for each one.
+
+## Limits
+
+- **Nothing runs on a schedule.** Data is collected when you ask for a check. Every source except Clarity catches up on the next run.
+- **Clarity is tight.** It allows 10 calls per project per day and returns only the last one to three days, so runs more than three days apart leave a gap.
+- **PageSpeed without a key is unreliable.** Google's shared free quota is usually used up. A free Google API key, set with the setup command, fixes it.
+- **The AI crawler test has limits.** It sends each bot's user agent to your site. A block is real evidence, but a pass can still differ from what the real crawler sees.
+- **Some reports have no API.** Bing's AI Performance report and Search Console's generative AI report must be checked by hand. The health check reminds you once a month.
+- **Safe Browsing is for non-commercial use** under Google's terms. Web Risk is Google's paid option for commercial use.

@@ -1,6 +1,6 @@
 # GTD architecture
 
-How the GTD skill, the environment repo, GitHub issues, source adapters, and local state fit together. [The design](clear-head-design.md) covers what the skill does and why.
+How the GTD skill, the environment repo, GitHub issues, source adapters, and local state fit together. [The design](design.md) covers what the skill does and why.
 
 The goal is to build only what would still be worth keeping if the runtime or connectors changed. The method and the repo last. Everything else stays thin.
 
@@ -305,7 +305,7 @@ What GitHub can't hold is a few small JSON documents in clear-head's ShadeTree h
   lock.json           # the run lease while a run holds it: {token, host, expires_at}
 ```
 
-The skill reaches these only through the [storage](../plugins/storage) plugin's `storage_*` tools, never through file or shell tools, so no folder access needs granting in Desktop or Cowork. `SHADETREE_AI_PLUGINS_HOME`, if set, replaces the `~/.shadetree-ai-plugins` root. `references/state.md` in the skill gives the exact steps for each document.
+The skill reaches these only through the [storage](../../../plugins/storage) plugin's `storage_*` tools, never through file or shell tools, so no folder access needs granting in Desktop or Cowork. `SHADETREE_AI_PLUGINS_HOME`, if set, replaces the `~/.shadetree-ai-plugins` root. `references/state.md` in the skill gives the exact steps for each document.
 
 GTD runs only on the Mac that holds this state. Scheduled capture uses local scheduled tasks there, which also keeps iMessage reachable.
 

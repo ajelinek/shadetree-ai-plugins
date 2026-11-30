@@ -1,9 +1,9 @@
 {
   "name": "shadetree-ai-plugins",
-  "description": "Claude plugins for consulting client automations, each bundling a local FastMCP server (and Skills) as a one-command install.",
+  "description": "ShadeTree plugins for Claude: website health, email domain audits, Firebase user reports, meeting recaps, inbox and task management, iMessage, audiobooks, and tools for Claude Code.",
   "owner": {
     "name": "ajelinek",
-    "email": "shadetreeit.biz@gmail.com"
+    "email": "adam@shadetreeit.biz"
   },
   "plugins": [
     {
@@ -19,12 +19,7 @@
     {
       "name": "career-navigator",
       "source": "./plugins/career-navigator",
-      "description": "Conversational career exploration for a high school student: infers a RIASEC (Holland Code) profile through natural conversation, then matches it against a local O*NET occupational dataset. Fully local — no accounts, no hosting, no network calls at runtime."
-    },
-    {
-      "name": "ai-usage-analyzer",
-      "source": "./plugins/ai-usage-analyzer",
-      "description": "Analyzes how you use Claude -- local Desktop/Cowork data plus an optional claude.ai export -- into a live dashboard that opens with a ranked list of fixes: which chats belong in which Projects, stale vs. active work, model and effort fit, when you hit plan limits, stale memory, standing folder/host access, and enabled-but-unused connectors, skills and plugins. Read-only; never moves, renames, or deletes anything. Claude Code CLI sessions are excluded."
+      "description": "Conversational career exploration for a high school student: infers a RIASEC (Holland Code) profile through natural conversation, then matches it against a local O*NET occupational dataset. The plugin itself is local: no accounts and no network calls. Claude may search the web for wages and programs during the conversation."
     },
     {
       "name": "grilling",

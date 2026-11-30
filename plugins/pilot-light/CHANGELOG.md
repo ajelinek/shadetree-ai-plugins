@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.1 — 2026-11-29
+
+- Command output no longer says `pilot-light: pilot-light:`. Claude Code already names the plugin, so `/pilot`, `/handoff` and `/handoffs` drop their own prefix.
+- When the band is too narrow, such as with the Handoffs panel open, whole gauges move to a second line instead of a gauge breaking in two (`ctx` / `7%`).
+- The Handoffs panel asks for 72 columns instead of 64, so cards wrap less and an open handoff shows its header. Claude Code still caps it at 45% of the terminal.
+- README rewritten for people installing the plugin, with screenshots.
+
 ## 0.12.0 — 2026-11-29
 
 - **✎ H** on the band now writes a handoff instead of opening the Handoffs panel, and it is the first thing on the band, so `ctrl+x tab` lands on it. It toasts `writing a handoff…`, then where the file went, and shows `✎ H…` while it writes; a second press waits for the first. Open the panel with `/handoffs` or the band chip.

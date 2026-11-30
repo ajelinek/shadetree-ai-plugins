@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4 — 2026-11-30
+
+- README rewritten for people installing the plugin.
+
 ## 0.1.3 — 2026-11-28
 
 - README: the data-folder note names the new `~/.shadetree-ai-plugins/` root.

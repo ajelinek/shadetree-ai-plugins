@@ -29,7 +29,7 @@ const resumed = atom({ plugin: 'pilot-light', key: 'resumed' } as const, '')
 /** The Handoffs pane's id. */
 export const PANE = 'handoffs'
 /** The dock width the panel asks for (the engine caps it at 45% of the terminal), and its inline height. */
-const PANE_COLUMNS = 64
+const PANE_COLUMNS = 72
 const PANE_ROWS = 24
 
 export type Surface = Parameters<EngineInterface['ui']['copy']>[0]['surface']
@@ -168,9 +168,9 @@ async function resumeCommand($: EngineInterface, pick: string): Promise<{ text: 
   const pool = lastListed.length > 0 ? lastListed : (await listed($, 'tree', '')).map(h => h.path)
   const list = (await listed($, 'all', '')).filter(h => pool.includes(h.path)).sort((a, b) => pool.indexOf(a.path) - pool.indexOf(b.path))
   const h = pickHandoff(list, pick)
-  if (!h) return { text: `pilot-light: no handoff ${pick || 'to resume'} here. /handoffs list shows them, numbered.` }
+  if (!h) return { text: `No handoff ${pick || 'to resume'} here. /handoffs list shows them, numbered.` }
   void resumeFresh($, h.path)
-  return { text: `pilot-light: starting a fresh session from ${h.path}.` }
+  return { text: `Starting a fresh session from ${h.path}.` }
 }
 
 /** `/handoffs`: the panel, or the list as text (asked for, or on a remote client that shows no panel), or resume. */
@@ -184,7 +184,7 @@ export async function handoffsCommand($: EngineInterface, args: string, isRemote
   }
   const placed = await openHandoffs($, cmd).catch(() => null)
   if (placed && !placed.isPlaced) return { text: `${(await handoffsText($, cmd.scope, cmd.query)).text}\n\n(The Handoffs panel isn't shown here: ${placed.reason}.)` }
-  return { text: 'pilot-light: Handoffs open.' }
+  return { text: 'Handoffs open.' }
 }
 
 async function copyPath($: EngineInterface, h: Handoff, surface: Surface) {
@@ -209,7 +209,7 @@ async function deleteHandoff($: EngineInterface, h: Handoff, then?: Handoff): Pr
 /** Writes a handoff now (the panel's w, the band's ✎ H): a toast while it runs and one with where it went. */
 export async function writeNow($: EngineInterface, write: Writer): Promise<void> {
   $.ui.toast('pilot-light: writing a handoff…')
-  $.ui.toast(await write())
+  $.ui.toast(`pilot-light: ${await write()}`)
   await loadHandoffs($)
 }
 

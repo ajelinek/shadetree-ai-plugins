@@ -153,7 +153,7 @@ export function listText(list: readonly Handoff[], all: readonly Handoff[], at: 
   const where = `${SCOPE_TEXT[at.scope]}${at.query ? `, matching "${at.query}"` : ''}`
   if (list.length === 0) {
     const hint = at.scope === 'all' ? 'Write one with /handoff.' : 'Try /handoffs list all, or write one with /handoff.'
-    return `pilot-light: no handoffs from ${where}. ${hint}`
+    return `No handoffs from ${where}. ${hint}`
   }
   const shown = list.slice(0, LIST_LIMIT)
   const more = list.length > shown.length ? ` (newest ${shown.length} of ${list.length})` : ''

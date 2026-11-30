@@ -133,7 +133,7 @@ export function parseCommand(args: string): Parsed {
 
 export function statusText(m: Mode, c: CacheClock | null, now: number): string {
   const label = MODE_OPTIONS.find(o => o.value === m.kind)?.label ?? m.kind
-  const lines = [`pilot-light: ${label}`]
+  const lines = [label]
   if (m.until !== undefined) lines.push(`keep-warm until ${clockTime(m.until)}`)
   if (c) {
     const left = c.at + c.ttlMs - now
@@ -222,7 +222,7 @@ const STATUS_TEXT: Record<ConfigStatus, string> = { missing: 'missing', ok: 'ok'
 /** What /pilot settings shows. */
 export function settingsText(o: Options, path: string, status: ConfigStatus): string {
   const lines = SETTING_KEYS.map(k => `${k}: ${String(o[k])}`)
-  return ['pilot-light settings', ...lines, `config.json: ${STATUS_TEXT[status]}`, `Change one with /pilot set <setting> <value>. Saved in ${path}.`].join('\n')
+  return ['Settings', ...lines, `config.json: ${STATUS_TEXT[status]}`, `Change one with /pilot set <setting> <value>. Saved in ${path}.`].join('\n')
 }
 
 function parseSetting(keyText: string | undefined, valueText: string | undefined): Parsed {
