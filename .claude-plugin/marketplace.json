@@ -1,6 +1,6 @@
 {
   "name": "shadetree-ai-plugins",
-  "description": "ShadeTree plugins for Claude: website health, email domain audits, Firebase user reports, meeting recaps, inbox and task management, iMessage, audiobooks, and tools for Claude Code.",
+  "description": "ShadeTree plugins for Claude: website health, email domain audits, Firebase user reports, meeting recaps, inbox and task management, iMessage, audiobooks, writing in your voice, coding standards, second-opinion reviews, and tools for Claude Code.",
   "owner": {
     "name": "ajelinek",
     "email": "adam@shadetreeit.biz"
@@ -70,6 +70,21 @@
       "name": "code-guard",
       "source": "./plugins/code-guard",
       "description": "Checks the code Claude writes: per-function complexity, length, parameters and nesting after every edit (lizard, ~30 languages), and cross-file duplicate code at the end of each turn. Layered JSON config, severity levels, and delta mode so it only reports what the current work made worse. Requires uv."
+    },
+    {
+      "name": "coding-standards",
+      "source": "./plugins/coding-standards",
+      "description": "Opinionated TypeScript and web engineering standards: TypeScript, cross-framework UI (accessibility, semantic HTML, CSS Modules, design tokens, form UX), React, SolidJS, Astro, Astro SEO, testing (unit, integration, Playwright E2E), and Firebase emulator port isolation. Skills-only; each skill loads when its kind of work comes up."
+    },
+    {
+      "name": "rubber-duck",
+      "source": "./plugins/rubber-duck",
+      "description": "Grounded second opinion on a plan, design, spec, code, or tests: a constructive Duck review, your revision, then an independent Adversary review, with bounded recheck rounds. Ships both read-only reviewer agents. Runs only when you ask for it."
+    },
+    {
+      "name": "writing-voice",
+      "source": "./plugins/writing-voice",
+      "description": "Writes and cleans up docs, emails, Slack messages, PR descriptions, and other people-facing text in your own voice, and strips common AI tells. Learn mode reads a sample of your sent mail and documents through your connectors and proposes a voice profile you approve; setup lets you write or edit it by hand. Requires the storage plugin."
     }
   ]
 }

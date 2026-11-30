@@ -264,6 +264,12 @@ time, each its own commit in both repos. The plan lives in
 `MIGRATION-skills-to-plugins.md` in the parent directory of both
 checkouts.
 
+The one deliberate exception to one plugin per skill is
+`coding-standards`: the coding skills install together as one standards
+bundle. Several of them tell Claude to load another alongside (`react`,
+`solid-js`, and `astro-js` each pair with `ui-engineering`), so splitting
+them would leave dangling references.
+
 | Skill | Shape |
 |---|---|
 | ~~`grilling`~~ | skills-only — **done**, `plugins/grilling` |
@@ -271,11 +277,23 @@ checkouts.
 | ~~`meeting-recap`~~ | skills-only + bundled script — **done**, `plugins/meeting-recap` |
 | ~~`audiobook-creator`~~ | server-backed (long-running synthesis) — **done**, `plugins/audiobook-creator` |
 | ~~`email-domain-reputation`~~ | server-backed (API key → keychain) — **done**, `plugins/email-domain-reputation` |
-| `professional-writing` (from `jelinek-writing`) | server-backed (profile state) |
+| ~~`professional-writing` (from `jelinek-writing`)~~ | skills-only + `storage` dependency (the `storage` plugin made a server unnecessary) — **done**, `plugins/writing-voice` |
 | ~~`website-health-analytics`~~ | server-backed (keychain + history store) — **done**, `plugins/website-health` |
+| ~~`typescript-engineering`, `ui-engineering`, `react`, `solid.js`, `astro.js`, `astro-seo`, `testing`, `firebase-dynamic-ports-setup`~~ | skills-only, all eight bundled into **one** plugin; `solid.js` → `solid-js`, `astro.js` → `astro-js` — **done**, `plugins/coding-standards` |
+| ~~`rubber-duck`~~ | skills-only + two bundled agents, renamed `rubber-duck:guide` / `rubber-duck:adversary` — **done**, `plugins/rubber-duck` |
 
 `imessage`, `icallhistory`, and `cc-data-analyzer` already made the trip,
 as `plugins/iphone` and `plugins/ai-usage-analyzer`.
+`cmux-workspace-builder`, `opencode-project-setup`, and
+`opencode-model-profiles` were retired (deleted, not migrated).
+`claude-session-resume` is the only skill left in `skills-stash`, a
+candidate to fold into `plugins/pilot-light`.
+
+The `skills-stash` half of `coding-standards`, `rubber-duck`, and
+`writing-voice` is outstanding until those plugins are pushed and
+installed: delete the skill directories, drop their README rows and
+`npx skills add` lines, rebuild `dist/`, and remove the
+`~/.claude/skills` and `~/.claude/agents` symlinks.
 
 Two things to watch when migrating one:
 

@@ -16,9 +16,12 @@ package = false
 members = ["packages/*", "plugins/*"]
 exclude = [                         # skills-only plugins, one line each
     "plugins/clear-head",
+    "plugins/coding-standards",
     "plugins/grilling",
     "plugins/meeting-recap",
     "plugins/pilot-light",
+    "plugins/rubber-duck",
+    "plugins/writing-voice",
     "plugins/zero-inbox",
 ]
 

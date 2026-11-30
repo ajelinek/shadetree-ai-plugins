@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -18,6 +19,9 @@ from .levels import action_for
 from .report import append_log, format_report, format_turn_summary, turn_summary_data
 
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit"}
+# Codex edits files with one tool whose input is the patch text, not a file path.
+PATCH_TOOL = "apply_patch"
+PATCH_TARGET = re.compile(r"^\*\*\* (Add File|Update File|Move to): (.+)$", re.MULTILINE)
 
 
 def _decide(ctx: Context, findings: list[Finding]) -> dict[str, list[Finding]]:
@@ -75,31 +79,60 @@ def _guarded[T](what: str, step: Callable[[], T], default: T) -> T:
         return default
 
 
-def post_edit(payload: dict[str, Any]) -> dict[str, Any] | None:
-    if payload.get("tool_name") not in EDIT_TOOLS:
+def _patch_targets(patch: str) -> list[str]:
+    """The files a Codex `apply_patch` leaves behind: added and updated ones, a moved one under
+    its new name. Deleted files are left out."""
+    targets: list[str] = []
+    for kind, path in PATCH_TARGET.findall(patch):
+        if kind == "Move to" and targets:
+            targets[-1] = path.strip()
+        else:
+            targets.append(path.strip())
+    return list(dict.fromkeys(targets))
+
+
+def _edited_files(payload: dict[str, Any]) -> list[str]:
+    """The paths an edit tool call wrote: Claude Code names one, a Codex patch any number."""
+    tool, tool_input = payload.get("tool_name"), payload.get("tool_input") or {}
+    if tool in EDIT_TOOLS:
+        return [tool_input["file_path"]] if tool_input.get("file_path") else []
+    if tool == PATCH_TOOL:
+        return _patch_targets(str(tool_input.get("command") or ""))
+    return []
+
+
+def _edit_scope(payload: dict[str, Any]) -> tuple[Context, list[Path]] | None:
+    """The config and the edited files to check, or None when there is nothing to check.
+    A relative path is taken from `cwd`, where the tool ran."""
+    files = _edited_files(payload)
+    if not files:
         return None
-    file_path = (payload.get("tool_input") or {}).get("file_path")
-    if not file_path:
-        return None
-    root = find_root(payload.get("cwd") or ".")
-    path = Path(file_path)
-    path = path if path.is_absolute() else root / path
+    cwd = Path(payload.get("cwd") or ".")
+    root = find_root(cwd)
     cfg, warnings = load_config(root)
-    ctx = Context(root, cfg, warnings)
     if cfg["level"] == "off" and not cfg.get("paths"):
         return None
-    if not ctx.in_scope(path):
+    ctx = Context(root, cfg, warnings)
+    paths = [p for p in (cwd / f for f in files) if ctx.in_scope(p)]
+    return (ctx, paths) if paths else None
+
+
+def post_edit(payload: dict[str, Any]) -> dict[str, Any] | None:
+    scope = _edit_scope(payload)
+    if scope is None:
         return None
+    ctx, paths = scope
     sid = payload.get("session_id", "")
-    session.touch(sid, str(path.resolve()))
+    for path in paths:
+        session.touch(sid, str(path.resolve()))
     findings: list[Finding] = []
     for check in CHECKS:
         if check.phase == "edit":
-            findings += check.run(ctx, [path])
+            findings += check.run(ctx, paths)
     buckets = _decide(ctx, findings)
     _log(ctx, buckets, "edit")
     shown = buckets["context"] + buckets["block"]
-    _guarded("outcomes", lambda: outcomes.track(sid, ctx, [path], "edit", shown), None)
+    _guarded("outcomes", lambda: outcomes.track(sid, ctx, paths, "edit", shown), None)
     if not shown:
         return _with_notes(ctx, {}) or None
     text = _report(ctx, shown, "edit")

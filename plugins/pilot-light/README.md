@@ -26,9 +26,21 @@ In Claude Code:
 | `✎ H` | Writes a handoff now. It is first on the band, so `ctrl+x tab` lands on it; then `h` or Enter. Shows `✎ H…` while it writes. |
 | `ctx` | How full the context window is. Before the first reply, a local estimate marked `~`. |
 | `5h` / `7d` | % of your 5-hour and weekly limits used, with time until each resets (subscriptions only). |
+| mode | The mode picker, the hours picker while keeping warm, and a gray time: when keep-warm stops, or when the handoff will be written (`✎ saved` once it is). |
 | `cache` | Time left before the prompt cache expires, or how long it has been cold. |
 
 The numbers turn **green** below 50%, **yellow** at 50%, **orange** at 75% and **red** at 90%. The cache time turns orange in its last fifth.
+
+The band shows as much as fits on one line, and gives up detail one piece at a time as the window narrows, for example with the Handoffs panel open:
+
+```
+[ ✎ H ]  │  ctx 8%  │  5h 10% 4h28m  │  7d 44% 3d14h48m  │  cache 53m  Both ▾  2½h ▾  12:00
+[ ✎ H ] │ ctx 8% │ 5h 10% 4h28m │ 7d 44% 3d+ │ 53m Both ▾ 2½h ▾ 12:00
+[ ✎ H ] │ ctx 8% │ 5h 10% │ 7d 44% │ 53m Both ▾
+[ ✎ H ] │ 8% │ 10% │ 44% │ 53m Both ▾
+```
+
+In order it narrows the dividers, shortens the 7d reset to whole days (`3d+`, to the minute again in its last day), drops the `cache` label, then the mode's time, the reset times, the hours picker, and the `ctx` / `5h` / `7d` labels. `/pilot` still shows everything, and `/pilot both 3` sets the hours with the picker hidden. Only when even the shortest line doesn't fit do pieces wrap, each one whole.
 
 The cache clock survives a restart of Claude, so reopening an earlier chat still shows it, and the cold-send check works on your first message.
 
@@ -41,7 +53,9 @@ The dropdown at the end of the band picks a mode. Every session starts at **Off*
 | **Off** | Nothing. |
 | **Keep warm** | About 5 minutes before the cache expires, it sends a tiny hidden request ("reply: ok") over your conversation, which renews the cache for another hour. A second dropdown sets how long to keep this up, from 1h to 8h (2½h by default). |
 | **Handoff** | About 5 minutes before the cache expires, it writes a handoff from the still-cached conversation. Resume it from the Handoffs panel. |
-| **Warm → handoff** | Keeps the cache warm for the chosen hours, then writes the handoff before letting it go. |
+| **Both** | Keeps the cache warm for the chosen hours, then writes the handoff before letting it go. |
+
+Writing a handoff never changes the mode. Once one is saved for an idle stretch, the band shows `✎ saved` and nothing more is written until your next reply. With **Both**, that reply also starts the keep-warm hours again.
 
 You can also type `/pilot off | warm [hours] | handoff | both [hours]`. `/pilot` on its own shows the status: pings sent, tokens read and written, and the last handoff path.
 

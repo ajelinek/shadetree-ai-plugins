@@ -1,0 +1,13 @@
+{
+  "name": "writing-voice",
+  "version": "0.1.0",
+  "description": "Writes and cleans up docs, emails, Slack messages, PR descriptions, and other people-facing text in your own voice, and strips common AI tells. Learn mode reads a sample of your sent mail and documents through your connectors and proposes a voice profile you approve; setup lets you write or edit it by hand. The profile is saved through the storage plugin.",
+  "author": {
+    "name": "ajelinek"
+  },
+  "homepage": "https://github.com/ajelinek/shadetree-ai-plugins",
+  "repository": "https://github.com/ajelinek/shadetree-ai-plugins",
+  "license": "MIT",
+  "dependencies": ["storage"],
+  "keywords": ["writing", "voice", "style", "editing", "email", "docs", "shadetree-ai-plugins"]
+}

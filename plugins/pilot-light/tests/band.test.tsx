@@ -1,7 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { monthOf } from '../hooks/handoffs'
-import { BAND, CONFIG, DATA, MINUTE, T0, WRITE_1H, engine, files, run, startWith } from './engine'
+import { PING_PROMPT } from '../hooks/prompts'
+import { BAND, CONFIG, DATA, MINUTE, T0, WRITE_1H, engine, files, reply, run, startWith } from './engine'
 
 test('the band shows the gauges and the mode picker, on every surface', async ($, on) => {
   mock.clock(on, { now: T0 })
@@ -107,6 +108,42 @@ test('handoff writes the handoff file before the cache expires', async ($, on) =
   // One per idle stretch.
   await clock.advance(30 * MINUTE)
   expect(written.length).toBe(1)
+})
+
+test('both keeps warm for its hours, writes one handoff, stays both, and keeps warm again after the next reply', async ($, on) => {
+  const clock = mock.clock(on)
+  engine(on)
+  const written: string[] = []
+  on('fs.write', () => ({ value: undefined }))
+  on('process.run', (_: unknown, e: any) => {
+    const to = e.argv[e.argv.length - 1]
+    if (e.argv[0] === 'mv' && to.includes('/handoffs/')) written.push(to)
+    return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  const usage = { input_tokens: 5, output_tokens: 1, cache_read_input_tokens: 80_000, cache_creation_input_tokens: 0 }
+  let pings = 0
+  on('model.fork', (_: unknown, e: any) => {
+    if (e.prompt === PING_PROMPT) pings += 1
+    return { value: { isAnswered: true, text: e.prompt === PING_PROMPT ? 'ok' : '---\nslug: both\nstatus: incomplete\n---\n# Handoff\n', usage } }
+  })
+  await startWith($, on)
+  await pilot($, 'both 1')
+
+  // A ping at 55m, then the window ends at 1h and the handoff is written.
+  await clock.advance(61 * MINUTE)
+  expect(written.length).toBe(1)
+  expect((await pilot($, '')).text).toContain('Both')
+  const ui = await $.ui.mount({ ...BAND, surface: 'mobile' })
+  expect(await ui.find({ type: 'Text', text: /✎ saved/ })).toBeTruthy()
+  await ui.unmount()
+  // Not written again for the same idle stretch.
+  await clock.advance(2 * HOUR)
+  expect(written.length).toBe(1)
+  expect(pings).toBe(1)
+  // Coming back starts the window again.
+  await reply($, 't2')
+  await clock.advance(56 * MINUTE)
+  expect(pings).toBe(2)
 })
 
 test('a ping that misses the cache turns keep-warm off', async ($, on) => {

@@ -434,7 +434,8 @@ auth). Keep both green before merging.
 ## Incoming migration from `skills-stash`
 
 Skills from the sibling `skills-stash` repo are moving here to install as
-versioned deliverables. One plugin per skill, one at a time, each its own
-commit in both repos. Planned order, per-skill shapes, and the two
+versioned deliverables. One plugin per skill (except the coding skills,
+bundled as `coding-standards`), one at a time, each its own commit in
+both repos. Planned order, per-skill shapes, and the two
 follow-through steps (audit for secrets; clean up the `skills-stash`
 side) are in `docs/plugin-authoring.md`.

@@ -3,13 +3,13 @@
 // repaint an old answer, so the time is worked out here, from the end time, once a minute.
 import type { ClientModule } from 'claude-code'
 
-import { gaugeText, resetIn } from './format'
+import { gaugeText, resetText } from './format'
 
-/** The cache time: `cache 41m`, colored by what is left. */
-export type CacheGauge = { kind: 'cache'; endsAt: number; ttlMs: number; isGuess: boolean }
+/** The cache time: `cache 41m`, colored by what is left; `41m` (and `cold 3m`) with `hasLabel` false. */
+export type CacheGauge = { kind: 'cache'; endsAt: number; ttlMs: number; isGuess: boolean; hasLabel?: boolean }
 
-/** A usage window: `5h 63% 2h00m`, its reset counted down. */
-export type ResetGauge = { kind: 'reset'; name: string; pct: number; color: string; resetsAt: number }
+/** A usage window: `5h 63% 2h00m`, its reset counted down; no name when `name` is '', `3d+` when `isShort`. */
+export type ResetGauge = { kind: 'reset'; name: string; pct: number; color: string; resetsAt: number; isShort?: boolean }
 
 /** One gauge, and the hooks module's clock when it drew it, ms. */
 export type CountdownProps = (CacheGauge | ResetGauge) & { now: number }
@@ -37,16 +37,17 @@ const Countdown: ClientModule<CountdownProps, CountdownState> = (props, surface)
   if (props.kind === 'reset') {
     return (
       <Text>
-        <Text dimColor>{props.name} </Text>
+        {props.name !== '' && <Text dimColor>{props.name} </Text>}
         <Text color={props.color} bold={props.pct >= 90}>{Math.round(props.pct)}%</Text>
-        <Text dimColor> {resetIn(props.resetsAt - now)}</Text>
+        <Text dimColor> {resetText(props.resetsAt - now, props.isShort)}</Text>
       </Text>
     )
   }
-  const { value, color } = gaugeText(props, now)
+  const hasLabel = props.hasLabel !== false
+  const { value, color } = gaugeText({ ...props, isTerse: !hasLabel }, now)
   return (
     <Text>
-      <Text dimColor>cache </Text>
+      {hasLabel && <Text dimColor>cache </Text>}
       <Text color={color}>{value}</Text>
     </Text>
   )

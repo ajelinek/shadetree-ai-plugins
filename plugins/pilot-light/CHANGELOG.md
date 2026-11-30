@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0 — 2026-11-30
+
+- The band shows as much as fits on one line and gives up detail one piece at a time as it narrows: tighter dividers, the 7d reset in whole days (`3d+`, to the minute in its last day), no `cache` label, no mode time, no reset times, no hours picker, no gauge labels. It is measured from what it would draw, so a longer value (`Keep warm`, `cache cold 23m ago`) steps down sooner.
+- When even the shortest line is too wide, each piece wraps whole. The cache time, mode, hours and mode time used to squeeze into a one-character column.
+- **Warm → handoff** is now **Both** on the band and in `/pilot`.
+- The mode's time is the time alone, in gray (`12:00` instead of `handoff 12:00` or `until 12:00`).
+- Fix: **Both** no longer switches itself to **Off** after writing its handoff. It stays on Both, shows `✎ saved`, and writes nothing more until your next reply, which also starts the keep-warm hours again. Previously the band showed only `Off`, so it looked as if no handoff had been written.
+- A failed expiry handoff, or a timer that wakes after the cache has already expired (a laptop asleep), leaves the mode as it was, instead of switching it to Off.
+
 ## 0.12.1 — 2026-11-29
 
 - Command output no longer says `pilot-light: pilot-light:`. Claude Code already names the plugin, so `/pilot`, `/handoff` and `/handoffs` drop their own prefix.

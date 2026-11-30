@@ -1,0 +1,45 @@
+{
+  "voice": {
+    "rules": [
+      "Lead with the main point or the ask in the first sentence.",
+      "Keep most messages under 120 words.",
+      "Use one to three sentences per paragraph.",
+      "Use contractions freely.",
+      "Use a bulleted list for three or more items, prose for fewer.",
+      "Skip exclamation points.",
+      "End with the next step and who owns it when there is one."
+    ],
+    "audiences": {
+      "email": [
+        "Open with \"Hi <first name>,\" for one person and no greeting for a group.",
+        "Put the deadline in the first paragraph when there is one."
+      ],
+      "slack": [
+        "Skip greetings and sign-offs.",
+        "Reply in the thread in one or two sentences."
+      ],
+      "docs": [
+        "Start with a two-sentence summary.",
+        "Use headings for anything longer than one screen."
+      ],
+      "github": [
+        "State the problem in the first line, then the proposed fix.",
+        "Phrase review comments as questions when the choice is a judgment call."
+      ],
+      "external": [
+        "Use full sentences and no slang.",
+        "Thank the reader once, at the end, not at the start."
+      ]
+    },
+    "avoid": ["circle back", "per my last email", "touch base", "synergy"],
+    "sign_off": "Thanks,\nSam",
+    "updated": "2026-11-30",
+    "learned_from": {
+      "date": "2026-11-30",
+      "sources": [
+        { "source": "Sent mail", "count": 25 },
+        { "source": "Docs", "count": 6 }
+      ]
+    }
+  }
+}

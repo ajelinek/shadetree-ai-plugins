@@ -1,11 +1,13 @@
 // The band above the prompt: ✎ H first (write a handoff), then the gauges and the mode picker, and
-// another session's handoff as a chip on a second line. Pure: register.tsx reads the state and
-// hands it in, and a press calls back through `BandActions`.
+// another session's handoff as a chip on a second line. It shows the most detail that fits its width
+// (layout.ts). Pure: register.tsx reads the state and hands it in, and a press calls back through `BandActions`.
 import type { CacheClock, Handoff, Mode, ModeKind, Usage } from '../types'
 import type { CacheGauge, ResetGauge } from './countdown'
-import { clockTime, duration, gaugeText, resetIn, usedColor } from './format'
+import { clockTime, duration, gaugeText, hoursLabel, resetText, usedColor } from './format'
 import { statusColor, statusMark } from './handoffs'
-import { HOUR_OPTIONS, MODE_OPTIONS, marginFor } from './logic'
+import type { BandText, Detail } from './layout'
+import { detailFor } from './layout'
+import { HOUR_OPTIONS, MODE_OPTIONS, isHandoffSaved, isWindowOver, marginFor } from './logic'
 import type { PaneElements } from './pane'
 
 export type BandInput = {
@@ -27,7 +29,28 @@ export type BandActions = {
   open: (path: string) => void
 }
 
-type Gauge = { key: string; name: string; pct: number; resetsAt?: number; isGuess?: boolean }
+type Gauge = { key: string; name: string; pct: number; resetsAt?: number; isGuess?: boolean; isShort?: boolean }
+
+/** The usage gauges this session has: ctx, 5h, 7d. */
+function usageGauges(u: Usage, detail: Detail): Gauge[] {
+  const all: (Gauge | null)[] = [
+    u.ctx !== undefined ? { key: 'ctx', name: 'ctx', pct: u.ctx, isGuess: u.ctxIsGuess } : null,
+    u.five ? { key: 'five', name: '5h', pct: u.five.pct, resetsAt: u.five.resetsAt } : null,
+    u.seven ? { key: 'seven', name: '7d', pct: u.seven.pct, resetsAt: u.seven.resetsAt, isShort: !detail.isWeekFull } : null,
+  ]
+  return all
+    .filter(g => g !== null)
+    .map(g => ({ ...g, name: detail.hasLabels ? g.name : '', resetsAt: detail.hasResets ? g.resetsAt : undefined }))
+}
+
+/** A gauge's % used: `63%`, `~12%` for the local estimate. */
+const pctText = (g: Gauge) => `${g.isGuess ? '~' : ''}${Math.round(g.pct)}%`
+
+/** A gauge as drawn: `5h 63% 2h00m`, `7d 28% 3d+`, `63%`. */
+function gaugeLine(g: Gauge, now: number): string {
+  const reset = g.resetsAt !== undefined ? ` ${resetText(g.resetsAt - now, g.isShort)}` : ''
+  return `${g.name !== '' ? `${g.name} ` : ''}${pctText(g)}${reset}`
+}
 
 /**
  * Terminal and desktop count times down on the surface itself (countdown.tsx), so they move while
@@ -44,58 +67,89 @@ function gauge(els: PaneElements, d: BandInput, g: Gauge) {
   const { Text } = els
   const color = usedColor(g.pct)
   if (g.resetsAt !== undefined && !g.isGuess) {
-    const drawn = live(els, d, g.key, { kind: 'reset', name: g.name, pct: g.pct, color, resetsAt: g.resetsAt })
+    const drawn = live(els, d, g.key, { kind: 'reset', name: g.name, pct: g.pct, color, resetsAt: g.resetsAt, isShort: g.isShort === true })
     if (drawn) return drawn
   }
   return (
     <Text key={g.key}>
-      <Text dimColor>{g.name} </Text>
+      {g.name !== '' && <Text dimColor>{g.name} </Text>}
       <Text color={color} bold={g.pct >= 90}>
-        {g.isGuess ? '~' : ''}{Math.round(g.pct)}%
+        {pctText(g)}
       </Text>
-      {g.resetsAt !== undefined && <Text dimColor> {resetIn(g.resetsAt - d.now)}</Text>}
+      {g.resetsAt !== undefined && <Text dimColor> {resetText(g.resetsAt - d.now, g.isShort)}</Text>}
     </Text>
   )
 }
 
-/** The cache's time left; nothing before the first reply. */
-function cacheGauge(els: PaneElements, d: BandInput) {
+/** The cache gauge's props; none before the first reply. */
+function cacheProps(d: BandInput, detail: Detail): CacheGauge | null {
   if (!d.c) return null
+  return { kind: 'cache', endsAt: d.c.at + d.c.ttlMs, ttlMs: d.c.ttlMs, isGuess: d.c.isGuess, hasLabel: detail.hasCacheLabel }
+}
+
+/** The cache gauge as drawn: `cache 53m`, `53m`, `cold 3m`. */
+function cacheLine(g: CacheGauge, now: number): string {
+  const { value } = gaugeText({ ...g, isTerse: !g.hasLabel }, now)
+  return g.hasLabel ? `cache ${value}` : value
+}
+
+/** The cache's time left. */
+function cacheGauge(els: PaneElements, d: BandInput, g: CacheGauge) {
   const { Text } = els
-  const g: CacheGauge = { kind: 'cache', endsAt: d.c.at + d.c.ttlMs, ttlMs: d.c.ttlMs, isGuess: d.c.isGuess }
-  const { value, color } = gaugeText(g, d.now)
+  const { value, color } = gaugeText({ ...g, isTerse: !g.hasLabel }, d.now)
   return (
     live(els, d, 'cache-gauge', g) ?? (
       <Text>
-        <Text dimColor>cache </Text>
+        {g.hasLabel && <Text dimColor>cache </Text>}
         <Text color={color}>{value}</Text>
       </Text>
     )
   )
 }
 
-/** What the mode is set to do next: `✎ saved`, `at 4:30`, `until 6:00`; '' when off or before the first reply. */
-export function modeNote(m: Mode, c: CacheClock | null): string {
+/** What the mode is set to do next, as a time: when keep-warm stops, when the handoff is written; `✎ saved` once it is. '' when off or before the first reply. */
+export function modeNote(m: Mode, c: CacheClock | null, now: number): string {
   if (m.kind === 'off' || !c) return ''
-  if (m.kind === 'handoff') return m.handoffFor === c.at ? '✎ saved' : `at ${clockTime(c.at + c.ttlMs - marginFor(c.ttlMs))}`
-  if (m.until === undefined) return ''
-  return `${m.kind === 'both' ? 'handoff' : 'until'} ${clockTime(m.until)}`
+  if (isHandoffSaved(m, c, now)) return '✎ saved'
+  const isHandoffNext = m.kind === 'handoff' || (m.kind === 'both' && isWindowOver(m, now))
+  if (isHandoffNext) return clockTime(c.at + c.ttlMs - marginFor(c.ttlMs))
+  return m.until === undefined ? '' : clockTime(m.until)
 }
 
-/** The cache gauge, the mode picker, the hours picker while warming, and the mode's note. */
-function cacheGroup(els: PaneElements, d: BandInput, act: BandActions) {
-  const { Box, Text, Select } = els
+const isWarming = (m: Mode) => m.kind === 'warm' || m.kind === 'both'
+const modeLabel = (kind: ModeKind) => MODE_OPTIONS.find(o => o.value === kind)?.label ?? kind
+
+/** What a step of the band reads, to measure it (layout.ts). */
+function bandText(d: BandInput, detail: Detail): BandText {
+  const cache = cacheProps(d, detail)
+  const hasHours = detail.hasHours && isWarming(d.m)
+  const note = detail.hasModeTime ? modeNote(d.m, d.c, d.now) : ''
+  return {
+    groups: [d.isWriting ? '✎ H…' : '✎ H', ...usageGauges(d.u, detail).map(g => gaugeLine(g, d.now))],
+    cache: [cache ? cacheLine(cache, d.now) : '', modeLabel(d.m.kind), hasHours ? hoursLabel(d.m.hours) : '', note].filter(t => t !== ''),
+    selects: hasHours ? 2 : 1,
+  }
+}
+
+/** One piece of the band's row. A group follows a divider; the cache group's other pieces follow a space. */
+type Piece = { key: string; node: ReturnType<PaneElements['Text']>; isGroup: boolean }
+
+/** The cache gauge, the mode picker, the hours picker while warming, and the mode's time: separate pieces, so each wraps whole. */
+function cachePieces(els: PaneElements, d: BandInput, act: BandActions, detail: Detail): Piece[] {
+  const { Text, Select } = els
   const { m } = d
-  const note = modeNote(m, d.c)
+  const gauge = cacheProps(d, detail)
+  const note = detail.hasModeTime ? modeNote(m, d.c, d.now) : ''
   const isSaved = note === '✎ saved'
-  return (
-    <Box key="cache" flexDirection="row" gap={1}>
-      {cacheGauge(els, d)}
-      <Select key="mode" options={MODE_OPTIONS} value={m.kind} onSelect={value => act.setMode(value as ModeKind)} />
-      {(m.kind === 'warm' || m.kind === 'both') && <Select key="hours" options={HOUR_OPTIONS} value={String(m.hours)} onSelect={value => act.setMode(m.kind, Number(value))} />}
-      {note !== '' && <Text dimColor={!isSaved} color={isSaved ? 'success' : undefined}>{note}</Text>}
-    </Box>
-  )
+  const pieces: (Omit<Piece, 'isGroup'> | null)[] = [
+    gauge ? { key: 'cache', node: cacheGauge(els, d, gauge) } : null,
+    { key: 'mode', node: <Select key="mode" options={MODE_OPTIONS} value={m.kind} onSelect={value => act.setMode(value as ModeKind)} /> },
+    detail.hasHours && isWarming(m)
+      ? { key: 'hours', node: <Select key="hours" options={HOUR_OPTIONS} value={String(m.hours)} onSelect={value => act.setMode(m.kind, Number(value))} /> }
+      : null,
+    note !== '' ? { key: 'note', node: <Text dimColor={!isSaved} color={isSaved ? 'success' : undefined}>{note}</Text> } : null,
+  ]
+  return pieces.filter(p => p !== null).map((p, i) => ({ ...p, isGroup: i === 0 }))
 }
 
 /** ✎ H, first so `ctrl+x tab` lands on it: writes a handoff now. */
@@ -111,25 +165,22 @@ function writeButton(els: PaneElements, d: BandInput, act: BandActions) {
 /** The band: one line of gauges, and a second for another session's handoff when there is one. */
 export function bandTree(els: PaneElements, d: BandInput, act: BandActions) {
   const { Box, Text, Button } = els
-  // No bars: every gauge is its number, and the resets always show. Narrow terminals only tighten the dividers.
-  const divider = d.bodyColumns < 100 ? ' │ ' : '  │  '
-  const { u } = d
-  const groups = [
-    writeButton(els, d, act),
-    u.ctx !== undefined ? gauge(els, d, { key: 'ctx', name: 'ctx', pct: u.ctx, isGuess: u.ctxIsGuess }) : null,
-    u.five ? gauge(els, d, { key: 'five', name: '5h', pct: u.five.pct, resetsAt: u.five.resetsAt }) : null,
-    u.seven ? gauge(els, d, { key: 'seven', name: '7d', pct: u.seven.pct, resetsAt: u.seven.resetsAt }) : null,
-    cacheGroup(els, d, act),
-  ].filter(g => g !== null)
+  const detail = detailFor(d.bodyColumns, step => bandText(d, step))
+  const divider = detail.isWide ? '  │  ' : ' │ '
+  const pieces: Piece[] = [
+    { key: 'write', node: writeButton(els, d, act), isGroup: true },
+    ...usageGauges(d.u, detail).map(g => ({ key: g.key, node: gauge(els, d, g), isGroup: true })),
+    ...cachePieces(els, d, act, detail),
+  ]
 
-  // Each gauge, with the divider before it, keeps its width: when the row is too narrow (a panel docked
-  // beside the transcript), whole gauges move to the next line instead of a gauge breaking in two.
+  // Each piece, with the divider or space before it, keeps its width: when even the last step is too
+  // wide, whole pieces move to the next line instead of one breaking in two.
   const gauges = (
     <Box key="gauges" flexDirection="row" flexWrap="wrap">
-      {groups.map((g, i) => (
-        <Box key={`group-${i}`} flexDirection="row" flexShrink={0}>
-          {i > 0 && <Text dimColor>{divider}</Text>}
-          {g}
+      {pieces.map((p, i) => (
+        <Box key={`piece-${p.key}`} flexDirection="row" flexShrink={0}>
+          {i > 0 && <Text dimColor>{p.isGroup ? divider : ' '}</Text>}
+          {p.node}
         </Box>
       ))}
     </Box>

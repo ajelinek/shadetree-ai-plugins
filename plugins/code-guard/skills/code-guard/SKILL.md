@@ -72,10 +72,12 @@ Full key list with defaults: `../../src/shadetree_ai_plugins_code_guard/defaults
 ## Running the command
 
 The steps below run the hook's own package, the same way the hooks do; it finds code-guard's
-home itself. Run it from the user's project directory, exactly as written:
+home itself. `<plugin-root>` is the absolute path of the folder two levels above this
+SKILL.md (the one holding `pyproject.toml`). Run it from the user's project directory, exactly
+as written:
 
 ```sh
-uv run --project "${CLAUDE_PLUGIN_ROOT}" --locked --quiet python -P -m shadetree_ai_plugins_code_guard <command>
+uv run --project "<plugin-root>" --locked --quiet python -P -m shadetree_ai_plugins_code_guard <command>
 ```
 
 ## Check setup

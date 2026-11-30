@@ -1,0 +1,12 @@
+{
+  "name": "rubber-duck",
+  "version": "0.1.0",
+  "description": "Grounded second opinion on a plan, design, spec, code, or tests: a constructive Duck review, your revision, then an independent Adversary review, with bounded recheck rounds. Ships both read-only reviewer agents. Runs only when you ask for it.",
+  "author": {
+    "name": "ajelinek"
+  },
+  "homepage": "https://github.com/ajelinek/shadetree-ai-plugins",
+  "repository": "https://github.com/ajelinek/shadetree-ai-plugins",
+  "license": "MIT",
+  "keywords": ["review", "rubber-duck", "adversarial-review", "planning", "code-review", "shadetree-ai-plugins"]
+}

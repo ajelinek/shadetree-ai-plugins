@@ -1,0 +1,38 @@
+{
+  "description": "code-guard for Codex: the same Python hooks as hooks.json, as one shell string each (Codex has no `args`), and without the Claude Code mod (`modules`), which Codex rejects.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/check_uv.py\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --project \"${PLUGIN_ROOT}\" --locked --quiet python -P -m shadetree_ai_plugins_code_guard post-edit",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --project \"${PLUGIN_ROOT}\" --locked --quiet python -P -m shadetree_ai_plugins_code_guard stop",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

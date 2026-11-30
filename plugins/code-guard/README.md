@@ -24,6 +24,14 @@ In Claude Code:
 /plugin install code-guard@shadetree-ai-plugins
 ```
 
+In Codex (CLI or app, not the IDE extension):
+
+```
+codex plugin marketplace add ajelinek/shadetree-ai-plugins
+```
+
+Install **code-guard** from `/plugins`, start a new session, then open `/hooks` and trust code-guard's three hooks. Codex runs no plugin hook until you trust it, and asks again after each update. The checks, settings and data are the same as in Claude. Codex has no mods, so the end-of-turn summary is a line in the chat and there is no `/code-guard-stats` panel; ask for the stats instead.
+
 **Requirements:** [`uv`](https://docs.astral.sh/uv/getting-started/installation/) on your `PATH`. If it is missing, code-guard says so when a session starts. Your project should be a git repository, since findings are measured against the last commit.
 
 ## What you see

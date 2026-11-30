@@ -95,11 +95,18 @@ export function resetIn(ms: number): string {
   return ms < MINUTE_MS ? '<1m' : countdown(ms)
 }
 
-/** What the cache gauge reads and its color, `now` ms. */
-export function gaugeText(p: { endsAt: number; ttlMs: number; isGuess: boolean }, now: number): { value: string; color: string } {
+const DAY_MS = 24 * 60 * MINUTE_MS
+
+/** A reset as the band shows it: `resetIn`, or, `isShort`, whole days while a day or more is left (`3d+`). */
+export function resetText(ms: number, isShort = false): string {
+  return isShort && ms >= DAY_MS ? `${Math.floor(ms / DAY_MS)}d+` : resetIn(ms)
+}
+
+/** What the cache gauge reads and its color, `now` ms. `isTerse` drops the `ago` from a cold cache. */
+export function gaugeText(p: { endsAt: number; ttlMs: number; isGuess: boolean; isTerse?: boolean }, now: number): { value: string; color: string } {
   const left = p.endsAt - now
   const share = Math.max(0, left / p.ttlMs) * 100
   const color = left <= 0 ? 'error' : share <= 20 ? ORANGE : 'success'
-  const value = left <= 0 ? `cold ${minutes(-left)} ago` : `${p.isGuess ? '~' : ''}${minutes(left)}`
+  const value = left <= 0 ? `cold ${minutes(-left)}${p.isTerse ? '' : ' ago'}` : `${p.isGuess ? '~' : ''}${minutes(left)}`
   return { value, color }
 }

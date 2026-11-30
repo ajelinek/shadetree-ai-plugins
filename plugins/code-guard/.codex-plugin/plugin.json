@@ -1,0 +1,7 @@
+{
+  "name": "code-guard",
+  "version": "0.8.0",
+  "description": "Checks the code Codex writes: per-function complexity, length, parameters and nesting after every edit (powered by lizard, ~30 languages), and cross-file duplicate code at the end of each turn. Layered JSON config, severity levels, and delta mode so it only reports what the current work made worse.",
+  "keywords": ["code-quality", "complexity", "duplication", "hooks", "lizard", "shadetree-ai-plugins"],
+  "hooks": "./hooks/codex.json"
+}

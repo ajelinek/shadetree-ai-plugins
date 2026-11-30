@@ -14,7 +14,7 @@ export const MODE_OPTIONS = [
   { value: 'off', label: 'Off' },
   { value: 'warm', label: 'Keep warm' },
   { value: 'handoff', label: 'Handoff' },
-  { value: 'both', label: 'Warm → handoff' },
+  { value: 'both', label: 'Both' },
 ] as const
 
 export const HOUR_OPTIONS = HOUR_CHOICES.map(h => ({ value: String(h), label: hoursLabel(h) }))
@@ -63,12 +63,21 @@ export function rememberClock(map: unknown, id: string, clock: CacheClock): Reco
 }
 
 /** When the mode should next act, or undefined when there's nothing to do. */
-export function dueAt(m: Mode, c: CacheClock): number | undefined {
-  if (m.kind === 'off') return undefined
-  if (m.kind === 'handoff' && m.handoffFor === c.at) return undefined
+export function dueAt(m: Mode, c: CacheClock, now: number): number | undefined {
+  if (m.kind === 'off' || isHandoffSaved(m, c, now)) return undefined
   const fireAt = c.at + c.ttlMs - marginFor(c.ttlMs)
-  const isWarming = m.kind === 'warm' || m.kind === 'both'
+  // Both, past its window, is down to the handoff: written before expiry, like Handoff mode.
+  const isWarming = m.kind === 'warm' || (m.kind === 'both' && !isWindowOver(m, now))
   return isWarming && m.until !== undefined ? Math.min(fireAt, m.until) : fireAt
+}
+
+/**
+ * This idle stretch's handoff is written and it was all the mode had left to do: nothing more
+ * until the next reply moves the cache clock. The mode itself never changes for it.
+ */
+export function isHandoffSaved(m: Mode, c: CacheClock, now: number): boolean {
+  if (m.handoffFor !== c.at) return false
+  return m.kind === 'handoff' || (m.kind === 'both' && isWindowOver(m, now))
 }
 
 /** A ping that read almost nothing, or wrote more than a tenth of what it read, missed. */
@@ -133,7 +142,7 @@ export function parseCommand(args: string): Parsed {
 
 export function statusText(m: Mode, c: CacheClock | null, now: number): string {
   const label = MODE_OPTIONS.find(o => o.value === m.kind)?.label ?? m.kind
-  const lines = [label]
+  const lines: string[] = [label]
   if (m.until !== undefined) lines.push(`keep-warm until ${clockTime(m.until)}`)
   if (c) {
     const left = c.at + c.ttlMs - now
@@ -315,12 +324,12 @@ export function savedHandoff(m: Mode, c: CacheClock | null): string | undefined 
 export type NextAct = 'none' | 'expired' | 'expiry-handoff' | 'window-ended' | 'ping'
 
 /** Whether the keep-warm window has run out (always false with no window). */
-function isWindowOver(m: Mode, now: number): boolean {
+export function isWindowOver(m: Mode, now: number): boolean {
   return m.until !== undefined && now >= m.until
 }
 
 export function nextAct(m: Mode, c: CacheClock | null, now: number): NextAct {
-  if (m.kind === 'off' || !c) return 'none'
+  if (m.kind === 'off' || !c || isHandoffSaved(m, c, now)) return 'none'
   if (now >= c.at + c.ttlMs) return 'expired'
   const isOver = isWindowOver(m, now)
   if (m.kind === 'handoff' || (m.kind === 'both' && isOver)) return 'expiry-handoff'

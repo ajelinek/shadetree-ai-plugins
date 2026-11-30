@@ -17,6 +17,7 @@ import {
   dueAt,
   fromMeasure,
   isMiss,
+  isWindowOver,
   limitKey,
   limitText,
   limitsDue,
@@ -48,6 +49,8 @@ const FRESH = 'Fresh from handoff'
 /** The scheduler, built in session.start where `$` lives; the other hooks call into it. */
 type Control = {
   arm: () => Promise<void>
+  /** A reply came in: a keep-warm window that ran out starts again. */
+  renew: () => Promise<void>
   setMode: (kind: ModeKind, hours?: number) => Promise<void>
   status: () => Promise<string>
   handoff: (focus?: string, announce?: boolean) => Promise<string>
@@ -192,6 +195,14 @@ function makeControl($: EngineInterface, gate: Gate): Control {
     $.ui.toast(`pilot-light: ${why}`)
   }
 
+  /** Nothing to do until the next reply; the mode stays as the person set it. */
+  const idle = async (why: string) => {
+    timer?.cancel()
+    timer = undefined
+    await update($, mode, (m): Mode => ({ ...m, note: why }))
+    $.ui.toast(`pilot-light: ${why}`)
+  }
+
   const later = (ms: number) => {
     timer?.cancel()
     timer = $.clock.after(ms, () => {
@@ -210,21 +221,17 @@ function makeControl($: EngineInterface, gate: Gate): Control {
       await stop('keep-warm needs the 1-hour cache. Set "promptCacheTtl": "1h" in settings.')
       return
     }
-    const due = dueAt(m, c)
+    const now = await $.clock.now()
+    const due = dueAt(m, c, now)
     if (due === undefined) return
-    later(Math.max(0, due - (await $.clock.now())))
+    later(Math.max(0, due - now))
   }
 
   const expiryHandoff = async (c: CacheClock) => {
     const done = await writeHandoff($, { why: 'expiry' })
-    if (!done.path) {
-      await stop(`handoff not written (${done.error}).`)
-      return
-    }
-    await update($, mode, (m): Mode => {
-      const isDone = m.kind === 'both'
-      return { ...m, kind: isDone ? 'off' : m.kind, until: isDone ? undefined : m.until, handoffFor: c.at, note: 'handoff saved' }
-    })
+    if (!done.path) return idle(`handoff not written (${done.error}).`)
+    // handoffFor marks this idle stretch done (isHandoffSaved), so the mode stays as it is.
+    await update($, mode, (m): Mode => ({ ...m, handoffFor: c.at, note: 'handoff saved' }))
     $.ui.toast(`pilot-light: handoff saved to ${done.path}.`)
   }
 
@@ -266,7 +273,7 @@ function makeControl($: EngineInterface, gate: Gate): Control {
   /** What each decision of `nextAct` does; `c` is never null past 'none'. */
   const acts: Record<NextAct, (c: CacheClock) => Promise<void>> = {
     none: async () => undefined,
-    expired: () => stop('the cache had already expired.'),
+    expired: () => idle('the cache had already expired.'),
     'expiry-handoff': c => expiryHandoff(c),
     'window-ended': () => stop('keep-warm window ended.'),
     ping: () => ping(),
@@ -291,9 +298,17 @@ function makeControl($: EngineInterface, gate: Gate): Control {
     await arm()
   }
 
+  const renew = async () => {
+    const now = await $.clock.now()
+    await update($, mode, (m): Mode => {
+      const isWarming = m.kind === 'warm' || m.kind === 'both'
+      return isWarming && isWindowOver(m, now) ? { ...m, until: now + m.hours * HOUR } : m
+    })
+  }
+
   const status = async () => statusText(await read($, mode), await read($, cache), await $.clock.now())
   const handoff = (focus?: string, announce = true) => askedHandoff($, focus, announce)
-  return { arm, setMode, status, handoff, checkLimit }
+  return { arm, renew, setMode, status, handoff, checkLimit }
 }
 
 async function registerCommands($: EngineInterface): Promise<void> {
@@ -460,6 +475,7 @@ export const register: Register = on => {
     if (e.agentId) return next(e)
     isBusy = false
     const result = await next(e)
+    await ctl?.renew()
     await ctl?.arm()
     await ctl?.checkLimit()
     return result

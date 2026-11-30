@@ -1,0 +1,12 @@
+{
+  "name": "coding-standards",
+  "version": "0.1.0",
+  "description": "Opinionated TypeScript and web engineering standards: TypeScript, cross-framework UI (accessibility, semantic HTML, CSS Modules, design tokens, form UX), React, SolidJS, Astro, Astro SEO, testing (unit, integration, Playwright E2E), and Firebase emulator port isolation. Skills-only; each skill loads when its kind of work comes up.",
+  "author": {
+    "name": "ajelinek"
+  },
+  "homepage": "https://github.com/ajelinek/shadetree-ai-plugins",
+  "repository": "https://github.com/ajelinek/shadetree-ai-plugins",
+  "license": "MIT",
+  "keywords": ["typescript", "react", "solidjs", "astro", "testing", "ui", "accessibility", "shadetree-ai-plugins"]
+}

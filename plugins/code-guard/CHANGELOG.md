@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 — 2026-11-30
+
+- Runs in Codex. `.codex-plugin/plugin.json` points Codex at `hooks/codex.json`, which holds the same hooks as one shell string each, without the Claude Code mod. Codex rejects the `modules` key and ignores `args`. Claude Code doesn't read either file.
+- The edit check reads Codex's `apply_patch` calls: every file the patch adds or updates is checked, a moved file under its new name, deleted files skipped. A relative path is taken from the tool's `cwd`.
+- The skill gives the plugin folder as a path relative to the skill instead of `${CLAUDE_PLUGIN_ROOT}`, which Codex doesn't fill in.
+
 ## 0.7.1 — 2026-11-30
 
 - README rewritten for people installing the plugin with a screenshot.

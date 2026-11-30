@@ -10,9 +10,11 @@ import {
   coldCheck,
   coldText,
   dueAt,
+  isHandoffSaved,
   isMiss,
   homeOf,
   jsonText,
+  nextAct,
   parseCommand,
   readOptions,
   rememberClock,
@@ -68,11 +70,27 @@ test('TTL comes from the write; a read keeps the last one', async () => {
 
 test('acts five minutes before a 1h expiry, or at the window end if sooner', async () => {
   const c = { at: 0, ttlMs: HOUR, isGuess: false }
-  expect(dueAt({ ...OFF, kind: 'handoff' }, c)).toBe(55 * MINUTE)
-  expect(dueAt({ ...OFF, kind: 'warm', until: 3 * HOUR }, c)).toBe(55 * MINUTE)
-  expect(dueAt({ ...OFF, kind: 'both', until: 20 * MINUTE }, c)).toBe(20 * MINUTE)
-  expect(dueAt({ ...OFF, kind: 'handoff', handoffFor: 0 }, c)).toBe(undefined)
-  expect(dueAt(OFF, c)).toBe(undefined)
+  expect(dueAt({ ...OFF, kind: 'handoff' }, c, 0)).toBe(55 * MINUTE)
+  expect(dueAt({ ...OFF, kind: 'warm', until: 3 * HOUR }, c, 0)).toBe(55 * MINUTE)
+  expect(dueAt({ ...OFF, kind: 'both', until: 20 * MINUTE }, c, 0)).toBe(20 * MINUTE)
+  expect(dueAt({ ...OFF, kind: 'handoff', handoffFor: 0 }, c, 0)).toBe(undefined)
+  expect(dueAt(OFF, c, 0)).toBe(undefined)
+})
+
+test('both, past its window, waits for the handoff before expiry, and stays both once it is saved', async () => {
+  const c = { at: 2 * HOUR, ttlMs: HOUR, isGuess: false }
+  const both = { ...OFF, kind: 'both' as const, until: HOUR }
+  const now = 2 * HOUR + MINUTE
+  expect(dueAt(both, c, now)).toBe(2 * HOUR + 55 * MINUTE)
+  expect(nextAct(both, c, 2 * HOUR + 55 * MINUTE)).toBe('expiry-handoff')
+  const saved = { ...both, handoffFor: c.at }
+  expect(isHandoffSaved(saved, c, now)).toBe(true)
+  expect(dueAt(saved, c, now)).toBe(undefined)
+  expect(nextAct(saved, c, 2 * HOUR + 56 * MINUTE)).toBe('none')
+  // A reply moves the clock, so the next idle stretch gets its own handoff.
+  expect(isHandoffSaved(saved, { ...c, at: c.at + MINUTE }, now)).toBe(false)
+  // A window still running keeps pinging, whatever was saved before.
+  expect(isHandoffSaved({ ...saved, until: 4 * HOUR }, c, now)).toBe(false)
 })
 
 test('a ping that read little or wrote much missed', async () => {
