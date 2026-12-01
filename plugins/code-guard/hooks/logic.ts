@@ -63,7 +63,7 @@ export function withRow(rows: TurnRows, id: string, summary: TurnSummary, cap = 
 
 /** The `stats` command the panel runs, as the hooks run code-guard. */
 export function statsArgv(root: string, scope: StatsScope, days: number): string[] {
-  const argv = ['uv', 'run', '--project', root, '--locked', '--quiet', 'python', '-P', '-m', PACKAGE, 'stats', '--json', '--days', String(days)]
+  const argv = ['uv', 'run', '--project', root, '--quiet', 'python', '-P', '-m', PACKAGE, 'stats', '--json', '--days', String(days)]
   return scope === 'all' ? [...argv, '--all'] : argv
 }
 

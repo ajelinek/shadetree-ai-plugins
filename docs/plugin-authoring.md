@@ -184,13 +184,18 @@ common package too: it requires a server-backed plugin and vendors it).
 
 ```json
 { "type": "command", "command": "uv",
-  "args": ["run", "--project", "${CLAUDE_PLUGIN_ROOT}", "--locked", "--quiet",
+  "args": ["run", "--project", "${CLAUDE_PLUGIN_ROOT}", "--quiet",
            "python", "-P", "-m", "shadetree_ai_plugins_<name>", "<event>"],
   "timeout": 15 }
 ```
 
 `--quiet` keeps uv's own messages out of the hook's stdout, which Claude Code
-parses as JSON. `timeout` is in seconds.
+parses as JSON. `timeout` is in seconds. No `--locked`: it would reject the lock
+on any machine whose uv uses a different package index (see `CLAUDE.md`), so pin
+every dependency with `==` in `pyproject.toml` instead. The SessionStart entry
+passes the root, `"args": ["${CLAUDE_PLUGIN_ROOT}/hooks/check_uv.py",
+"${CLAUDE_PLUGIN_ROOT}"]` with `"timeout": 60`, so the dependencies install once
+and a failure shows uv's error at session start.
 
 **Lockfile.** Same procedure as server-backed plugins (above): copy the plugin
 into a scratch directory with no enclosing workspace, run `uv lock` there, copy
@@ -204,7 +209,7 @@ into a scratch directory with no enclosing workspace, run `uv lock` there, copy
    ```bash
    cp -R plugins/<name> /tmp/cache-copy && rm -rf /tmp/cache-copy/.venv
    echo '{"tool_name":"Write","tool_input":{"file_path":"/abs/file.py"},"cwd":"/abs/project","session_id":"t"}' \
-     | uv run --project /tmp/cache-copy --locked --quiet python -P -m shadetree_ai_plugins_<name> post-edit
+     | uv run --project /tmp/cache-copy --quiet python -P -m shadetree_ai_plugins_<name> post-edit
    ```
 
    This proves the lock is valid standalone and measures real hook latency.

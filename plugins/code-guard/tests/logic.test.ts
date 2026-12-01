@@ -81,7 +81,7 @@ test('no answer for an older ask, an empty or missing text, or a file that is no
 })
 
 test('the stats command runs code-guard as the hooks do, for this project by default and every project with all', async () => {
-  const base = ['uv', 'run', '--project', '/plugins/code-guard', '--locked', '--quiet', 'python', '-P', '-m', 'shadetree_ai_plugins_code_guard', 'stats', '--json', '--days', '7']
+  const base = ['uv', 'run', '--project', '/plugins/code-guard', '--quiet', 'python', '-P', '-m', 'shadetree_ai_plugins_code_guard', 'stats', '--json', '--days', '7']
   expect(statsArgv('/plugins/code-guard', 'project', 7)).toEqual(base)
   expect(statsArgv('/plugins/code-guard', 'all', 7)).toEqual([...base, '--all'])
 })

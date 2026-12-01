@@ -170,7 +170,7 @@ test('/code-guard-stats opens the panel with totals, checks, fixes and files, on
   const out = await run($, '')
   expect(out.text).toContain('stats open')
   expect(runs[0]![3]).toMatch(/plugins\/code-guard$/)
-  expect([...runs[0]!.slice(0, 3), ...runs[0]!.slice(4)]).toEqual(['uv', 'run', '--project', '--locked', '--quiet', 'python', '-P', '-m', 'shadetree_ai_plugins_code_guard', 'stats', '--json', '--days', '30'])
+  expect([...runs[0]!.slice(0, 3), ...runs[0]!.slice(4)]).toEqual(['uv', 'run', '--project', '--quiet', 'python', '-P', '-m', 'shadetree_ai_plugins_code_guard', 'stats', '--json', '--days', '30'])
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
     expect(await ui.find({ type: 'Text', text: /Last 30 days · \/code\/app/ })).toBeTruthy()

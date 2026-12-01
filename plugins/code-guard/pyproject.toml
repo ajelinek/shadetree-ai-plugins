@@ -4,7 +4,9 @@ version = "0.5.0"
 description = "Hook runner bundled with the shadetree-ai-plugins 'code-guard' plugin: complexity and duplication checks on the code Claude writes."
 requires-python = ">=3.12"
 dependencies = [
-    "lizard>=1.17",
+    "lizard==1.26.1",
+    "pathspec==1.1.1",
+    "pygments==2.21.0",
 ]
 
 [build-system]

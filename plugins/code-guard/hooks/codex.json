@@ -6,7 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${PLUGIN_ROOT}/hooks/check_uv.py\""
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/check_uv.py\" \"${PLUGIN_ROOT}\"",
+            "timeout": 60
           }
         ]
       }
@@ -17,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --project \"${PLUGIN_ROOT}\" --locked --quiet python -P -m shadetree_ai_plugins_code_guard post-edit",
+            "command": "uv run --project \"${PLUGIN_ROOT}\" --quiet python -P -m shadetree_ai_plugins_code_guard post-edit",
             "timeout": 15
           }
         ]
@@ -28,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --project \"${PLUGIN_ROOT}\" --locked --quiet python -P -m shadetree_ai_plugins_code_guard stop",
+            "command": "uv run --project \"${PLUGIN_ROOT}\" --quiet python -P -m shadetree_ai_plugins_code_guard stop",
             "timeout": 60
           }
         ]

@@ -39,7 +39,13 @@ version = "0.5.0"
 source = { editable = "." }
 dependencies = [
     { name = "lizard" },
+    { name = "pathspec" },
+    { name = "pygments" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "lizard", specifier = ">=1.17" }]
+requires-dist = [
+    { name = "lizard", specifier = "==1.26.1" },
+    { name = "pathspec", specifier = "==1.1.1" },
+    { name = "pygments", specifier = "==2.21.0" },
+]

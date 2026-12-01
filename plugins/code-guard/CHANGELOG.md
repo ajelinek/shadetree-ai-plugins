@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0 — 2026-12-01
+
+- Works behind a package mirror. The hooks no longer run uv with `--locked`, which rejected the shipped `uv.lock` on any machine whose uv points at a different index (Artifactory, a corporate proxy), so every edit failed with no message. Dependencies are pinned to exact versions in `pyproject.toml` instead (`lizard==1.26.1`, `pathspec==1.1.1`, `pygments==2.21.0`).
+- Setup failures show once. At session start the uv check now installs the dependencies (`uv sync`) and, if that fails, shows uv's error and the command to retry, instead of the hooks failing silently on every edit.
+
 ## 0.9.0 — 2026-12-01
 
 - Data moved to the shared, vendor-neutral root `~/.ai-shared-state/code-guard/` (was `~/.shadetree-ai-plugins/code-guard/`); the override variable is now `AI_SHARED_STATE_HOME`. Existing data is not carried over: move the old folder yourself to keep it.

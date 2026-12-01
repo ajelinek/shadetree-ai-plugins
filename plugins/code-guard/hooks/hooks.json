@@ -10,8 +10,10 @@
             "type": "command",
             "command": "python3",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/check_uv.py"
-            ]
+              "${CLAUDE_PLUGIN_ROOT}/hooks/check_uv.py",
+              "${CLAUDE_PLUGIN_ROOT}"
+            ],
+            "timeout": 60
           }
         ]
       }
@@ -27,7 +29,6 @@
               "run",
               "--project",
               "${CLAUDE_PLUGIN_ROOT}",
-              "--locked",
               "--quiet",
               "python",
               "-P",
@@ -50,7 +51,6 @@
               "run",
               "--project",
               "${CLAUDE_PLUGIN_ROOT}",
-              "--locked",
               "--quiet",
               "python",
               "-P",

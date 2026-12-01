@@ -77,7 +77,7 @@ SKILL.md (the one holding `pyproject.toml`). Run it from the user's project dire
 as written:
 
 ```sh
-uv run --project "<plugin-root>" --locked --quiet python -P -m shadetree_ai_plugins_code_guard <command>
+uv run --project "<plugin-root>" --quiet python -P -m shadetree_ai_plugins_code_guard <command>
 ```
 
 ## Check setup
@@ -86,7 +86,7 @@ When reports never appear, a setting seems ignored, or the user asks whether cod
 up, run `doctor`. It prints the plugin home, each config layer (`user`, `project`, `local`) as
 `ok`, `missing` or `invalid` with its path, `CODE_GUARD_LEVEL` if set, the effective level, and
 any config warnings. Exit 1 means a layer is invalid: show the user the problem; it is ignored
-until fixed. If `uv` itself is missing, the SessionStart hook has already said how to install it.
+until fixed. If `uv` is missing or the dependencies failed to install, the SessionStart hook has already said so, with uv's error and how to fix it.
 `doctor` changes no settings or data.
 
 ## Showing what it caught

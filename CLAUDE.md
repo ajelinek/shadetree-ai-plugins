@@ -285,13 +285,20 @@ plugins/<name>/
 ```
 
 Rules:
-- **Same runtime contract as server-backed:** needs `uv` on `PATH`, ships the
-  `uv`-missing SessionStart hook, commits a standalone `uv.lock`, and hook
-  commands run the module with
-  `uv run --project ${CLAUDE_PLUGIN_ROOT} --locked --quiet python -P -m <package> <event>`
+- **Runtime contract:** needs `uv` on `PATH`, commits a standalone `uv.lock`, and
+  hook commands run the module with
+  `uv run --project ${CLAUDE_PLUGIN_ROOT} --quiet python -P -m <package> <event>`
   (`-P` keeps the project's own files, a `json.py` or `glob.py` at its root, from
   hiding standard-library modules).
   Regenerate the lock the same way (`docs/plugin-authoring.md`).
+- **No `--locked`; pin exact versions instead.** `uv.lock` records which index
+  each package came from, so `--locked` fails on a client whose uv points at a
+  mirror (Artifactory, a corporate proxy) — on every edit. Pin every runtime
+  dependency, transitive ones included, with `==` in `pyproject.toml`.
+- **SessionStart installs the dependencies:** pass the root to the uv check
+  (`check_uv.py ${CLAUDE_PLUGIN_ROOT}`, `"timeout": 60`). It runs
+  `uv sync --project <root>` and, if that fails, shows uv's error once at session
+  start instead of the hooks failing silently on every edit.
 - **It is a uv workspace member** (it has a `pyproject.toml`), so it is **not**
   added to the root `exclude` list.
 - **Fail open.** A hook must catch every exception from its own machinery,
@@ -397,7 +404,8 @@ claude plugin validate .            # whole marketplace, run before every push
 ```
 
 The easy-to-miss step per shape: **server-backed** needs its
-`plugins/<name>/uv.lock` generated, or `--locked` fails for every client;
+`plugins/<name>/uv.lock` generated, or `--locked` fails for every client
+(hook-backed plugins skip `--locked` and pin with `==` instead);
 **skills-only** needs the root `exclude` entry, and forgetting it breaks
 `uv` for the entire repo rather than just that plugin.
 
