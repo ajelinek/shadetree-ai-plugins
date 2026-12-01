@@ -30,4 +30,4 @@ There are no other requirements.
 
 ## Your data
 
-Coding Standards saves nothing and adds no tools. It only changes how Claude writes code, so there is no `~/.shadetree-ai-plugins/coding-standards/` folder to clean up after you uninstall it.
+Coding Standards saves nothing and adds no tools. It only changes how Claude writes code, so there is no `~/.ai-shared-state/coding-standards/` folder to clean up after you uninstall it.

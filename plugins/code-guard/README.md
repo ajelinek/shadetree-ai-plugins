@@ -77,7 +77,7 @@ Everything runs on your machine. code-guard reads the files Claude edits and the
 
 ## Your data
 
-Everything code-guard keeps is in `~/.shadetree-ai-plugins/code-guard/`:
+Everything code-guard keeps is in `~/.ai-shared-state/code-guard/`:
 
 - `config.json`: your user-wide settings, if you changed any
 - `state/`: this week's open findings per session, and a history of findings flagged, fixed or silenced (project path, file, function and metrics) that the stats read; it trims itself to stay under 1 MB
@@ -85,7 +85,7 @@ Everything code-guard keeps is in `~/.shadetree-ai-plugins/code-guard/`:
 
 The only files code-guard writes in your project are the two settings files above, plus a findings log if you turn one on (off by default).
 
-Uninstalling the plugin leaves the folder in place. Delete `~/.shadetree-ai-plugins/code-guard/` to remove your data.
+Uninstalling the plugin leaves the folder in place. Delete `~/.ai-shared-state/code-guard/` to remove your data.
 
 ## Limits
 

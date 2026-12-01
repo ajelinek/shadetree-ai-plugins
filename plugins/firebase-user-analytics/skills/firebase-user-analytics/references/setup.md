@@ -38,7 +38,7 @@ real projects.
 
 ## Where things live
 
-`~/.shadetree-ai-plugins/firebase-user-analytics/` (mode 0700). `check_setup`
+`~/.ai-shared-state/firebase-user-analytics/` (mode 0700). `check_setup`
 reports this `home` and whether `config.json` exists and is valid:
 
 - `config.json`: project aliases (not secret). An invalid file is never overwritten;

@@ -5,7 +5,7 @@ description: Read and write a ShadeTree plugin's saved data (its config.json, st
 
 # ShadeTree storage
 
-Every ShadeTree plugin keeps its data in `~/.shadetree-ai-plugins/<plugin>/`. Reach it only
+Every ShadeTree plugin keeps its data in `~/.ai-shared-state/<plugin>/`. Reach it only
 through the `storage_*` tools. Don't use Read, Write, Edit or Bash on that folder: the tools
 need no folder access granted, and they keep concurrent sessions from overwriting each other.
 

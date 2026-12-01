@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0 — 2026-12-01
+
+- Data moved to the shared, vendor-neutral root `~/.ai-shared-state/email-domain-reputation/` (was `~/.shadetree-ai-plugins/email-domain-reputation/`); the override variable is now `AI_SHARED_STATE_HOME`. Existing data is not carried over: move the old folder yourself to keep it.
+
 ## 1.2.1 — 2026-11-30
 
 - README rewritten for people installing the plugin.

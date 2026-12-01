@@ -34,10 +34,10 @@ async function change($: EngineInterface, to: Partial<Pick<StatsView, 'scope' | 
   await load($)
 }
 
-/** code-guard's home (`~/.shadetree-ai-plugins/code-guard`), from the engine's environment; undefined without one. */
+/** code-guard's home (`~/.ai-shared-state/code-guard`), from the engine's environment; undefined without one. */
 async function pluginHome($: EngineInterface): Promise<string | undefined> {
-  const [HOME, SHADETREE_AI_PLUGINS_HOME] = await Promise.all([$.env.get('HOME'), $.env.get('SHADETREE_AI_PLUGINS_HOME')])
-  return homeOf({ HOME, SHADETREE_AI_PLUGINS_HOME })
+  const [HOME, AI_SHARED_STATE_HOME] = await Promise.all([$.env.get('HOME'), $.env.get('AI_SHARED_STATE_HOME')])
+  return homeOf({ HOME, AI_SHARED_STATE_HOME })
 }
 
 /**

@@ -405,7 +405,7 @@ def test_stats_rejects_bad_arguments(project, monkeypatch):
 
 
 def test_events_without_a_home_fail_open(project, monkeypatch, capsys):
-    monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME")
+    monkeypatch.delenv("AI_SHARED_STATE_HOME")
     monkeypatch.setattr("os.path.expanduser", lambda p: p)
     configure(project, LOW)
     (project / "t.js").write_text(BRANCHY)

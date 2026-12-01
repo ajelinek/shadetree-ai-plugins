@@ -2,7 +2,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-const DATA = '/home/u/.shadetree-ai-plugins/code-guard'
+const DATA = '/home/u/.ai-shared-state/code-guard'
 const ASK = `${DATA}/state/toast/sess-1.json`
 
 const PANE = {

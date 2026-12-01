@@ -154,7 +154,7 @@ async def test_tools_refuse_the_wrong_file_type():
 
 def _run_workers(root, code: str, n: int) -> list[str]:
     """Run `code` in `n` separate Python processes against `root`; return each one's stdout."""
-    env = {**os.environ, "SHADETREE_AI_PLUGINS_HOME": str(root)}
+    env = {**os.environ, "AI_SHARED_STATE_HOME": str(root)}
     procs = [
         subprocess.Popen(
             [sys.executable, "-c", code, str(w)], env=env, stdout=subprocess.PIPE, text=True

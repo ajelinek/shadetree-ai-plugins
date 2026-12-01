@@ -1,4 +1,4 @@
-"""Document storage for every ShadeTree plugin home, under `~/.shadetree-ai-plugins/<plugin>/`.
+"""Document storage for every ShadeTree plugin home, under `~/.ai-shared-state/<plugin>/`.
 
 The broker reads and writes JSON documents (`.json`) and JSON-lines logs (`.jsonl`) in
 `config.json`, `state/`, `cache/` and `logs/`, and runs read-only SQL against SQLite files in

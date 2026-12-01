@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 — 2026-12-01
+
+- Data moved to the shared, vendor-neutral root `~/.ai-shared-state/zero-inbox/` (was `~/.shadetree-ai-plugins/zero-inbox/`); the override variable is now `AI_SHARED_STATE_HOME`. Existing data is not carried over: move the old folder yourself to keep it.
+
 ## 0.5.2 — 2026-11-29
 
 - The section `process` adds to calendar events is now named `🤖 email-details`. Events updated by earlier versions keep their old section; new details go in the new one.

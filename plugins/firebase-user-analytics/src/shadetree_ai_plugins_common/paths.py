@@ -1,8 +1,8 @@
 """Per-solution plugin homes, shared across every shadetree-ai-plugins plugin.
 
-Every plugin keeps all its data under one root, `~/.shadetree-ai-plugins/`, in its own
-folder: `~/.shadetree-ai-plugins/<name>/`. One root means a host that needs folder access
-(Desktop, Cowork) is granted it once for every plugin. `SHADETREE_AI_PLUGINS_HOME`, if set,
+Every plugin keeps all its data under one root, `~/.ai-shared-state/`, in its own
+folder: `~/.ai-shared-state/<name>/`. One root means a host that needs folder access
+(Desktop, Cowork) is granted it once for every plugin. `AI_SHARED_STATE_HOME`, if set,
 replaces the root (tests point it at a temp dir).
 
 The root is not Claude's per-plugin data dir, so Claude does not delete it on uninstall.
@@ -14,8 +14,8 @@ import os
 from pathlib import Path
 from typing import Literal
 
-HOME_ENV = "SHADETREE_AI_PLUGINS_HOME"
-DEFAULT_ROOT = "~/.shadetree-ai-plugins"
+HOME_ENV = "AI_SHARED_STATE_HOME"
+DEFAULT_ROOT = "~/.ai-shared-state"
 DataKind = Literal["state", "cache", "logs", "db"]
 _DATA_KINDS = frozenset({"state", "cache", "logs", "db"})
 
@@ -23,7 +23,7 @@ _DATA_KINDS = frozenset({"state", "cache", "logs", "db"})
 def plugins_root() -> Path:
     """Return the root holding every plugin home, without creating it.
 
-    `$SHADETREE_AI_PLUGINS_HOME` if set, else `~/.shadetree-ai-plugins`.
+    `$AI_SHARED_STATE_HOME` if set, else `~/.ai-shared-state`.
     """
     return Path(os.environ.get(HOME_ENV) or DEFAULT_ROOT).expanduser()
 

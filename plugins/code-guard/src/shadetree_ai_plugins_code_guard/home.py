@@ -1,7 +1,7 @@
 """The plugin home and how code-guard writes inside it.
 
-The home is `<root>/code-guard/`, where the root is `$SHADETREE_AI_PLUGINS_HOME` if set, else
-`~/.shadetree-ai-plugins`: the one folder every ShadeTree plugin keeps its data in, which the
+The home is `<root>/code-guard/`, where the root is `$AI_SHARED_STATE_HOME` if set, else
+`~/.ai-shared-state`: the one folder every ShadeTree plugin keeps its data in, which the
 storage plugin's broker serves. Same names and semantics as the shared common package's `paths` /
 `storage` helpers, kept inline so the hook needs no vendored package. Kept across updates and
 uninstalls.
@@ -19,8 +19,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 PLUGIN = "code-guard"
-HOME_ENV = "SHADETREE_AI_PLUGINS_HOME"
-DEFAULT_ROOT = "~/.shadetree-ai-plugins"
+HOME_ENV = "AI_SHARED_STATE_HOME"
+DEFAULT_ROOT = "~/.ai-shared-state"
 LOG_MAX_BYTES = 256 * 1024
 EVENTS_MAX_BYTES = 1024 * 1024
 STALE_AFTER_S = 7 * 24 * 3600  # per-session records untouched this long belong to ended sessions
@@ -29,13 +29,13 @@ _DATA_KINDS = frozenset({"state", "cache", "logs", "db"})
 
 
 class NoPluginData(RuntimeError):
-    """No home folder can be found (HOME unset and no `$SHADETREE_AI_PLUGINS_HOME`)."""
+    """No home folder can be found (HOME unset and no `$AI_SHARED_STATE_HOME`)."""
 
 
 def plugins_root() -> Path:
     """The root holding every plugin home, not created.
 
-    `$SHADETREE_AI_PLUGINS_HOME` if set, else `~/.shadetree-ai-plugins`; raises `NoPluginData`
+    `$AI_SHARED_STATE_HOME` if set, else `~/.ai-shared-state`; raises `NoPluginData`
     when `~` can't be expanded.
     """
     try:

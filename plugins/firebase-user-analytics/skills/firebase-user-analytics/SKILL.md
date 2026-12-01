@@ -93,7 +93,7 @@ Reading the results:
 
 Aggregates return counts, not people. There is no find-a-user tool by design.
 When the user needs actual rows, use `export_csv` with filters and columns: it
-writes a new `0600` file under `~/.shadetree-ai-plugins/firebase-user-analytics/state/exports/`
+writes a new `0600` file under `~/.ai-shared-state/firebase-user-analytics/state/exports/`
 and returns only the path, row count and cache age. Tell the user where the file
 is, and that it contains personal data. It never overwrites an existing file.
 

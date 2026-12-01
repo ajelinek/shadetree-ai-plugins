@@ -40,7 +40,7 @@ It never makes up a name or a date. An action item with no clear owner says `UNA
 
 ## Your data
 
-This plugin keeps nothing in `~/.shadetree-ai-plugins/meeting-recap/`. If that folder exists on your machine, it is safe to delete, before or after you uninstall.
+This plugin keeps nothing in `~/.ai-shared-state/meeting-recap/`. If that folder exists on your machine, it is safe to delete, before or after you uninstall.
 
 ## Limits
 

@@ -10,10 +10,10 @@ import { homeOf, jsonText, rememberClock, storedClock, tempPath, ttlFrom } from 
 /** state/ file of `{ [sessionId]: CacheClock }`, so a restart keeps the cache gauge. */
 const CLOCKS_FILE = 'clocks.json'
 
-/** `~/.shadetree-ai-plugins/pilot-light`: one folder for every install of the plugin, served by the storage broker. */
+/** `~/.ai-shared-state/pilot-light`: one folder for every install of the plugin, served by the storage broker. */
 async function pluginHome($: EngineInterface): Promise<string> {
-  const [HOME, SHADETREE_AI_PLUGINS_HOME] = await Promise.all([$.env.get('HOME'), $.env.get('SHADETREE_AI_PLUGINS_HOME')])
-  return homeOf({ HOME, SHADETREE_AI_PLUGINS_HOME })
+  const [HOME, AI_SHARED_STATE_HOME] = await Promise.all([$.env.get('HOME'), $.env.get('AI_SHARED_STATE_HOME')])
+  return homeOf({ HOME, AI_SHARED_STATE_HOME })
 }
 
 /** `<home>/state`: shared by every host on the machine and kept across updates. */

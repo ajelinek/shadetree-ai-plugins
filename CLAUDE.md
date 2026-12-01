@@ -64,12 +64,12 @@ else — secrets (keychain) and per-project overrides (the repo's
 variables, and never anything under `${CLAUDE_PLUGIN_ROOT}`, which is
 replaced on every update.
 
-The home is **`~/.shadetree-ai-plugins/<name>/`** for **every** shape:
+The home is **`~/.ai-shared-state/<name>/`** for **every** shape:
 server-backed, skills-only, hook-backed and mods alike. One root means a
 host that needs folder access is granted it once for every plugin, the
 `storage` broker reaches all of it, and every install of a plugin
 (marketplace, dev `-inline`, `-synced`) sees the same data.
-`SHADETREE_AI_PLUGINS_HOME`, if set, replaces the root, so the home is
+`AI_SHARED_STATE_HOME`, if set, replaces the root, so the home is
 `<root>/<name>/`; tests set it to a temp dir. **Never use
 `CLAUDE_PLUGIN_DATA`**: its folder differs per install, so a mod running
 as `-inline` and hooks running as `-synced` each see an empty store.
@@ -104,9 +104,9 @@ README, since Desktop's handling of dependencies isn't documented.
 - Skill instructions: the `storage_*` tools (see above); a call names only
   the plugin and a path inside its home.
 - Skills-only scripts (stdlib, no `common`), where one is still needed:
-  `${SHADETREE_AI_PLUGINS_HOME:-~/.shadetree-ai-plugins}/<name>`. No path
+  `${AI_SHARED_STATE_HOME:-~/.ai-shared-state}/<name>`. No path
   needs passing in from SKILL.md.
-- Mods: read `HOME` and `SHADETREE_AI_PLUGINS_HOME` with `$.env.get`;
+- Mods: read `HOME` and `AI_SHARED_STATE_HOME` with `$.env.get`;
   `$.process.hookEnv()` carries only `CLAUDE_*` variables, so it has no
   `HOME` (`homeOf` in `plugins/pilot-light/hooks/logic.ts`).
 
@@ -127,7 +127,7 @@ in WAL mode with a busy timeout, and keep append-only records (one file
 per record) where you can instead of rewriting a shared file. `chmod 700`
 the home if it holds anything personal.
 
-**Uninstall.** Claude does not delete `~/.shadetree-ai-plugins/<name>/`
+**Uninstall.** Claude does not delete `~/.ai-shared-state/<name>/`
 when the plugin is uninstalled, and keychain entries stay too. The README
 says so and names the folder to delete.
 
@@ -301,7 +301,7 @@ Rules:
   300 ms). Put heavier work on the Stop hook.
 - **State and config follow the shared pattern** (State, config, and
   secrets above): thresholds and toggles in
-  `~/.shadetree-ai-plugins/<name>/config.json`, data in its `state/`, and per-repo
+  `~/.ai-shared-state/<name>/config.json`, data in its `state/`, and per-repo
   overrides in `.claude/<name>.json` / `.claude/<name>.local.json`.
 - Don't vendor `packages/common` unless you need its helpers;
   `scripts/vendor_common.py` assumes a server-backed plugin, so copy

@@ -48,7 +48,7 @@ Ask Claude to change a site's settings, such as its timezone, key pages to watch
 
 ## Your data
 
-Everything is kept in `~/.shadetree-ai-plugins/website-health/`:
+Everything is kept in `~/.ai-shared-state/website-health/`:
 
 - `config.json`: your sites and their settings (no secrets)
 - `db/history.sqlite3`: metric history and audit results

@@ -48,7 +48,7 @@ Each refresh also saves a counts-only snapshot, so you can ask how things change
 
 ## Your data
 
-Everything is kept in `~/.shadetree-ai-plugins/firebase-user-analytics/`:
+Everything is kept in `~/.ai-shared-state/firebase-user-analytics/`:
 
 - `config.json`: your project short names and the default project
 - `db/users.sqlite3`: the local copy of your users and the snapshot history

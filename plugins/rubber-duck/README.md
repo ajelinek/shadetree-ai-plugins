@@ -37,4 +37,4 @@ There are no other requirements. If you set up the agents by hand before, as `ru
 
 ## Your data
 
-Rubber Duck saves nothing. It adds two read-only agents and changes how Claude runs the review, so there is no `~/.shadetree-ai-plugins/rubber-duck/` folder to clean up after you uninstall it.
+Rubber Duck saves nothing. It adds two read-only agents and changes how Claude runs the review, so there is no `~/.ai-shared-state/rubber-duck/` folder to clean up after you uninstall it.

@@ -48,7 +48,7 @@ Each plugin has its own version and a `CHANGELOG.md` listing what changed.
 
 ## Your data
 
-Plugins keep their settings and history in one folder, `~/.shadetree-ai-plugins/<plugin>/`, on your machine. API keys go in your operating system's keychain, never in a file and never in the chat. When a plugin needs a key, Claude gives you a command to run in your own terminal.
+Plugins keep their settings and history in one folder, `~/.ai-shared-state/<plugin>/`, on your machine. API keys go in your operating system's keychain, never in a file and never in the chat. When a plugin needs a key, Claude gives you a command to run in your own terminal.
 
 Uninstalling a plugin leaves its folder and keychain entries in place, so a reinstall picks up where you left off. Each plugin's README says how to remove them.
 

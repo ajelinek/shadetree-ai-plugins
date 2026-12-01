@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5 — 2026-12-01
+
+- Docs name the new shared data root, `~/.ai-shared-state/`.
+
 ## 0.1.4 — 2026-11-30
 
 - README rewritten for people installing the plugin.

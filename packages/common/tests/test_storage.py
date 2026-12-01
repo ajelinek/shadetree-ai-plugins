@@ -21,7 +21,7 @@ from shadetree_ai_plugins_common.storage import (
 @pytest.fixture(autouse=True)
 def home(monkeypatch, tmp_path):
     root = tmp_path / "plugins-home"
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(root))
+    monkeypatch.setenv("AI_SHARED_STATE_HOME", str(root))
     return root
 
 

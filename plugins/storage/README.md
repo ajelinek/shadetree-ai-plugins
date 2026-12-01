@@ -23,16 +23,16 @@ Most of the time you will not talk to Storage directly. The plugins that need it
 ## Privacy
 
 - Everything stays on this machine. Storage makes no network calls.
-- It only reads and writes inside `~/.shadetree-ai-plugins/`. It refuses any path that points outside a plugin's folder.
+- It only reads and writes inside `~/.ai-shared-state/`. It refuses any path that points outside a plugin's folder.
 - Databases are read-only through Storage. Only the plugin that owns a database writes to it.
 - It never holds API keys or passwords. Plugins that need keys keep them in your system keychain.
 - Several Claude sessions can use the same plugin at once without overwriting each other's changes.
 
 ## Your data
 
-Storage keeps nothing of its own. It works inside each plugin's folder, `~/.shadetree-ai-plugins/<plugin>/`, and adds a small `.storage.lock` file there when it writes.
+Storage keeps nothing of its own. It works inside each plugin's folder, `~/.ai-shared-state/<plugin>/`, and adds a small `.storage.lock` file there when it writes.
 
-Uninstalling a plugin, or Storage, leaves those folders in place. Delete `~/.shadetree-ai-plugins/<plugin>/` to remove that plugin's data.
+Uninstalling a plugin, or Storage, leaves those folders in place. Delete `~/.ai-shared-state/<plugin>/` to remove that plugin's data.
 
 ## Limits
 

@@ -147,7 +147,7 @@ All token counts come from Claude Code itself, and any cost figure is an estimat
 
 ## Your data
 
-Everything pilot-light keeps is in `~/.shadetree-ai-plugins/pilot-light/` (`/pilot settings` prints the path):
+Everything pilot-light keeps is in `~/.ai-shared-state/pilot-light/` (`/pilot settings` prints the path):
 
 - `config.json`: your settings
 - `state/handoffs/`: one Markdown file per handoff, grouped by month
@@ -155,4 +155,4 @@ Everything pilot-light keeps is in `~/.shadetree-ai-plugins/pilot-light/` (`/pil
 
 The handoffs are plain Markdown with a header, so you can search them with any tool. A file pilot-light cannot read is never written over; it logs it once and leaves it for you to fix or remove.
 
-Uninstalling the plugin leaves the folder in place. Delete `~/.shadetree-ai-plugins/pilot-light/` to remove your data.
+Uninstalling the plugin leaves the folder in place. Delete `~/.ai-shared-state/pilot-light/` to remove your data.

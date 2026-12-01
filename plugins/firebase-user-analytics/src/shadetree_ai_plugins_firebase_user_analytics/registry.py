@@ -1,6 +1,6 @@
 """Project registry and plugin home layout (non-secret).
 
-The plugin home is ``~/.shadetree-ai-plugins/firebase-user-analytics/``: ``config.json``
+The plugin home is ``~/.ai-shared-state/firebase-user-analytics/``: ``config.json``
 (this registry), ``db/users.sqlite3`` (cached users and their history) and
 ``state/exports/``::
 

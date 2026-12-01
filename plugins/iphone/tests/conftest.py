@@ -7,10 +7,10 @@ import tempfile
 
 import pytest
 
-os.environ["SHADETREE_AI_PLUGINS_HOME"] = tempfile.mkdtemp(prefix="iphone-tests-")
+os.environ["AI_SHARED_STATE_HOME"] = tempfile.mkdtemp(prefix="iphone-tests-")
 
 
 @pytest.fixture(autouse=True)
 def plugins_home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(tmp_path))
+    monkeypatch.setenv("AI_SHARED_STATE_HOME", str(tmp_path))
     return tmp_path

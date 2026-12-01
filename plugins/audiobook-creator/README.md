@@ -41,7 +41,7 @@ The first time you ask for an audiobook, Claude checks for `ffmpeg` and download
 
 ## Your data
 
-Everything the plugin keeps is in `~/.shadetree-ai-plugins/audiobook-creator/`:
+Everything the plugin keeps is in `~/.ai-shared-state/audiobook-creator/`:
 
 - `cache/models/`: the speech model (about 120MB). Safe to delete; it downloads again on next use.
 - `logs/`: a log of setup checks and jobs.

@@ -22,7 +22,7 @@ The goal is to build only what would still be worth keeping if the runtime or co
 | Skill | Installed skill folder | Method, disposition rules, repo commands, source templates, state procedures | The skill is updated |
 | Environment repo | Private GitHub repo, committed | `gtd.yml`, `sources/`, `context/` | You change setup or focus |
 | Issues | GitHub issues in that repo | Tasks, projects, waiting items, weekly priorities, decisions, source keys | Every run |
-| Local state | `<home>/state/<owner>-<repo>/` on the Mac (`<home>` is `~/.shadetree-ai-plugins/clear-head/`), not committed, reached through the storage plugin | Run lock, checkpoints, items handled with no issue, open proposals | Every run |
+| Local state | `<home>/state/<owner>-<repo>/` on the Mac (`<home>` is `~/.ai-shared-state/clear-head/`), not committed, reached through the storage plugin | Run lock, checkpoints, items handled with no issue, open proposals | Every run |
 | Adapters | Installed skills, connectors, CLIs | Reading sources and carrying out approved actions | Outside this project |
 | Upstream skills | Other skills, such as zero-inbox | Hints about what needs action | On their own schedules |
 | Runtime | Local scheduled tasks on the Mac, Claude Duet | Scheduling, agent pickup | Outside this project |
@@ -297,7 +297,7 @@ GitHub is the state. Each issue body carries a `gtd-source:` key line per linked
 What GitHub can't hold is a few small JSON documents in clear-head's ShadeTree home, keyed by repo so home and work never mix:
 
 ```
-~/.shadetree-ai-plugins/clear-head/state/<owner>-<repo>/
+~/.ai-shared-state/clear-head/state/<owner>-<repo>/
   env.json            # {"repo": "<owner>/<repo>"}, so environments can be listed
   checkpoints.json    # {"<source>/<scope>": {timestamp, cursor}}
   seen/<source>.json  # items handled with no issue: {"<id>": {rev, disposition, at}}
@@ -305,7 +305,7 @@ What GitHub can't hold is a few small JSON documents in clear-head's ShadeTree h
   lock.json           # the run lease while a run holds it: {token, host, expires_at}
 ```
 
-The skill reaches these only through the [storage](../../../plugins/storage) plugin's `storage_*` tools, never through file or shell tools, so no folder access needs granting in Desktop or Cowork. `SHADETREE_AI_PLUGINS_HOME`, if set, replaces the `~/.shadetree-ai-plugins` root. `references/state.md` in the skill gives the exact steps for each document.
+The skill reaches these only through the [storage](../../../plugins/storage) plugin's `storage_*` tools, never through file or shell tools, so no folder access needs granting in Desktop or Cowork. `AI_SHARED_STATE_HOME`, if set, replaces the `~/.ai-shared-state` root. `references/state.md` in the skill gives the exact steps for each document.
 
 GTD runs only on the Mac that holds this state. Scheduled capture uses local scheduled tasks there, which also keeps iMessage reachable.
 

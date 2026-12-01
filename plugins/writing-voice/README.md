@@ -42,7 +42,7 @@ Your voice comes from a short profile you approve. Learn mode can build it from 
 
 ## Your data
 
-Everything the plugin keeps is in `~/.shadetree-ai-plugins/writing-voice/`:
+Everything the plugin keeps is in `~/.ai-shared-state/writing-voice/`:
 
 - `config.json`: your voice profile.
 

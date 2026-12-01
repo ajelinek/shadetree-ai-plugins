@@ -170,12 +170,12 @@ test('remembered clocks keep only the newest entries, dropping malformed ones', 
   expect(rememberClock({ s1: clock(1) }, 's1', clock(2))).toEqual({ s1: clock(2) })
 })
 
-test('the home is <root>/pilot-light: SHADETREE_AI_PLUGINS_HOME, else ~/.shadetree-ai-plugins', () => {
-  expect(homeOf({ HOME: '/home/u' })).toBe('/home/u/.shadetree-ai-plugins/pilot-light')
-  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '/tmp/x/' })).toBe('/tmp/x/pilot-light')
-  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '~/elsewhere' })).toBe('/home/u/elsewhere/pilot-light')
-  expect(homeOf({ HOME: '/home/u', SHADETREE_AI_PLUGINS_HOME: '~' })).toBe('/home/u/pilot-light')
-  expect(homeOf({ HOME: '/home/u', CLAUDE_PLUGIN_DATA: '/pd' })).toBe('/home/u/.shadetree-ai-plugins/pilot-light')
+test('the home is <root>/pilot-light: AI_SHARED_STATE_HOME, else ~/.ai-shared-state', () => {
+  expect(homeOf({ HOME: '/home/u' })).toBe('/home/u/.ai-shared-state/pilot-light')
+  expect(homeOf({ HOME: '/home/u', AI_SHARED_STATE_HOME: '/tmp/x/' })).toBe('/tmp/x/pilot-light')
+  expect(homeOf({ HOME: '/home/u', AI_SHARED_STATE_HOME: '~/elsewhere' })).toBe('/home/u/elsewhere/pilot-light')
+  expect(homeOf({ HOME: '/home/u', AI_SHARED_STATE_HOME: '~' })).toBe('/home/u/pilot-light')
+  expect(homeOf({ HOME: '/home/u', CLAUDE_PLUGIN_DATA: '/pd' })).toBe('/home/u/.ai-shared-state/pilot-light')
   expect(() => homeOf({ CLAUDE_PLUGIN_DATA: '/pd' })).toThrow('HOME')
 })
 

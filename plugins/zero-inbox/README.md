@@ -69,7 +69,7 @@ To run process or cleanup on a schedule, name the email address in the scheduled
 
 ## Your data
 
-Everything the plugin keeps is in `~/.shadetree-ai-plugins/zero-inbox/`:
+Everything the plugin keeps is in `~/.ai-shared-state/zero-inbox/`:
 
 - `config.json`: your retention policy.
 

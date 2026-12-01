@@ -185,19 +185,19 @@ export const SETTING_KEYS: readonly (keyof Options)[] = [
 const PLUGIN = 'pilot-light'
 
 /**
- * pilot-light's home: `<root>/pilot-light`, where the root is `$SHADETREE_AI_PLUGINS_HOME` if set,
- * else `~/.shadetree-ai-plugins`: the one folder every ShadeTree plugin keeps its data in, which the
- * storage plugin's broker serves. `env` holds HOME and SHADETREE_AI_PLUGINS_HOME read with
+ * pilot-light's home: `<root>/pilot-light`, where the root is `$AI_SHARED_STATE_HOME` if set,
+ * else `~/.ai-shared-state`: the one folder every ShadeTree plugin keeps its data in, which the
+ * storage plugin's broker serves. `env` holds HOME and AI_SHARED_STATE_HOME read with
  * `$.env.get` (the hook environment carries only CLAUDE_* variables). A leading `~` expands to HOME.
  */
 export function homeOf(env: Readonly<Record<string, string | undefined>>): string {
   const home = env.HOME
   const expand = (p: string): string =>
     !home ? p : p === '~' ? home : p.startsWith('~/') ? join(home, p.slice(2)) : p
-  const root = env.SHADETREE_AI_PLUGINS_HOME
+  const root = env.AI_SHARED_STATE_HOME
   if (root) return join(expand(root).replace(/\/+$/, '') || '/', PLUGIN)
   if (!home) throw new Error('pilot-light: no HOME to find the plugin home in')
-  return join(home, '.shadetree-ai-plugins', PLUGIN)
+  return join(home, '.ai-shared-state', PLUGIN)
 }
 
 /** Where an atomic write puts `path`'s text first: a dot-named temp file beside it, which no reader picks up. */

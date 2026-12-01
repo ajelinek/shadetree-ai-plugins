@@ -48,14 +48,14 @@ The first time Claude sends a text, macOS also asks once whether Shadetree iPhon
 
 ## Your data
 
-The plugin keeps a small folder at `~/.shadetree-ai-plugins/iphone/`:
+The plugin keeps a small folder at `~/.ai-shared-state/iphone/`:
 
 - `config.json`: your trusted contacts list.
 - `logs/`: the plugin's log file.
 
 Your messages, calls and contacts are never copied there.
 
-Uninstalling the plugin leaves this folder in place. Delete `~/.shadetree-ai-plugins/iphone/` to remove it.
+Uninstalling the plugin leaves this folder in place. Delete `~/.ai-shared-state/iphone/` to remove it.
 
 ## Limits
 

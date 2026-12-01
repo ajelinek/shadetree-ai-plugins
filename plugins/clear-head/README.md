@@ -53,7 +53,7 @@ Your settings, sources and context live in the environment repo (`gtd.yml`, `sou
 
 ## Your data
 
-A few small records are kept in `~/.shadetree-ai-plugins/clear-head/`:
+A few small records are kept in `~/.ai-shared-state/clear-head/`:
 
 - `state/<owner>-<repo>/`: one folder per environment, holding where each source was last read, open proposals, the run lock, and items that needed no task.
 

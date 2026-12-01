@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0 — 2026-12-01
+
+- Data moved to the shared, vendor-neutral root `~/.ai-shared-state/pilot-light/` (was `~/.shadetree-ai-plugins/pilot-light/`); the override variable is now `AI_SHARED_STATE_HOME`. Existing data is not carried over: move the old folder yourself to keep it.
+
 ## 0.13.0 — 2026-11-30
 
 - The band shows as much as fits on one line and gives up detail one piece at a time as it narrows: tighter dividers, the 7d reset in whole days (`3d+`, to the minute in its last day), no `cache` label, no mode time, no reset times, no hours picker, no gauge labels. It is measured from what it would draw, so a longer value (`Keep warm`, `cache cold 23m ago`) steps down sooner.

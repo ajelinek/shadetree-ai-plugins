@@ -11,14 +11,14 @@ function safeId(sessionId: string): string {
 
 /**
  * code-guard's home, as `home.py` finds it: `<root>/code-guard`, where the root is
- * `$SHADETREE_AI_PLUGINS_HOME` if set, else `~/.shadetree-ai-plugins` (a leading `~` expands to
+ * `$AI_SHARED_STATE_HOME` if set, else `~/.ai-shared-state` (a leading `~` expands to
  * HOME). Undefined when neither gives a folder.
  */
 export function homeOf(env: Readonly<Record<string, string | undefined>>): string | undefined {
   const home = (env.HOME ?? '').replace(/\/+$/, '')
-  const given = env.SHADETREE_AI_PLUGINS_HOME
+  const given = env.AI_SHARED_STATE_HOME
   const expanded = given === '~' || given?.startsWith('~/') ? (home ? home + given.slice(1) : '') : given
-  const root = (expanded || (home && `${home}/.shadetree-ai-plugins`) || '').replace(/\/+$/, '')
+  const root = (expanded || (home && `${home}/.ai-shared-state`) || '').replace(/\/+$/, '')
   return root ? `${root}/code-guard` : undefined
 }
 

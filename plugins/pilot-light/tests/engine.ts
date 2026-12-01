@@ -5,7 +5,7 @@ export const MINUTE = 60_000
 
 /** The person's home, and pilot-light's home under the shared ShadeTree root: where every file the tests check lands. */
 export const HOME = '/home/u'
-export const PLUGIN_HOME = `${HOME}/.shadetree-ai-plugins/pilot-light`
+export const PLUGIN_HOME = `${HOME}/.ai-shared-state/pilot-light`
 export const DATA = `${PLUGIN_HOME}/state`
 export const CONFIG = `${PLUGIN_HOME}/config.json`
 
@@ -57,7 +57,7 @@ export function engine(on: On, opts: EngineOpts = {}) {
     submitted.push(e.text)
     return { text: e.text }
   })
-  // The plugin home is built from HOME (or SHADETREE_AI_PLUGINS_HOME), read from the engine's environment.
+  // The plugin home is built from HOME (or AI_SHARED_STATE_HOME), read from the engine's environment.
   const env = opts.env ?? { HOME }
   on('env.get', (_: unknown, e: any) => ({ value: env[e.name] }))
   on('vcs.detect', () => ({ vcs: 'git', root: '/code/app', mainRoot: null, revision: null, branch: 'main', defaultBranch: null, remote: null }))

@@ -27,4 +27,4 @@ There are no other requirements.
 
 ## Your data
 
-Grilling saves nothing and adds no tools. It only changes how Claude runs the conversation, so there is no `~/.shadetree-ai-plugins/grilling/` folder to clean up after you uninstall it.
+Grilling saves nothing and adds no tools. It only changes how Claude runs the conversation, so there is no `~/.ai-shared-state/grilling/` folder to clean up after you uninstall it.

@@ -94,8 +94,8 @@ skipping it entirely is fine.
 Plugin-home helpers (layout and rules: CLAUDE.md, "State, config, and
 secrets"):
 
-- `paths.plugins_root()` — `$SHADETREE_AI_PLUGINS_HOME` if set (tests
-  point it at a temp dir), else `~/.shadetree-ai-plugins`. Not created.
+- `paths.plugins_root()` — `$AI_SHARED_STATE_HOME` if set (tests
+  point it at a temp dir), else `~/.ai-shared-state`. Not created.
 - `paths.plugin_home(name)` — `<root>/<name>`. Not created.
 - `paths.state_dir(name)` — the plugin home, created with mode 0700 (a root it
   creates is 0700 too). `paths.data_dir(name, "state" | "cache" | "logs" | "db")`

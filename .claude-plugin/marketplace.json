@@ -9,7 +9,7 @@
     {
       "name": "storage",
       "source": "./plugins/storage",
-      "description": "One local broker for every ShadeTree plugin's saved data: skills read and write their config and state in ~/.shadetree-ai-plugins/<plugin>/ through MCP tools (JSON documents, JSON-lines logs, read-only SQL on SQLite), so no folder access needs granting. Required by zero-inbox and clear-head. Requires uv."
+      "description": "One local broker for every ShadeTree plugin's saved data: skills read and write their config and state in ~/.ai-shared-state/<plugin>/ through MCP tools (JSON documents, JSON-lines logs, read-only SQL on SQLite), so no folder access needs granting. Required by zero-inbox and clear-head. Requires uv."
     },
     {
       "name": "iphone",

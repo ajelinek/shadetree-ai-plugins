@@ -1,6 +1,6 @@
 # Retention configuration
 
-The policy lives in the plugin home, `~/.shadetree-ai-plugins/zero-inbox/config.json`, under its top-level `accounts` key. Reach it only through the storage plugin's tools, never with file or shell tools: read it with `storage_get` (`plugin: "zero-inbox"`, `path: "config.json"`). Scheduled workflows read it the same way. If the `storage_*` tools are missing, stop and tell the user to install the `storage` plugin from the same marketplace. Preserve any other top-level keys. Use the selected account's current `labels` as the retention policy.
+The policy lives in the plugin home, `~/.ai-shared-state/zero-inbox/config.json`, under its top-level `accounts` key. Reach it only through the storage plugin's tools, never with file or shell tools: read it with `storage_get` (`plugin: "zero-inbox"`, `path: "config.json"`). Scheduled workflows read it the same way. If the `storage_*` tools are missing, stop and tell the user to install the `storage` plugin from the same marketplace. Preserve any other top-level keys. Use the selected account's current `labels` as the retention policy.
 
 ## File shape
 

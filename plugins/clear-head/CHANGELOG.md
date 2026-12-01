@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 — 2026-12-01
+
+- Data moved to the shared, vendor-neutral root `~/.ai-shared-state/clear-head/` (was `~/.shadetree-ai-plugins/clear-head/`); the override variable is now `AI_SHARED_STATE_HOME`. Existing data is not carried over: move the old folder yourself to keep it.
+
 ## 0.4.1 — 2026-11-29
 
 - Setup now settles the environment repo first: it proposes `<your GitHub login>/<env>-gtd`, asks you to confirm or change it, connects to an existing repo or creates a private one, and names the repo and its link in the setup report.

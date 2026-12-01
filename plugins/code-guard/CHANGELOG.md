@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0 — 2026-12-01
+
+- Data moved to the shared, vendor-neutral root `~/.ai-shared-state/code-guard/` (was `~/.shadetree-ai-plugins/code-guard/`); the override variable is now `AI_SHARED_STATE_HOME`. Existing data is not carried over: move the old folder yourself to keep it.
+
 ## 0.8.0 — 2026-11-30
 
 - Runs in Codex. `.codex-plugin/plugin.json` points Codex at `hooks/codex.json`, which holds the same hooks as one shell string each, without the Claude Code mod. Codex rejects the `modules` key and ignores `args`. Claude Code doesn't read either file.

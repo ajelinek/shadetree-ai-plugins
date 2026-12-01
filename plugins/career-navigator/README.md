@@ -34,13 +34,13 @@ Helps a high school student explore careers that fit them. Claude talks with the
 
 ## Your data
 
-Everything is in `~/.shadetree-ai-plugins/career-navigator/`:
+Everything is in `~/.ai-shared-state/career-navigator/`:
 
 - `state/student_profile.json`: interest scores, academics and activities.
 - `state/student_preferences.json`: reactions to suggested careers and other notes.
 - `logs/`: the plugin's log file.
 
-To start over, delete the folder. Uninstalling the plugin leaves it in place, so delete `~/.shadetree-ai-plugins/career-navigator/` to remove the student's data.
+To start over, delete the folder. Uninstalling the plugin leaves it in place, so delete `~/.ai-shared-state/career-navigator/` to remove the student's data.
 
 ## Limits
 

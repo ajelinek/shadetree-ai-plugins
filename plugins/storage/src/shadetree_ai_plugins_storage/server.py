@@ -2,7 +2,7 @@
 
 One broker for every ShadeTree plugin's saved data, so a skill reads and writes its own
 config and state through MCP tools instead of touching files (which would need folder access
-granted in Desktop or Cowork). Each plugin's data lives in `~/.shadetree-ai-plugins/<plugin>/`.
+granted in Desktop or Cowork). Each plugin's data lives in `~/.ai-shared-state/<plugin>/`.
 
 - `storage_get` / `storage_put` / `storage_patch` / `storage_delete` — JSON documents.
 - `storage_append` — add one record to a JSON-lines log.
@@ -24,7 +24,7 @@ mcp = FastMCP(
     name="shadetree-ai-plugins-storage",
     instructions=(
         "Saved data for ShadeTree plugins. Each plugin has a home, "
-        "~/.shadetree-ai-plugins/<plugin>/, holding config.json (settings and structured "
+        "~/.ai-shared-state/<plugin>/, holding config.json (settings and structured "
         "config), state/ (what the plugin accumulates), cache/ (safe to delete), logs/ and "
         "db/ (SQLite, read with storage_query only). Name the plugin whose data you want "
         "(the plugin's own kebab-case name) and a path inside its home, such as "

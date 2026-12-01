@@ -11,12 +11,12 @@ from pathlib import Path
 
 import pytest
 
-os.environ["SHADETREE_AI_PLUGINS_HOME"] = tempfile.mkdtemp(prefix="career-navigator-tests-")
+os.environ["AI_SHARED_STATE_HOME"] = tempfile.mkdtemp(prefix="career-navigator-tests-")
 
 
 @pytest.fixture(autouse=True)
 def plugins_home(monkeypatch, tmp_path) -> Path:
-    """A fresh SHADETREE_AI_PLUGINS_HOME root for each test."""
+    """A fresh AI_SHARED_STATE_HOME root for each test."""
     root = tmp_path / "plugins-home"
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(root))
+    monkeypatch.setenv("AI_SHARED_STATE_HOME", str(root))
     return root

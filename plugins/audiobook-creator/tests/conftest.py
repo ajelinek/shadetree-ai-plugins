@@ -11,11 +11,11 @@ import tempfile
 
 import pytest
 
-os.environ["SHADETREE_AI_PLUGINS_HOME"] = tempfile.mkdtemp(prefix="audiobook-creator-tests-")
+os.environ["AI_SHARED_STATE_HOME"] = tempfile.mkdtemp(prefix="audiobook-creator-tests-")
 
 
 @pytest.fixture(autouse=True)
 def plugins_home(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(tmp_path / "plugins-home"))
+    monkeypatch.setenv("AI_SHARED_STATE_HOME", str(tmp_path / "plugins-home"))
     return tmp_path

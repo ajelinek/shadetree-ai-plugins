@@ -1,6 +1,6 @@
 {
   "name": "coding-standards",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Opinionated TypeScript and web engineering standards: TypeScript, cross-framework UI (accessibility, semantic HTML, CSS Modules, design tokens, form UX), React, SolidJS, Astro, Astro SEO, testing (unit, integration, Playwright E2E), and Firebase emulator port isolation. Skills-only; each skill loads when its kind of work comes up.",
   "author": {
     "name": "ajelinek"

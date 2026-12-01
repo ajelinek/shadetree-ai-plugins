@@ -12,7 +12,7 @@ from shadetree_ai_plugins_common.paths import (
 
 @pytest.fixture
 def no_home_env(monkeypatch, tmp_path):
-    monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME", raising=False)
+    monkeypatch.delenv("AI_SHARED_STATE_HOME", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     return tmp_path
 
@@ -20,34 +20,34 @@ def no_home_env(monkeypatch, tmp_path):
 @pytest.fixture
 def home(monkeypatch, tmp_path):
     root = tmp_path / "plugins-home"
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(root))
+    monkeypatch.setenv("AI_SHARED_STATE_HOME", str(root))
     return root
 
 
 def test_default_root_is_dot_shadetree_ai_plugins(no_home_env):
-    assert plugins_root() == no_home_env / ".shadetree-ai-plugins"
+    assert plugins_root() == no_home_env / ".ai-shared-state"
 
 
 def test_plugin_home_is_named_folder_and_not_created(no_home_env):
     d = plugin_home("demo")
-    assert d == no_home_env / ".shadetree-ai-plugins" / "demo"
+    assert d == no_home_env / ".ai-shared-state" / "demo"
     assert not d.exists()
 
 
 def test_state_dir_created(no_home_env):
     d = state_dir("demo")
     assert d.is_dir()
-    assert d == no_home_env / ".shadetree-ai-plugins" / "demo"
+    assert d == no_home_env / ".ai-shared-state" / "demo"
 
 
 def test_claude_plugin_data_is_ignored(no_home_env, monkeypatch):
     monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(no_home_env / "pd"))
-    assert plugin_home("demo") == no_home_env / ".shadetree-ai-plugins" / "demo"
+    assert plugin_home("demo") == no_home_env / ".ai-shared-state" / "demo"
 
 
 def test_empty_override_falls_back_to_default(no_home_env, monkeypatch):
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", "")
-    assert plugin_home("demo") == no_home_env / ".shadetree-ai-plugins" / "demo"
+    monkeypatch.setenv("AI_SHARED_STATE_HOME", "")
+    assert plugin_home("demo") == no_home_env / ".ai-shared-state" / "demo"
 
 
 def test_override_replaces_root(home):
@@ -55,7 +55,7 @@ def test_override_replaces_root(home):
 
 
 def test_override_expands_user(no_home_env, monkeypatch):
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", "~/elsewhere")
+    monkeypatch.setenv("AI_SHARED_STATE_HOME", "~/elsewhere")
     assert plugin_home("demo") == no_home_env / "elsewhere" / "demo"
 
 

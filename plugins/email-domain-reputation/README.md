@@ -48,7 +48,7 @@ No lookup history is kept. Breach counts from AbstractAPI are personal data: Cla
 
 ## Your data
 
-The plugin keeps nothing on disk. Its folder, `~/.shadetree-ai-plugins/email-domain-reputation/`, is unused, and if it exists you can delete it.
+The plugin keeps nothing on disk. Its folder, `~/.ai-shared-state/email-domain-reputation/`, is unused, and if it exists you can delete it.
 
 Your API key is in the OS keychain under `shadetree-ai-plugins:email-domain-reputation`. Uninstalling the plugin leaves both the folder and the keychain entry in place. Remove the key first by running the setup command with `delete` in place of `set`.
 

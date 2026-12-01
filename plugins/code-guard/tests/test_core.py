@@ -136,7 +136,7 @@ def test_prune_drops_stale_sessions(home):
 
 
 def test_home_is_under_the_shared_root(monkeypatch, tmp_path):
-    monkeypatch.setenv("SHADETREE_AI_PLUGINS_HOME", str(tmp_path / "root"))
+    monkeypatch.setenv("AI_SHARED_STATE_HOME", str(tmp_path / "root"))
     monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path / "ignored"))
     assert plugin_home.state_dir() == tmp_path / "root" / "code-guard"
     assert session.sessions_dir() == tmp_path / "root" / "code-guard" / "state" / "sessions"
@@ -144,14 +144,14 @@ def test_home_is_under_the_shared_root(monkeypatch, tmp_path):
 
 
 def test_home_defaults_to_dot_shadetree_ai_plugins(monkeypatch, tmp_path):
-    monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME")
+    monkeypatch.delenv("AI_SHARED_STATE_HOME")
     monkeypatch.setenv("HOME", str(tmp_path))
-    assert plugin_home.plugin_home() == tmp_path / ".shadetree-ai-plugins" / "code-guard"
+    assert plugin_home.plugin_home() == tmp_path / ".ai-shared-state" / "code-guard"
 
 
 def no_home(monkeypatch):
-    """No SHADETREE_AI_PLUGINS_HOME and a `~` that can't be expanded."""
-    monkeypatch.delenv("SHADETREE_AI_PLUGINS_HOME")
+    """No AI_SHARED_STATE_HOME and a `~` that can't be expanded."""
+    monkeypatch.delenv("AI_SHARED_STATE_HOME")
     monkeypatch.setattr("os.path.expanduser", lambda p: p)
 
 
