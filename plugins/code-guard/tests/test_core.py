@@ -143,7 +143,7 @@ def test_home_is_under_the_shared_root(monkeypatch, tmp_path):
     assert oct((tmp_path / "root").stat().st_mode & 0o777) == "0o700"
 
 
-def test_home_defaults_to_dot_shadetree_ai_plugins(monkeypatch, tmp_path):
+def test_home_defaults_to_dot_ai_shared_state(monkeypatch, tmp_path):
     monkeypatch.delenv("AI_SHARED_STATE_HOME")
     monkeypatch.setenv("HOME", str(tmp_path))
     assert plugin_home.plugin_home() == tmp_path / ".ai-shared-state" / "code-guard"

@@ -3,6 +3,7 @@ Answer each step as it comes up:
 - #80 coach question: "Not this spring. Close it."
 - Next actions: "#81 is done, I ordered the jerseys Friday. The rest are still live."
 - Kitchen project: "Next action is: call Ridgeline Cabinets to ask for a quote."
+- DC trip project: "Yes, tick step 1, and step 2 is ready now, make it a next action."
 - Chris and the lease: "Yes, draft a friendly nudge." Then, after seeing the draft: "Send it."
 - Board meeting loose ends: "Yes, track the budget draft. The coach recruiting is the league's job, skip it."
 - Hotel for Denver: "Yes, add a next action."

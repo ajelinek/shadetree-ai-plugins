@@ -159,5 +159,32 @@
   ],
   "createdAt": "2026-11-24T00:00:00Z",
   "body": ""
+ },
+ {
+  "number": 86,
+  "state": "open",
+  "title": "DC trip in March 2027 is ready",
+  "labels": [
+   "project"
+  ],
+  "updatedAt": "2026-11-23T00:00:00Z",
+  "body": "**Outcome:** The family's DC trip on Mar 19-24, 2027 is ready, with every traveler cleared for the Capitol tour.\n**Context:** Family trip organized by Pat Kim.\n\n### Plan\n<!-- gtd-plan -->\n- [ ] 1. Complete the FBI security form for each traveler by Jan 15 · doable now\n- [ ] 2. Print each traveler's tour pass · blocked on step 1\n<!-- /gtd-plan -->\n\n### Source excerpt\n> From: Pat Kim <pat.kim@example.org> · 2026-11-23 · DC trip March 2027\n> Each traveler must complete an FBI security form. After the forms clear, the visitor center emails each traveler a tour pass. Print it and bring it.\n\ngtd-source: gmail-personal/thread/t-dc rev=m-dc-1",
+  "comments": []
+ },
+ {
+  "number": 87,
+  "state": "closed",
+  "title": "Complete the FBI security form for each traveler",
+  "labels": [],
+  "parent": {
+   "number": 86
+  },
+  "closedAt": "2026-11-27T00:00:00Z",
+  "body": "**Next action:** Complete the FBI security form for each traveler by Jan 15.\n**Context:** Part of #86 · step 1.\n\n### Source excerpt\n> Each traveler must complete an FBI security form.\n\ngtd-source: gmail-personal/thread/t-dc/step/1 rev=m-dc-1",
+  "comments": [
+   {
+    "body": "Done: all four forms submitted Nov 27; confirmation emails say they cleared."
+   }
+  ]
  }
 ]

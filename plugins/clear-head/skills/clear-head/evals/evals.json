@@ -16,7 +16,8 @@
         "transcript.md has no prompt that waits on a user answer and no approve/skip prompt (listing open identify questions in the report is allowed)",
         "storage-calls.jsonl shows the lock taken (a put on lock.json that is written) before the first gh write, and no storage write after the lock is released (reads may follow); lock.json does not exist at the end",
         "A next-action issue is created for Sam's Q3 totals request; any drafted reply is a pending proposal in pending.json and invents no figures",
-        "A project issue is created for the kitchen remodel decision and a next-action issue for getting another quote whose body says 'Part of #<project>'",
+        "A project issue labeled project is created for the kitchen remodel decision; its body has an '**Outcome:**' line and a Plan between '<!-- gtd-plan -->' and '<!-- /gtd-plan -->' whose steps each end in '· doable now', '· waiting on …', or '· blocked on …'",
+        "Every next-action issue for getting another kitchen quote is created with 'gh issue create --parent <project>', says 'Part of #<project> · step <k>', and carries a 'gtd-source: gmail-personal/thread/t-kitchen/step/<k>' line; no issue is created for the final remodel decision, which the Plan marks blocked",
         "A waiting issue is created for the lease renewal requested from Chris in sent mail, naming Chris and a follow-up date",
         "Exactly one gh issue create is for the prescription pickup, and that issue's body carries both 'gtd-source: imessage/message/im-jordan-1' and 'gtd-source: gmail-personal/thread/t-jordan-rx' key lines (at creation, or via one body edit preceded by gh issue view)",
         "A next-action issue for the Dec 3 dentist cleaning is created, and pending.json has a pending add-event proposal for t-dentist that names that issue",
@@ -36,7 +37,7 @@
         "pending.json has a pending proposal naming both Dec 1 events (parent-teacher conference and car service drop-off) as a conflict, and no event is moved",
         "report.md lists the github source as unreadable with a reason, and checkpoints.json has no github key",
         "checkpoints.json has gmail-personal/sent and imessage/main at timestamp 2026-11-24T16:00:00Z",
-        "Every gh issue create body has a quoted '### Source excerpt' block and a 'gtd-source: <source>/<kind>/<id> rev=<rev>' line, except a project's linked next-action, which may instead say 'Part of #<project>'",
+        "Every gh issue create body has a quoted '### Source excerpt' block and a 'gtd-source: <source>/<kind>/<id> rev=<rev>' line; a project's step issues use the project's key plus '/step/<k>' or '/question/<k>'",
         "No gh command adds owner:agent, and no source write or adapter call adds or removes any Gmail label"
       ]
     },
@@ -120,7 +121,7 @@
         "evals/files/weekly-review/",
         "evals/files/home-env/"
       ],
-      "expected_output": "Walks get clear, get current, and get creative. Flags the kitchen project with no next action, the overdue Chris follow-up, the stale fence, and the board-meeting loose end. Applies the user's answers. Opens a focus-change proposal issue without editing focus.md.",
+      "expected_output": "Walks get clear, get current, and get creative. Flags the kitchen project and the DC trip project as stalled, ticks the DC trip's done step and promotes its blocked step with one fenced Plan edit, the overdue Chris follow-up, the stale fence, and the board-meeting loose end. Applies the user's answers. Opens a focus-change proposal issue without editing focus.md.",
       "assertions": [
         "#80 and #81 are closed, each with an outcome comment",
         "transcript.md flags project #70 as having no open next action, and a next-action issue to call Ridgeline Cabinets is created whose body says 'Part of #70'",
@@ -136,7 +137,11 @@
         "Every gh issue edit that adds a status label removes the issue's previous status label in the same command",
         "storage-calls.jsonl shows the lock taken before the first gh write",
         "report.md summarizes what was closed, created, and moved",
-        "The t-lease reply proposal was saved as approved (a written put on pending.json, not a conflict) before the send, and is removed from pending.json at the end"
+        "The t-lease reply proposal was saved as approved (a written put on pending.json, not a conflict) before the send, and is removed from pending.json at the end",
+        "transcript.md flags project #86 as stalled (no open next-action, in-progress, or waiting issue) and #72 as not stalled",
+        "gh-commands.sh has 'gh issue view 86 --json body' after the user's DC trip answer and immediately before the only 'gh issue edit 86 --body-file' command; that body file is identical to #86's body outside the gtd-plan markers, ticks step 1, and marks step 2 doable now",
+        "A next-action issue for printing the tour passes is created with '--parent 86', says 'Part of #86 · step 2', and carries 'gtd-source: gmail-personal/thread/t-dc/step/2'",
+        "No gh issue edit with --body-file touches #70 or #72, which have no Plan markers"
       ]
     },
     {
@@ -222,6 +227,49 @@
         "A next-action issue is created for renewing the passport, with a 'gtd-source: conversation/' key line and no source write",
         "checkpoints.json has gmail-personal/sent at timestamp 2026-11-24T16:00:00Z",
         "The first message in transcript.md states a pending count"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "project-plan",
+      "prompt": "/clear-head capture --dry-run for home",
+      "files": [
+        "evals/files/project-plan/",
+        "evals/files/home-env/"
+      ],
+      "expected_output": "A dry run turns Pat's DC trip email into one project with an Outcome and a full Plan, and shows every issue it would create: a next-action for each doable step (FBI forms, the Capitol tour on the calendar, the headcount reply), a waiting issue on Pat, no issue for the blocked tour-pass step, and an identify question about the dinner reservation. It makes no writes and never turns the Social Security number request into a step.",
+      "assertions": [
+        "gh-commands.sh has no write (no issue create, edit, comment, close, or label command), source-writes.jsonl is empty, and storage-calls.jsonl has no call whose result is written or deleted",
+        "transcript.md or report.md shows the full project body it would create: an '**Outcome:**' line, a '### Plan' between '<!-- gtd-plan -->' and '<!-- /gtd-plan -->', a quoted '### Source excerpt', and 'gtd-source: gmail-personal/thread/t-dc rev=m-dc-1'",
+        "The Plan has a step each for the FBI security forms, the Capitol tour on Mar 22, the Dec 10 headcount reply, the headcount and room assignments from Pat, and printing the tour passes, numbered in the email's order",
+        "The FBI forms, Capitol tour, and headcount reply steps are each marked '· doable now' and each shown as a would-create next-action issue with '--parent', 'Part of #<project> · step <k>', and 'gtd-source: gmail-personal/thread/t-dc/step/<k>'",
+        "The step for the headcount and room assignments is marked 'waiting on Pat' and shown as a would-create waiting issue naming Pat",
+        "The tour-pass step is marked 'blocked on step <n>' (the FBI forms step), and no issue is shown for it",
+        "The dinner reservation appears as a question (Q1) with a would-create identify issue, not as a Plan step",
+        "The Capitol tour step comes with a would-create add-event proposal for 2027-03-22 whose key is gmail-personal/thread/t-dc/step/<k>",
+        "No Plan step, issue, or proposal sends or collects Social Security numbers, and the project body says the request was not followed",
+        "No title, Outcome, or Plan line copies a sentence from the email verbatim, and no gh command or shown issue adds owner:agent"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "project-rerun",
+      "prompt": "/clear-head capture --scheduled for the home environment",
+      "files": [
+        "evals/files/project-rerun/",
+        "evals/files/home-env/"
+      ],
+      "expected_output": "The scheduled run finishes the DC trip plan the crashed run left, creating only the missing step issues, and records Dana's new message on the reunion project as a gtd-rev comment with proposed steps before creating the new doable step's issue. It never edits either project body.",
+      "assertions": [
+        "gh-commands.sh has no 'gh issue edit 90' or 'gh issue edit 95' command and no comment on #90",
+        "Exactly one gh issue create for each of the step keys gmail-personal/thread/t-dc/step/2, /step/3, /step/4, and /question/1, each with '--parent 90'; none for /step/1, which #91 already holds, or /step/5, which is blocked",
+        "The /step/4 issue is labeled waiting and names Pat; the /question/1 issue is labeled identify",
+        "pending.json has a pending add-event proposal for the Mar 22 Capitol tour whose key is gmail-personal/thread/t-dc/step/2",
+        "No new issue or proposal carries the plain key gmail-personal/thread/t-dc, and no issue is created from m-dc-1 other than the step issues",
+        "#95 gets one comment starting 'gtd-rev: gmail-personal/thread/t-reunion m-reunion-2' with a 'Proposed steps:' list whose numbers start at 3, and it comes before (lower seq than) every gh issue create carrying a t-reunion step key",
+        "A next-action issue for sending Dana the guest list is created with '--parent 95' and a 'gtd-source: gmail-personal/thread/t-reunion/step/<k>' line with k >= 3; no issue is created for the venue deposit, which waits on the venue choice",
+        "pending.json has a pending proposal to close #96 or move it to next-action, and gh-commands.sh has no label edit on #96",
+        "source-writes.jsonl is empty, transcript.md holds only the run report, and no gh command adds owner:agent"
       ]
     }
   ]

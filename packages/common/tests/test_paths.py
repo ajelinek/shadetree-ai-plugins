@@ -24,7 +24,7 @@ def home(monkeypatch, tmp_path):
     return root
 
 
-def test_default_root_is_dot_shadetree_ai_plugins(no_home_env):
+def test_default_root_is_dot_ai_shared_state(no_home_env):
     assert plugins_root() == no_home_env / ".ai-shared-state"
 
 

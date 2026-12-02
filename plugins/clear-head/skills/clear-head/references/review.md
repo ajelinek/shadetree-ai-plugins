@@ -12,7 +12,14 @@ Based on the [GTD Weekly Review](https://gettingthingsdone.com/wp-content/upload
 ## Get current
 
 3. **Next actions.** List open `next-action` issues. Ask which are done, stale, or no longer wanted. Close done ones with their outcome.
-4. **Projects.** For each open `project` issue, check that it has an open linked `next-action` or `waiting` issue. Flag every active project with no next action and propose one.
+4. **Projects.** For each open `project` issue, gather its actions: sub-issues, plus issues whose body says `Part of #<n>` ([queries](repo.md#queries)). Then:
+   - **Stalled.** Flag a project with no open action labeled `next-action`, `in-progress`, or `waiting`. Propose a next action, from a `doable now` or newly unblocked Plan step when there is one.
+   - **Tick.** Offer to tick each Plan step whose issue has closed.
+   - **Promote.** Offer to mark `blocked on` steps `doable now` once their blocker clears, such as a ticked step or a passed date, or `waiting on` someone when that's what's left. Ask the user when you can't tell.
+   - **New steps.** Offer the proposed steps and changes from GTD's comments on the project that the Plan doesn't have yet, one by one, for the user to accept, change, or drop.
+   - **Done.** When every step is ticked, offer to close the project with its outcome.
+
+   Apply what the user approves as one [Plan edit](repo.md#plan-edits) per project, then create the issues for promoted and new steps as [step issues](repo.md#step-issues) describes. A step the user dictates, such as the next action for a stalled project, is added to the Plan and gets its issue the same way. A project with no Plan markers gets only the stalled check, and its new action is created with `--parent <n>` and `Part of #<n>`.
 5. **Waiting.** List `waiting` issues with who and since when. Flag items past their follow-up date, or older than a week with no date, and propose a follow-up, such as a drafted nudge.
 6. **Calendar.** Look back over the past week for loose ends, such as meetings with promised follow-ups that have no issue. Look ahead at the next two weeks for prep, travel, deadlines, and conflicts. Propose issues or events; book nothing without approval.
 7. **In progress.** List `in-progress` issues untouched for a week and ask whether they are paused or done.
@@ -25,4 +32,4 @@ Based on the [GTD Weekly Review](https://gettingthingsdone.com/wp-content/upload
 
 Release the lock while waiting for the user and take it again before writing, as [actions](actions.md#confirm) describes. Save each answer to `pending.json` as soon as the user gives it, which needs no lock, and before acting on it. Change status as [repo](repo.md#labels) describes, so an issue never carries two status labels.
 
-Finish with a short summary: issues closed, created, and moved, projects still missing a next action, follow-ups proposed, and this week's priorities.
+Finish with a short summary: issues closed, created, and moved, Plans edited, projects still stalled, follow-ups proposed, and this week's priorities.

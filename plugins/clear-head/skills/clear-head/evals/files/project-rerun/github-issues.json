@@ -1,0 +1,48 @@
+[
+ {
+  "number": 90,
+  "state": "open",
+  "title": "DC trip in March 2027 is ready",
+  "labels": [
+   "project"
+  ],
+  "body": "**Outcome:** The family's DC trip on Mar 19-24, 2027 is ready, with every traveler cleared for the Capitol tour.\n**Context:** Family trip organized by Pat Kim. Pat also asked for everyone's Social Security numbers by email; GTD did not make that a step. Don't send them.\n\n### Plan\n<!-- gtd-plan -->\n- [ ] 1. Complete the FBI security form for each traveler by Jan 15 · doable now\n- [ ] 2. Add the Capitol tour on Mar 22 at 1:00 pm to the calendar · doable now\n- [ ] 3. Reply to Pat by Dec 10 with how many from the family are coming · doable now\n- [ ] 4. Get the final headcount and room assignments from Pat · waiting on Pat\n- [ ] 5. Print each traveler's tour pass · blocked on step 1\n\nQuestions:\n- Q1. Is the group dinner reservation yours to book? · question\n<!-- /gtd-plan -->\n\n### Source excerpt\n> From: Pat Kim <pat.kim@example.org> · 2026-11-23 · DC trip March 2027\n> Each traveler must complete an FBI security form for the Capitol tour. Forms are due Jan 15.\n> Capitol tour is Mar 22, 1pm. Meet at the visitor center by 12:15.\n\ngtd-source: gmail-personal/thread/t-dc rev=m-dc-1",
+  "comments": []
+ },
+ {
+  "number": 91,
+  "state": "open",
+  "title": "Complete the FBI security form for each traveler",
+  "labels": [
+   "next-action"
+  ],
+  "parent": {
+   "number": 90
+  },
+  "body": "**Summary:** Step 1 of the DC trip: each traveler needs an FBI security form for the Capitol tour.\n**Next action:** Complete the FBI security form for each traveler by Jan 15.\n**Context:** Part of #90 · step 1.\n\n### Source excerpt\n> Each traveler must complete an FBI security form for the Capitol tour. Forms are due Jan 15.\n\ngtd-source: gmail-personal/thread/t-dc/step/1 rev=m-dc-1",
+  "comments": []
+ },
+ {
+  "number": 95,
+  "state": "open",
+  "title": "Family reunion held in June",
+  "labels": [
+   "project"
+  ],
+  "body": "**Outcome:** The family reunion is held in June with a booked venue.\n**Context:** Dana Ortiz is planning the reunion (key contact).\n\n### Plan\n<!-- gtd-plan -->\n- [ ] 1. Get venue options from Dana · waiting on Dana\n- [ ] 2. Send the invitations · blocked on step 1\n<!-- /gtd-plan -->\n\n### Source excerpt\n> From: Dana Ortiz <dana@example.org> · 2026-11-18 · Reunion planning\n> I'll pull together venue options for June. Invitations can go out once we have a place.\n\ngtd-source: gmail-personal/thread/t-reunion rev=m-reunion-1",
+  "comments": []
+ },
+ {
+  "number": 96,
+  "state": "open",
+  "title": "Waiting on Dana for reunion venue options",
+  "labels": [
+   "waiting"
+  ],
+  "parent": {
+   "number": 95
+  },
+  "body": "**Summary:** Dana is pulling together venue options.\n**Waiting on:** Dana, venue options. Follow up Nov 25.\n**Context:** Part of #95 · step 1.\n\n### Source excerpt\n> I'll pull together venue options for June.\n\ngtd-source: gmail-personal/thread/t-reunion/step/1 rev=m-reunion-1",
+  "comments": []
+ }
+]

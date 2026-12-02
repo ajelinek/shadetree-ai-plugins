@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — 2026-12-01
+
+- Projects get a full plan. A project issue now holds an **Outcome** and a **Plan** that lists every step the source evidences, each marked `doable now`, `waiting on <who>`, or `blocked on <what>`. Every doable step gets its own `next-action` sub-issue and every waiting step a `waiting` sub-issue, not just the first step, with no cap. Blocked steps stay in the Plan. Anything that would need a guess becomes an `identify` question instead of a step.
+- Step issues are GitHub sub-issues (`gh issue create --parent`) and carry a derived key, `<project key>/step/<k>`, so re-running capture creates no duplicates and a run that crashed partway through a plan is finished by the next one.
+- A new message on a project's source adds a `gtd-rev` comment with proposed steps and changes, and opens issues for new doable steps. No run except an interactive weekly review edits a project body.
+- The weekly review flags stalled projects (no open next-action, in-progress, or waiting issue), offers to tick finished steps, promote unblocked ones, and add proposed steps, and applies what you approve as one edit inside the Plan's `<!-- gtd-plan -->` markers, re-read right before writing.
+- Dry runs show each project's full body and every step issue it would create.
+- Projects created before 0.6.0 have no Plan. Review still flags them when stalled, and leaves their bodies alone.
+
 ## 0.5.0 — 2026-12-01
 
 - Data moved to the shared, vendor-neutral root `~/.ai-shared-state/clear-head/` (was `~/.shadetree-ai-plugins/clear-head/`); the override variable is now `AI_SHARED_STATE_HOME`. Existing data is not carried over: move the old folder yourself to keep it.

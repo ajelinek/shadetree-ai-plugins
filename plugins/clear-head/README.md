@@ -14,6 +14,8 @@ Runs the Getting Things Done method across your email, Teams, meetings, iMessage
 
 Add `--dry-run` to any run to preview what it would do without changing anything.
 
+When something takes more than one step, such as a trip with forms to file and a tour to book, Clear Head opens a project issue with the outcome and a checklist of every step the message mentions. Each step you can do now gets its own task, linked to the project as a sub-issue. The weekly review flags projects with nothing in motion and keeps the checklist current with your approval.
+
 ## Install
 
 - **Claude Desktop:** Customize → Plugins → (+) → Add marketplace → `ajelinek/shadetree-ai-plugins`, then install `clear-head`.
