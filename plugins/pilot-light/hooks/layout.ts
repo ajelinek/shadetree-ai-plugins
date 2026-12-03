@@ -9,7 +9,7 @@ export type Detail = {
   isWeekFull: boolean
   /** `cache 53m` instead of `53m`. */
   hasCacheLabel: boolean
-  /** The mode's time: `12:00`, `✎ saved`. */
+  /** The mode's time: `12:00`. (`✎ saved 10:47` and `♨ warmed 10:42` always show.) */
   hasModeTime: boolean
   /** The 5h and 7d resets. */
   hasResets: boolean

@@ -26,7 +26,8 @@ In Claude Code:
 | `✎ H` | Writes a handoff now. It is first on the band, so `ctrl+x tab` lands on it; then `h` or Enter. Shows `✎ H…` while it writes. |
 | `ctx` | How full the context window is. Before the first reply, a local estimate marked `~`. |
 | `5h` / `7d` | % of your 5-hour and weekly limits used, with time until each resets (subscriptions only). |
-| mode | The mode picker, the hours picker while keeping warm, and a gray time: when keep-warm stops, or when the handoff will be written (`✎ saved` once it is). |
+| mode | The mode picker, the hours picker while keeping warm, and a gray time: when keep-warm stops, or when the handoff will be written. |
+| activity | In green, what pilot-light last did while you were away: `♨ warmed 10:42` after a keep-warm ping renewed the cache, `✎ saved 10:47` once a handoff covers the conversation. It clears at your next reply. |
 | `cache` | Time left before the prompt cache expires, or how long it has been cold. |
 
 The numbers turn **green** below 50%, **yellow** at 50%, **orange** at 75% and **red** at 90%. The cache time turns orange in its last fifth.
@@ -55,7 +56,7 @@ The dropdown at the end of the band picks a mode. Every session starts at **Off*
 | **Handoff** | About 5 minutes before the cache expires, it writes a handoff from the still-cached conversation. Resume it from the Handoffs panel. |
 | **Both** | Keeps the cache warm for the chosen hours, then writes the handoff before letting it go. |
 
-Writing a handoff never changes the mode. Once one is saved for an idle stretch, the band shows `✎ saved` and nothing more is written until your next reply. With **Both**, that reply also starts the keep-warm hours again.
+Writing a handoff never changes the mode. Once one is saved for an idle stretch, the band shows `✎ saved` with its time and nothing more is written until your next reply. With **Both**, that reply also starts the keep-warm hours again.
 
 You can also type `/pilot off | warm [hours] | handoff | both [hours]`. `/pilot` on its own shows the status: pings sent, tokens read and written, and the last handoff path.
 
@@ -103,14 +104,14 @@ Write one with **✎ H** on the band, **✎ Write** in the panel, or `/handoff [
 `/handoffs [here|sub|all] [words]` opens it on that scope and search, for example `/handoffs all oauth`.
 
 Open a row to read the whole handoff. From there:
-- **Resume** (`r`) picks it up in this session.
+- **Resume** (`r`) runs `/clear`, then picks it up in the fresh conversation.
 - **Copy path** (`c`) copies the file's path.
 - **Delete** (`d`) removes the file at once. It does not go to the Trash.
 - **◂ Prev** / **Next ▸** (`p` / `n`) step through the list, and **← Back** (`b`) returns to it.
 
 Statuses: ✅ complete, 🚧 incomplete, ⛔ blocked, ❔ unknown. Tags: `cache` (written before the cache expired), `asked` (on request), `limit` (near a usage limit), `older` (its session wrote a newer one).
 
-When another session writes a handoff under this folder, a chip on the band's second line (`↩ 2h · auth-refresh 🚧`) shows it and opens it in the panel.
+The newest handoff under this folder, from this session or another, shows as a chip on the band's second line (`↩ 2h · auth-refresh 🚧`) and opens in the panel. It moves to each new handoff as soon as it is written.
 
 ### From a phone, the web, or a narrow terminal
 

@@ -107,13 +107,23 @@ function cacheGauge(els: PaneElements, d: BandInput, g: CacheGauge) {
   )
 }
 
-/** What the mode is set to do next, as a time: when keep-warm stops, when the handoff is written; `✎ saved` once it is. '' when off or before the first reply. */
+/** What the mode is set to do next, as a time: when keep-warm stops, when the handoff is written. '' when off, before the first reply, or once this stretch's handoff is saved. */
 export function modeNote(m: Mode, c: CacheClock | null, now: number): string {
-  if (m.kind === 'off' || !c) return ''
-  if (isHandoffSaved(m, c, now)) return '✎ saved'
+  if (m.kind === 'off' || !c || isHandoffSaved(m, c, now)) return ''
   const isHandoffNext = m.kind === 'handoff' || (m.kind === 'both' && isWindowOver(m, now))
   if (isHandoffNext) return clockTime(c.at + c.ttlMs - marginFor(c.ttlMs))
   return m.until === undefined ? '' : clockTime(m.until)
+}
+
+/**
+ * What pilot-light last did for this idle stretch, so it is seen after the toast is gone: `✎ saved 10:47`
+ * once a handoff covers it, else `♨ warmed 10:42` while a ping's renewal holds the cache. '' otherwise.
+ */
+export function activityNote(m: Mode, c: CacheClock | null): string {
+  if (!c) return ''
+  if (m.handoffAt !== undefined && m.handoffAt >= c.at) return `✎ saved ${clockTime(m.handoffAt)}`
+  if (m.pingedAt !== undefined && m.pingedAt === c.at) return `♨ warmed ${clockTime(m.pingedAt)}`
+  return ''
 }
 
 const isWarming = (m: Mode) => m.kind === 'warm' || m.kind === 'both'
@@ -126,7 +136,7 @@ function bandText(d: BandInput, detail: Detail): BandText {
   const note = detail.hasModeTime ? modeNote(d.m, d.c, d.now) : ''
   return {
     groups: [d.isWriting ? '✎ H…' : '✎ H', ...usageGauges(d.u, detail).map(g => gaugeLine(g, d.now))],
-    cache: [cache ? cacheLine(cache, d.now) : '', modeLabel(d.m.kind), hasHours ? hoursLabel(d.m.hours) : '', note].filter(t => t !== ''),
+    cache: [cache ? cacheLine(cache, d.now) : '', modeLabel(d.m.kind), hasHours ? hoursLabel(d.m.hours) : '', note, activityNote(d.m, d.c)].filter(t => t !== ''),
     selects: hasHours ? 2 : 1,
   }
 }
@@ -140,14 +150,15 @@ function cachePieces(els: PaneElements, d: BandInput, act: BandActions, detail: 
   const { m } = d
   const gauge = cacheProps(d, detail)
   const note = detail.hasModeTime ? modeNote(m, d.c, d.now) : ''
-  const isSaved = note === '✎ saved'
+  const activity = activityNote(m, d.c)
   const pieces: (Omit<Piece, 'isGroup'> | null)[] = [
     gauge ? { key: 'cache', node: cacheGauge(els, d, gauge) } : null,
     { key: 'mode', node: <Select key="mode" options={MODE_OPTIONS} value={m.kind} onSelect={value => act.setMode(value as ModeKind)} /> },
     detail.hasHours && isWarming(m)
       ? { key: 'hours', node: <Select key="hours" options={HOUR_OPTIONS} value={String(m.hours)} onSelect={value => act.setMode(m.kind, Number(value))} /> }
       : null,
-    note !== '' ? { key: 'note', node: <Text dimColor={!isSaved} color={isSaved ? 'success' : undefined}>{note}</Text> } : null,
+    note !== '' ? { key: 'note', node: <Text dimColor>{note}</Text> } : null,
+    activity !== '' ? { key: 'activity', node: <Text color="success">{activity}</Text> } : null,
   ]
   return pieces.filter(p => p !== null).map((p, i) => ({ ...p, isGroup: i === 0 }))
 }

@@ -30,8 +30,9 @@ test('scopes: folder is exactly this folder, tree adds the folders below by path
   expect(scopeCounts(list, '/code/app')).toEqual({ folder: 1, tree: 2, all: 4 })
   expect(inScope(list, 'all', '/code/app').map(h => h.name)).toEqual(['d', 'b', 'c', 'a'])
   expect(isUnder('/code/apple', '/code/app')).toBe(false)
-  expect(chipOf([{ ...list[1]!, sessionId: 'me' }, { ...list[0]!, sessionId: 'x' }], '/code/app', 'me')?.name).toBe('a')
-  expect(chipOf([{ ...list[0]!, sessionId: 'x' }], '/code/app', 'me', 'a')).toBeUndefined()
+  // The newest under this folder, this session's own included; never the one resumed here.
+  expect(chipOf([{ ...list[1]!, sessionId: 'me' }, { ...list[0]!, sessionId: 'x' }], '/code/app')?.name).toBe('b')
+  expect(chipOf([{ ...list[0]!, sessionId: 'x' }], '/code/app', 'a')).toBeUndefined()
 })
 
 test('folders read from here, rows summarize, the document shows its frontmatter as yaml', () => {

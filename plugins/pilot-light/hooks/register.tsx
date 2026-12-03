@@ -176,6 +176,7 @@ async function countPing($: EngineInterface, startedAt: number, readTokens: numb
   await update($, mode, (m): Mode => ({
     ...m,
     pings: m.pings + 1,
+    pingedAt: startedAt,
     tokensRead: m.tokensRead + readTokens,
     tokensWritten: m.tokensWritten + wrote,
     note: `pinged ${clockTime(startedAt)}`,
@@ -233,6 +234,7 @@ function makeControl($: EngineInterface, gate: Gate): Control {
     // handoffFor marks this idle stretch done (isHandoffSaved), so the mode stays as it is.
     await update($, mode, (m): Mode => ({ ...m, handoffFor: c.at, note: 'handoff saved' }))
     $.ui.toast(`pilot-light: handoff saved to ${done.path}.`)
+    await loadHandoffs($)
   }
 
   const checkLimit = async () => {
@@ -267,6 +269,8 @@ function makeControl($: EngineInterface, gate: Gate): Control {
     await update($, cache, c => (c ? { ...c, at: startedAt } : c))
     const renewed = await read($, cache)
     if (renewed) await rememberSession($, renewed).catch(() => undefined)
+    const { pings } = await read($, mode)
+    $.ui.toast(`pilot-light: kept the cache warm (ping ${pings}); it now lasts until ${clockTime(startedAt + (renewed?.ttlMs ?? HOUR))}.`)
     await arm()
   }
 

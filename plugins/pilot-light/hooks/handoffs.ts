@@ -200,9 +200,9 @@ export function tagsOf(h: Handoff, list: readonly Handoff[]): string[] {
   return [h.trigger ? triggerTag(h.trigger) : undefined, isOlderSnapshot(h, list) ? 'older' : undefined].filter((t): t is string => t !== undefined)
 }
 
-/** The band chip's handoff: the newest under this folder from another session, not the one resumed here. */
-export function chipOf(list: readonly Handoff[], cwd: string, selfId: string, resumed?: string): Handoff | undefined {
-  return inScope(list, 'tree', cwd).find(h => h.sessionId !== selfId && h.path !== resumed)
+/** The band chip's handoff: the newest under this folder, this session's own included, not the one resumed here. */
+export function chipOf(list: readonly Handoff[], cwd: string, resumed?: string): Handoff | undefined {
+  return inScope(list, 'tree', cwd).find(h => h.path !== resumed)
 }
 
 /** Where a handoff came from, read from the current folder: `.`, `web/`, `~/code/docs`, or folder unknown. */

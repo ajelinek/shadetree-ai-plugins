@@ -73,7 +73,7 @@ export function allHandoffs($: EngineInterface): Promise<Handoff[]> {
 export async function chipNow($: EngineInterface): Promise<Handoff | undefined> {
   const list = await read($, handoffs)
   if (list.length === 0) return undefined
-  return chipOf(list, await $.session.cwd(), await $.session.id(), await read($, resumed))
+  return chipOf(list, await $.session.cwd(), await read($, resumed))
 }
 
 /** Opens the panel: in This folder + subfolders, or on one document (the chip). Escape or q closes it. */
@@ -95,13 +95,6 @@ function setView($: EngineInterface, change: Partial<HandoffsView>) {
 
 function closeHandoffs($: EngineInterface) {
   return $.ui.close({ id: PANE }).catch(() => undefined)
-}
-
-/** Resume: hand the snapshot to this session, whatever newer one exists. */
-async function resume($: EngineInterface, h: Handoff): Promise<void> {
-  await update($, resumed, () => h.path)
-  await closeHandoffs($)
-  await $.prompt.submit({ text: resumePrompt(h.path) })
 }
 
 /**
@@ -223,7 +216,7 @@ export async function renderPane($: EngineInterface, els: PaneElements, at: { wi
     close: () => void closeHandoffs($),
     setView: change => void setView($, change),
     write: () => void writeNow($, write),
-    resume: h => void resume($, h),
+    resume: h => void resumeFresh($, h.path),
     copy: h => void copyPath($, h, at.surface),
     remove: (h, then) => void deleteHandoff($, h, then),
   }

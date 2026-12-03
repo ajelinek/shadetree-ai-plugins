@@ -167,8 +167,14 @@ test('a document steps to the next and previous in the list; narrow, its frontma
   await ui.unmount()
 })
 
-test('a selected older snapshot shows the whole document, and Resume uses it', async ($, on) => {
+test('a selected older snapshot shows the whole document, and Resume clears first, then uses it', async ($, on) => {
   const { copied, submitted } = setup(on)
+  // How many prompts had gone in when /clear ran: the resume prompt must come after it.
+  const sentAtClear: number[] = []
+  on('command.run', { command: 'clear' }, () => {
+    sentAtClear.push(submitted.length)
+    return { text: '' }
+  })
   await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
   await openPanel($)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
@@ -178,8 +184,12 @@ test('a selected older snapshot shows the whole document, and Resume uses it', a
   expect(md?.text).toContain('## Next step\n\nadd table')
   await ui.press({ key: 'copy' })
   expect(copied).toEqual([`${DIR}/handoff-b-auth-old.md`])
+  const before = submitted.length
   await ui.press({ key: 'resume' })
-  expect(submitted.at(-1)).toContain(`${DIR}/handoff-b-auth-old.md`)
+  await settle()
+  expect(sentAtClear).toEqual([before])
+  expect(submitted.length).toBe(before + 1)
+  expect(submitted.at(-1)).toContain(`Resume from handoff ${DIR}/handoff-b-auth-old.md`)
   await ui.unmount()
 })
 

@@ -46,6 +46,8 @@ export type Mode = {
   handoffPath?: string
   /** When handoffPath was written: one written since the cache's last touch covers the whole conversation. */
   handoffAt?: number
+  /** When the last keep-warm ping renewed the cache. */
+  pingedAt?: number
   note?: string
 }
 

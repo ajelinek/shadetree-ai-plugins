@@ -452,19 +452,6 @@ test('the chip says why when the Handoffs panel can’t open', async ($, on) => 
   expect(toasts.some(t => t.includes('no surface attached') && t.includes('/handoffs list'))).toBe(true)
 })
 
-test('no chip for this session’s own handoff', async ($, on) => {
-  mock.clock(on)
-  engine(on, { fs: false })
-  files(on)
-  on('model.fork', () => HANDOFF_REPLY)
-  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
-  await run($, 'handoff')
-  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect(await ui.find({ type: 'Button', key: 'chip' })).toBeFalsy()
-  expect(await ui.find({ type: 'Box', key: 'handoff-line' })).toBeFalsy()
-  await ui.unmount()
-})
-
 test('a handoff is noted in the transcript with its path, so a remote client sees it', async ($, on) => {
   mock.clock(on)
   engine(on, { fs: false })

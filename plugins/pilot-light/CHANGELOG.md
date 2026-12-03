@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The band's chip follows the newest handoff under this folder, this session's own included, and moves as soon as one is written. It used to keep showing the handoff found at startup, and a handoff written before cache expiry wasn't picked up until the 5-minute reread.
+- **Resume** in the Handoffs panel runs `/clear` first, then resumes in the fresh conversation, as the cold-send dialog and `/handoffs resume` already did.
+- Keep-warm says when it works: each ping shows a toast with the time the cache now lasts until, and the band shows `♨ warmed 10:42` until your next reply.
+- A saved handoff shows on the band as `✎ saved 10:47` in every mode, a handoff written on request included.
+
 ## 0.14.0 — 2026-12-01
 
 - Data moved to the shared, vendor-neutral root `~/.ai-shared-state/pilot-light/` (was `~/.shadetree-ai-plugins/pilot-light/`); the override variable is now `AI_SHARED_STATE_HOME`. Existing data is not carried over: move the old folder yourself to keep it.
