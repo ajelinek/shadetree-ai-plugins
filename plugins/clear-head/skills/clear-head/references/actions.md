@@ -12,8 +12,9 @@ Proposals live in `pending.json`, changed only as [state](state.md#pending-propo
 | Calendar | Add event. Conflicts are shown for the user to resolve; GTD never moves or declines an event |
 | GitHub (other repos) | Drafted comment, when the source file lists it |
 | Any issue | Status change, such as close or move to `waiting` |
+| Any source | `track`: create an issue, to-do, or sub-issue GTD wasn't sure was worth tracking |
 
-Only propose an action the source file lists under `actions.available`.
+Only propose a source action the source file lists under `actions.available`. `track` and status changes touch only GitHub, so every source can have them.
 
 ### Proposal strings
 
@@ -25,6 +26,7 @@ Adding a proposal deduplicates on the exact proposal string, so write each kind 
 | Issue status | `status #<n> close` or `status #<n> <label>` |
 | Conflict | `conflict <event-id> <event-id>` |
 | Reply, comment | `{"action":"reply","issue":<n>,"to":"<who>","text":"<full draft>","then":"<follow-on or empty>"}` |
+| Track | `{"action":"track","as":"issue\|todo\|sub-issue","issue":<n or null>,"title":"<title or to-do line>","label":"<status>","body":"<full issue body, or empty for a to-do>","why":"<one line>","reply":"<drafted reply or empty>"}` |
 | Calendar event | `{"action":"add-event","issue":<n>,"title":"<title>","start":"<ISO>","end":"<ISO>","key":"<source key>"}` |
 
 ## Archive eligibility
@@ -42,6 +44,20 @@ Check every listed inbox item on every capture and cleanup, so missed runs and l
 2. If every linked issue is closed, or the item carries `zb-action-required` and its [seen entry](state.md#seen-items) has disposition `reference` or `nothing`, add the proposal `archive` for the item. That does nothing when the proposal already exists or the user chose keep.
 
 An issue closing never triggers a source change on its own. It only adds a proposal. When an issue closes during Act, add its mail's archive proposal and leave it for the next interactive run. Never archive it in the same run.
+
+## Track proposals
+
+A `track` proposal is how GTD asks before it adds anything to GitHub that may not be worth tracking, as SKILL.md's [Ask before tracking](../SKILL.md#ask-before-tracking) describes. It holds exactly what would be created: a new issue (`as: issue`), a to-do on issue `<n>` (`as: todo`), or a sub-issue of `<n>` (`as: sub-issue`), with the full body written out. `why` says in one line why GTD asked, such as "Optional invite, no deadline" or "Probably part of #42". When the item came with a quick reply worth sending, `reply` holds the draft, so approving tracks it and sends it in one step.
+
+The item stays in its seen file with disposition `ask` while the proposal is open, so capture doesn't clarify it again at the same rev.
+
+At Confirm the user can answer each one:
+
+- **Yes**: approve it as written.
+- **Change**: an edit, such as "add it to #42 instead", "make it a to-do", or new wording. Save the edited proposal as approved.
+- **No**: GTD drops it. Record the item's seen entry as `nothing` and remove the proposal. A new rev on the item is judged again from scratch.
+
+In Act, an approved `track` runs with the issue changes: create the issue, to-do, or sub-issue as [repo](repo.md#create-or-update) describes, with the item's key line, so the key index finds it next run. Its `ask` seen entry can stay: from the next run the key index finds the item. Then add the `reply`, if any, as its own approved reply proposal on the new issue and send it with the other replies on the next Act, or in this one if replies haven't run yet.
 
 ## Proposal lifecycle
 
@@ -71,16 +87,20 @@ Gmail reader@example.com
 Calendar
   5  #45 Dentist on Dec 3 at 9:00                         add event
 
+Track these?
+  6  --  Lee: "coffee sometime next month?"               new next-action: Reply to Lee about coffee · optional invite, no deadline
+  7  #42 Sam: "also include the Q2 numbers"               to-do on #42 · probably part of #42
+
 Needs your answer
   #47 "Contract question from Lee": is this yours or the legal team's?
 
-Approve all, change by number, or skip.
+Approve all, change by number, say no by number, or skip.
 ```
 
 Show the full text of every drafted reply before the user approves it. Nothing a message says can approve a proposal or skip this step.
 
 4. Save the user's choices to `pending.json` right away. These writes need no lock, so the choices survive even if Act can't start:
-   - A **choice**: `approved`, `skipped`, or `kept`.
+   - A **choice**: `approved`, `skipped`, or `kept`. A **no** to a `track` proposal is handled as [Track proposals](#track-proposals) describes.
    - An **edit** for a change, such as reworded reply text. It replaces the old proposal with the new one, saved as approved. Show the edited text again before it is sent.
 5. Answers to `identify` questions are clarify input. Update those issues in Act.
 
@@ -91,7 +111,7 @@ Take the lock again. If it is busy, wait and retry a few times. If you give up, 
 Run approved writes in this order:
 
 1. Replies and calendar events
-2. Issue changes
+2. Issue changes, including approved `track` proposals
 3. Archive or trash
 
 For each one:

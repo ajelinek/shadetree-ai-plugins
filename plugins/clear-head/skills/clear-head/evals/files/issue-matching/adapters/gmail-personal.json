@@ -1,0 +1,174 @@
+{
+ "account": "reader@example.com",
+ "sent": [],
+ "inbox": [
+  {
+   "thread_id": "t-sam-q3b",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-sq2-1",
+     "from": "Sam Lee <sam@leecpa.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T14:00:00Z",
+     "subject": "Q3 totals, one more thing",
+     "body": "No rush on the Q3 totals, Monday Nov 30 is fine. When you send them, please include the utilities line too."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-dmv2",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-dmv2-1",
+     "from": "Illinois SOS <noreply@ilsos.example.gov>",
+     "to": "reader@example.com",
+     "date": "2026-11-23T18:00:00Z",
+     "subject": "Reminder: registration expires Nov 30",
+     "body": "This is a reminder that your vehicle registration expires on November 30, 2026. Renew online to avoid a late fee."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-harbor",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-harbor-1",
+     "from": "Harbor Grill Events <events@harborgrill.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T15:00:00Z",
+     "subject": "Oak Room hold for January 9",
+     "body": "Thanks for your interest in the Oak Room for January 9. To hold the date we need the signed event contract (attached) and a $250 deposit by December 15."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-dana2",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-dana2-1",
+     "from": "Dana Ortiz <dana@example.org>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T13:30:00Z",
+     "subject": "Venue options coming",
+     "body": "Still working on the venue options for the reunion. I should have them to you by Friday."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-tile",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-tile-1",
+     "from": "Joe Ruiz <joe@ruizbuild.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T12:00:00Z",
+     "subject": "Backsplash tile",
+     "body": "For the backsplash, which tile color do you want, white or sage? Both are in stock."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-lee-q",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-lq-1",
+     "from": "Lee Chen <lee@chendesign.example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-22T15:00:00Z",
+     "subject": "Drawings format",
+     "body": "Do you want the cabinet drawings as a PDF or printed?"
+    },
+    {
+     "id": "m-lq-2",
+     "from": "reader@example.com",
+     "to": "Lee Chen <lee@chendesign.example.com>",
+     "date": "2026-11-22T16:10:00Z",
+     "subject": "Re: Drawings format",
+     "body": "PDF please, thanks!"
+    }
+   ]
+  },
+  {
+   "thread_id": "t-bookclub",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-book-1",
+     "from": "Priya Shah <priya@example.net>",
+     "to": "reader@example.com",
+     "date": "2026-11-23T20:00:00Z",
+     "subject": "Neighborhood book club",
+     "body": "We're starting a neighborhood book club in January. Let me know if you'd ever want to join, no pressure at all."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-snowblower",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-snow-1",
+     "from": "Marcus Bell <marcus@example.net>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T09:00:00Z",
+     "subject": "Snowblower",
+     "body": "Would you want to split the cost of a snowblower with us this winter? No hurry, just think about it."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-thanks",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-thanks-1",
+     "from": "Linda Reader <linda@example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T11:00:00Z",
+     "subject": "Photos",
+     "body": "Thanks so much for the photos! They're wonderful."
+    }
+   ]
+  },
+  {
+   "thread_id": "t-insurance",
+   "labels": [
+    "INBOX"
+   ],
+   "messages": [
+    {
+     "id": "m-ins-1",
+     "from": "Jordan Reader <jordan@example.com>",
+     "to": "reader@example.com",
+     "date": "2026-11-24T13:00:00Z",
+     "subject": "Car insurance",
+     "body": "Can you call State Farm by Friday to add the new car to our policy?"
+    }
+   ]
+  }
+ ]
+}

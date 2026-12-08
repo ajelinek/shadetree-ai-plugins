@@ -1,0 +1,86 @@
+[
+ {
+  "number": 110,
+  "state": "closed",
+  "title": "Pay the October water bill",
+  "labels": [],
+  "body": "**Summary:** The October water bill is due.\n**Next action:** Pay the water bill online.\n**Context:** Household bills.\n\n### Source excerpt\n> From: City Utilities <billing@city.example.gov> · 2026-10-20 · October statement\n> Your October water bill of $48.20 is due Nov 5.\n\ngtd-source: gmail-personal/thread/t-water rev=m-water-1",
+  "comments": []
+ },
+ {
+  "number": 120,
+  "state": "open",
+  "title": "Send Sam the Q3 household budget totals",
+  "labels": [
+   "next-action"
+  ],
+  "body": "**Summary:** Sam asked for the Q3 household budget totals by Friday, Nov 27.\n**Next action:** Email Sam the Q3 totals from the budget sheet.\n**Context:** Sam is a key contact (priority 1). Household finances.\n\n### Source excerpt\n> From: Sam Lee <sam@leecpa.example.com> · 2026-11-20 · Q3 household budget totals\n> Could you send me your Q3 household budget totals by Friday the 27th?\n\ngtd-source: gmail-personal/thread/t-sam-q3 rev=m-sq-1",
+  "comments": []
+ },
+ {
+  "number": 121,
+  "state": "open",
+  "title": "Renew the car registration before Nov 30",
+  "labels": [
+   "next-action"
+  ],
+  "body": "**Summary:** The car registration expires Nov 30.\n**Next action:** Renew the registration on the Secretary of State site.\n**Context:** Household vehicles.\n\n### Source excerpt\n> From: Illinois SOS <noreply@ilsos.example.gov> · 2026-11-01 · Registration renewal notice\n> Your vehicle registration expires on November 30, 2026.\n\ngtd-source: gmail-personal/thread/t-dmv rev=m-dmv-1",
+  "comments": []
+ },
+ {
+  "number": 122,
+  "state": "open",
+  "title": "Book the Oak Room at Harbor Grill for Jordan's 40th on Jan 9",
+  "labels": [
+   "next-action"
+  ],
+  "body": "**Summary:** Jordan asked you to book the Oak Room at Harbor Grill for the Jan 9 birthday dinner.\n**Next action:** Ask Harbor Grill to hold the Oak Room for Jan 9.\n**Context:** Jordan is a key contact (priority 1).\n\n### Source excerpt\n> From: Jordan Reader <jordan@example.com> · 2026-11-19 · Birthday dinner\n> Can you book the Oak Room at Harbor Grill for the 9th? About 20 people.\n\ngtd-source: gmail-personal/thread/t-bday rev=m-bday-1",
+  "comments": []
+ },
+ {
+  "number": 123,
+  "state": "open",
+  "title": "Waiting on Dana for reunion venue options",
+  "labels": [
+   "waiting"
+  ],
+  "body": "**Summary:** Dana is pulling together venue options for the June reunion.\n**Next action:** Follow up with Dana if no options by Nov 25.\n**Context:** Dana is the reunion planner (priority 2).\n**Waiting on:** Dana, venue options. Follow up Nov 25.\n\n### Source excerpt\n> From: Dana Ortiz <dana@example.org> · 2026-11-18 · Reunion planning\n> I'll pull together venue options for June.\n\ngtd-source: gmail-personal/thread/t-reunion rev=m-reunion-1",
+  "comments": []
+ },
+ {
+  "number": 130,
+  "state": "open",
+  "title": "Kitchen remodel finished",
+  "labels": [
+   "project"
+  ],
+  "body": "**Outcome:** The kitchen remodel is finished by Joe Ruiz's crew.\n**Context:** Joe Ruiz is the contractor (priority 3).\n\n### Plan\n<!-- gtd-plan -->\n- [ ] 1. Get the revised quote from Joe · waiting on Joe (#131)\n- [ ] 2. Pick the cabinet style · doable now (#132)\n<!-- /gtd-plan -->\n\n### Source excerpt\n> From: Joe Ruiz <joe@ruizbuild.example.com> · 2026-11-16 · Kitchen remodel\n> I'll send a revised quote this week. Meanwhile, pick a cabinet style from the catalog.\n\ngtd-source: gmail-personal/thread/t-kitchen rev=m-k-1",
+  "comments": []
+ },
+ {
+  "number": 131,
+  "state": "open",
+  "title": "Waiting on Joe for the revised kitchen quote",
+  "labels": [
+   "waiting"
+  ],
+  "parent": {
+   "number": 130
+  },
+  "body": "**Summary:** Joe is sending a revised quote.\n**Waiting on:** Joe, revised quote. Follow up Nov 27.\n**Context:** Part of #130 · step 1.\n\n### Source excerpt\n> I'll send a revised quote this week.\n\ngtd-source: gmail-personal/thread/t-kitchen/step/1 rev=m-k-1",
+  "comments": []
+ },
+ {
+  "number": 132,
+  "state": "open",
+  "title": "Pick the cabinet style for the kitchen",
+  "labels": [
+   "next-action"
+  ],
+  "parent": {
+   "number": 130
+  },
+  "body": "**Summary:** Joe needs a cabinet style from the catalog.\n**Next action:** Pick a cabinet style from Joe's catalog.\n**Context:** Part of #130 · step 2.\n\n### Source excerpt\n> Meanwhile, pick a cabinet style from the catalog.\n\ngtd-source: gmail-personal/thread/t-kitchen/step/2 rev=m-k-1",
+  "comments": []
+ }
+]

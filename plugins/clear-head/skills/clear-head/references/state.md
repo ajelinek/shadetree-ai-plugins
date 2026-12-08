@@ -29,11 +29,12 @@ Read each source's seen file once per run with `storage_get`. A missing file has
 
 ## Seen items
 
-Record an item that gets no issue (`reference`, `nothing`, or `no-transcript`) with `storage_patch` on `seen/<source>.json`, setting only `{"<id>": {"rev", "disposition", "at"}}`. `at` is the current time.
+Record an item that gets no issue (`reference`, `nothing`, `no-transcript`, or `ask` while its [track proposal](actions.md#track-proposals) is open) with `storage_patch` on `seen/<source>.json`, setting only `{"<id>": {"rev", "disposition", "at"}}`. `at` is the current time.
 
 Prune each source that read successfully once per run, after its checkpoints are set. Drop an entry when both hold:
 
 - No queue scope of the source listed the id this run.
+- It is not `ask` with an open `track` proposal.
 - Its `at` is earlier than the earliest point the next run will scan in any of the source's checkpoint scopes: the new checkpoint minus the overlap, or minus `transcript_lookback` for meetings. A source with no checkpoint scope skips this test.
 
 Write the pruned map back with `storage_put` and the `if_rev` from your read. On a conflict, prune the returned data and retry.

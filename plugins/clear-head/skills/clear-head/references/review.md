@@ -11,7 +11,7 @@ Based on the [GTD Weekly Review](https://gettingthingsdone.com/wp-content/upload
 
 ## Get current
 
-3. **Next actions.** List open `next-action` issues. Ask which are done, stale, or no longer wanted. Close done ones with their outcome.
+3. **Next actions.** List open `next-action` issues with their open to-dos. Ask which are done, stale, or no longer wanted. Tick done to-dos as [repo](repo.md#to-do-lists) describes, and close done issues with their outcome. Point out open issues that look like the same work, and offer to merge them: comment on the one to close, `Merged into #<n>`, and close it.
 4. **Projects.** For each open `project` issue, gather its actions: sub-issues, plus issues whose body says `Part of #<n>` ([queries](repo.md#queries)). Then:
    - **Stalled.** Flag a project with no open action labeled `next-action`, `in-progress`, or `waiting`. Propose a next action, from a `doable now` or newly unblocked Plan step when there is one.
    - **Tick.** Offer to tick each Plan step whose issue has closed.

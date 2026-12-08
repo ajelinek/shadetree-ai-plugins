@@ -30,6 +30,11 @@ GTD writes the title and every line above `Source excerpt` in its own words. Sou
 **Context:** Sam is a key contact (priority 1). Fits focus area "Finance".
 **Waiting on:** (waiting issues only) Dana, venue options. Follow up Dec 4.
 
+### To-do
+<!-- gtd-todo -->
+- [ ] Attach the Q3 revenue table to the reply (from gmail-personal/thread/19a7d)
+<!-- /gtd-todo -->
+
 ### Source excerpt
 > From: Sam Lee <sam@example.com> · 2026-11-20 · [Re: Q3 deck](https://mail.google.com/...)
 > Can you send me the revenue numbers from the Q3 deck by Friday?
@@ -40,7 +45,24 @@ gtd-source: gmail-personal/thread/18c2f rev=18c3a
 - **Source key line.** One per linked item: `gtd-source: <source>/<kind>/<id> rev=<rev>`. `<source>` is the source file's name without `.md`. The line records the rev at creation and never changes after it is written.
 - **Later revs.** Every comment GTD adds for a later rev starts with `gtd-rev: <key> <rev>`. So does the comment GTD adds after sending an approved reply, with the rev the sent message gives the item. For a source whose item is one message, such as iMessage, that is a new key, and the comment links it to the issue. The handled rev of a key is the newest `gtd-rev` for it, or the key line's rev.
 - **Projects.** A project's body holds its Outcome and Plan, and its actions are sub-issues. See [Projects](#projects).
+- **To-do.** Optional. Small actions added to the issue after it was created, as [To-do lists](#to-do-lists) describes. Leave the section out until the first to-do.
 - **Linked issues.** A new issue for a new message on a closed issue says `Follows #38`.
+
+## To-do lists
+
+A small new action on work an open issue already tracks goes on that issue as a to-do, not into a new issue. Small means one step done in one sitting, with no one to wait on and no date of its own. Anything bigger is a sub-issue (see [Create or update](#create-or-update)).
+
+- **Plain issues** keep to-dos in a `### To-do` section between `<!-- gtd-todo -->` and `<!-- /gtd-todo -->`. Each line is `- [ ] <step in GTD's own words> (from <source key>)`.
+- **Projects** have no To-do section. A small step is a Plan step marked `small`, as [Projects](#projects) describes.
+
+Adding a to-do is an append, allowed in every run, scheduled ones included:
+
+1. Re-read the body with `gh issue view <n> --json body` right before writing.
+2. If the body holds exactly one `<!-- gtd-todo -->` line followed later by exactly one `<!-- /gtd-todo -->` line, insert the new line just before the closing marker. If it holds neither, insert the whole section, markers included, on the lines just above `### Source excerpt`, or at the end of the body when there is no excerpt. Any other shape, such as one marker without the other: don't write. Post the to-do as a comment instead and say the list couldn't be edited safely.
+3. Skip a to-do whose wording, or whose `(from <key>)`, is already in the list.
+4. Change no other byte. Write with `gh issue edit <n> --body-file <file>`.
+
+Tick a to-do (`- [x]`) the same way, re-reading first: in Act, after the approved action it carried succeeds, and in review, when the user says it's done. When every to-do on a `next-action` issue is ticked and nothing else is left, propose closing the issue.
 
 ## Projects
 
@@ -48,7 +70,7 @@ A project is an outcome that needs more than one action. The project issue holds
 
 ### Project body
 
-Written once, at creation, in GTD's own words. No status label: `--label project`.
+Written at creation, in GTD's own words. Later runs only append steps and questions and tick `small` steps, as [Plan edits](#plan-edits) describes. No status label: `--label project`.
 
 ```markdown
 **Outcome:** The family's DC trip in March 2027 is set, with every traveler cleared for the Capitol tour.
@@ -74,7 +96,8 @@ gtd-source: gmail-personal/thread/t-dc rev=m-dc-1
 
 - **Outcome.** One line saying what done looks like.
 - **Plan.** Every step the source evidences, in the source's order, numbered from 1. Add no step the source doesn't state; GTD doesn't guess at travel, booking, or prep the message never mentions. Each step ends with ` · ` and one mark:
-  - `doable now`: someone can act on it today. A step tied to a date or time is doable now and takes the Calendar disposition.
+  - `small`: someone can do it today in one sitting, with no one to wait on and no date of its own. It is a to-do: the checkbox tracks it and it gets no issue.
+  - `doable now`: someone can act on it today, and it is bigger than `small`. A step tied to a date or time is doable now and takes the Calendar disposition.
   - `waiting on <who>`: another person must act first.
   - `blocked on <what>`: it can't start until a step, a date, or an event happens, such as `blocked on step 1`.
 - **Questions.** Anything that would need inference, such as whose job a step is or what a vague line means, is a question, numbered `Q1`, `Q2`, and never a step. The `Questions:` list sits inside the markers and is left out when there are none.
@@ -83,7 +106,7 @@ gtd-source: gmail-personal/thread/t-dc rev=m-dc-1
 
 ### Step issues
 
-Every step marked `doable now` or `waiting on` gets its own issue, a sub-issue of the project. Every question gets an `identify` sub-issue. Steps marked `blocked on` stay in the Plan with no issue until review promotes them. There is no cap.
+Every step marked `doable now` or `waiting on` gets its own issue, a sub-issue of the project. Every question gets an `identify` sub-issue. Steps marked `small` stay in the Plan as to-dos with no issue; a proposal for one, such as a drafted reply, attaches to the project issue. Steps marked `blocked on` stay in the Plan with no issue until review promotes them. There is no cap.
 
 ```
 gh issue create --parent <project> --title <title> --body-file <file> --label next-action
@@ -105,33 +128,38 @@ gtd-source: gmail-personal/thread/t-dc/question/1 rev=m-dc-1
 
 Create the project first, then each step issue in Plan order, then each question. The Plan is written before its issues, so a later run can finish what a crash left.
 
-In capture and review, right after the key index is built, read open projects ([queries](#queries)). For every step marked `doable now` or `waiting on`, and every question, in a project's Plan and in the proposed steps of GTD's comments on it, create the issue when its step key isn't in the index. Skip ticked steps. This only creates issues and never edits a project body, so a scheduled run does it too. Re-running capture on the same rev creates nothing, because every step key is already in the index.
+In capture and review, right after the key index is built, read open projects ([queries](#queries)). For every step marked `doable now` or `waiting on`, and every question, in a project's Plan and in the proposed steps of GTD's comments on it, create the issue when its step key isn't in the index. Skip ticked steps and steps marked `small`. This only creates issues and never edits a project body, so a scheduled run does it too. Re-running capture on the same rev creates nothing, because every step key is already in the index.
 
 ### New revs on a project
 
-Capture clarifies a new rev on a project's key with the project and its sub-issues as context. It never edits the project body, in any run. It posts one `gtd-rev` comment, and only then creates issues:
+Capture clarifies a new rev on a project's key, or a new item [matched](../SKILL.md#match-open-issues-first) to the project, with the project and its sub-issues as context. It posts one comment, starting with the `gtd-rev` line (or, for a matched item with a new key, its `gtd-source` line). Then it appends the new steps to the Plan, as [Plan edits](#plan-edits) allows, and only then creates their issues:
 
 ```markdown
 gtd-rev: gmail-personal/thread/t-dc m-dc-2
 **Update:** Pat sent the headcount and asked for each traveler's date of birth.
 
 Proposed steps:
-- [ ] 5. Send Pat each traveler's date of birth · doable now
+- [ ] 5. Send Pat each traveler's date of birth · small
 
 Proposed changes:
 - Step 3: done. Pat sent the headcount.
 ```
 
-- `Proposed steps:` and new questions use the Plan's line format and the next free numbers. Each `doable now` or `waiting on` step, and each question, gets its step issue right after the comment.
+- `Proposed steps:` and new questions use the Plan's line format and the next free numbers. Each is appended to the Plan right after the comment. Each `doable now` or `waiting on` step, and each question, then gets its step issue. A `small` step gets none.
+- Before proposing a step, check the Plan and the open sub-issues. A step that is already there, under any wording, is not new: mention it in the comment's `Update` line instead.
 - `Proposed changes:` names existing steps by number: done, a new mark, or new wording. Review applies them to the Plan.
 - A change that settles a step issue, such as the headcount arriving for a `waiting` issue, also gets the usual status proposal, such as `status #83 close`.
 - An answer to a project's question at Confirm is handled the same way in Act: close the question issue with the answer, then post a comment on the project with any proposed steps or changes the answer brings, then create their issues.
 
 ### Plan edits
 
-The one exception to the rule that GTD edits bodies only to add a key. It is narrow on purpose:
+GTD edits a body only to append a to-do, append Plan steps, tick a to-do, or make a review-approved Plan change. It is narrow on purpose.
 
-1. **Review only.** Only an interactive review edits a Plan, and only with changes the user approved in that review. Capture, cleanup, Act, and every scheduled run never do.
+**Appending steps** is allowed in every run, scheduled ones included. Re-read the body, check the markers as in rule 3 below, insert the new step lines after the last numbered step (above `Questions:`) and new questions at the end of the `Questions:` list, creating it when absent. Change nothing else. If the markers are wrong, don't write; the steps stay in the comment, and review offers them.
+
+**Every other Plan change** follows these rules:
+
+1. **Review only.** Only an interactive review edits existing Plan lines, and only with changes the user approved in that review. Capture, cleanup, and every scheduled run never do. Act only ticks a `small` step whose approved action succeeded.
 2. **Re-read first.** Right before writing, run `gh issue view <n> --json body`.
 3. **Inside the markers.** The body must hold exactly one `<!-- gtd-plan -->` line followed later by exactly one `<!-- /gtd-plan -->` line. Otherwise don't write; tell the user the Plan can't be edited safely. Replace only the text between the markers. Every byte outside them stays as it was.
 4. **Unchanged since shown.** If the text between the markers differs from what the user approved changes to, don't write. Show the current Plan and ask again.
@@ -144,11 +172,12 @@ A project with no `<!-- gtd-plan -->` markers, from before plans, has no Plan to
 ## Create or update
 
 1. Look up the key in this run's [key index](#key-index).
-2. No issue for the key: `gh issue create --title <title> --body-file <file> --label <status>[,<type>]`. Use `--body-file` so quoting can't break the body. Add the new number to the index.
-3. Issue exists, same handled rev: the item was already handled. Do nothing.
-4. Issue exists, new rev: `gh issue comment <n> --body-file <file>`, starting with the `gtd-rev` line, and update the index. The index was read this run, so a comment an earlier run posted already counts as handled and is never posted twice.
-5. Adding a source key to an existing issue: re-read the body with `gh issue view <n> --json body` right before editing, append only the new key line, and write it back with `gh issue edit <n> --body-file <file>`. A project instead takes the new key as a comment whose first line is its `gtd-source` line, which the key index reads the same way. GTD edits bodies only to add a key and, in review, to make an approved [Plan edit](#plan-edits), so edits from people and agents are never lost.
-6. Closing: `gh issue close <n> --comment <outcome>`.
+2. No issue for the key, and clarify [matched](../SKILL.md#match-open-issues-first) the item to open issue `<n>`: link the key to `<n>` as step 6 describes, in the same comment that says what changed. Then add a to-do ([To-do lists](#to-do-lists)) or a sub-issue for any new action. A sub-issue of a plain issue uses `gh issue create --parent <n>`, its `Context` line starts `Part of #<n>`, and its key line is the item's own key, which then maps to the sub-issue instead of the parent; the parent's comment names the sub-issue and carries no key line. On a project, new actions are Plan steps, as [New revs on a project](#new-revs-on-a-project) describes.
+3. No issue for the key and no match: `gh issue create --title <title> --body-file <file> --label <status>[,<type>]`. Use `--body-file` so quoting can't break the body. Add the new number to the index and the [open-issue list](#open-issue-list), so a later item in the same run can match it.
+4. Issue exists, same handled rev: the item was already handled. Do nothing.
+5. Issue exists, new rev: `gh issue comment <n> --body-file <file>`, starting with the `gtd-rev` line, and update the index. The index was read this run, so a comment an earlier run posted already counts as handled and is never posted twice. A new action the rev brings becomes a to-do or sub-issue, as step 2 describes.
+6. Adding a source key to an existing issue: post a comment whose first line is the new key's `gtd-source` line, followed by what the item adds. The key index reads it the same way as a body key line. GTD never edits a body to add a key, so edits from people and agents are never lost. Its only body edits are those [Plan edits](#plan-edits) lists.
+7. Closing: `gh issue close <n> --comment <outcome>`.
 
 ## Key index
 
@@ -161,6 +190,16 @@ gh issue list --repo <r> --state all --limit 5000 --json number,state,body,comme
 ```
 
 Each output line is `<issue> <state> gtd-source: <key> rev=<rev>` or `<issue> <state> gtd-rev: <key> <rev>`, oldest first within an issue. The handled rev of a key is its last `gtd-rev` line, or its `gtd-source` rev when it has none. Raise `--limit` above the repo's issue count when it nears 5000. Avoid `gh search`, which lags and is rate limited. Add each issue the run creates or comments on to the index as you go.
+
+## Open-issue list
+
+Clarify [matches new items by meaning](../SKILL.md#match-open-issues-first), not only by key, so it needs every open issue's content. Read it once per run, right after the key index:
+
+```
+gh issue list --repo <r> --state open --limit 1000 --json number,title,labels,body,parent,updatedAt
+```
+
+Keep each issue's number, title, status and type labels, parent, and from the body the `Summary`, `Next action`, `Outcome`, `Waiting on`, Plan and To-do lines, and the `From:` line and link subject of each source excerpt. That is what an item is compared against. Raise `--limit` when the repo nears it.
 
 ## Queries
 

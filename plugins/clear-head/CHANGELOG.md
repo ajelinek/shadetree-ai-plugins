@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 — 2026-12-07
+
+- Fewer duplicate issues. Before opening an issue, capture now compares each item with every open issue by meaning (same request, deliverable, event, or person-and-topic), not only by source key, so a new thread or another source about tracked work updates the existing issue.
+- A match never opens a new top-level issue. New information becomes a comment (with a status proposal when one fits). A small new action becomes a to-do in the issue's `<!-- gtd-todo -->` list, or a Plan step marked `small` on a project. A big one (several steps, waiting on someone, its own date, or more than about half an hour) becomes a sub-issue.
+- Fewer low-value issues. Items already answered by the user are dropped. Soft asks, courtesy replies, low-stakes quick items, unclear items, and uncertain matches become a `track` proposal at Confirm instead of an issue; nothing is created until you approve it, and "no" drops it.
+- New source keys on an existing issue are linked with a comment instead of a body edit. Capture may now append to-dos and Plan steps to a body (re-read first, inside markers, nothing else changed); existing Plan lines are still changed only in review.
+- Plan steps can be marked `small`: tracked by their checkbox, with no step issue.
+- The weekly review shows open to-dos and offers to merge open issues that look like the same work.
+
 ## 0.6.0 — 2026-12-01
 
 - Projects get a full plan. A project issue now holds an **Outcome** and a **Plan** that lists every step the source evidences, each marked `doable now`, `waiting on <who>`, or `blocked on <what>`. Every doable step gets its own `next-action` sub-issue and every waiting step a `waiting` sub-issue, not just the first step, with no cap. Blocked steps stay in the Plan. Anything that would need a guess becomes an `identify` question instead of a step.
