@@ -53,7 +53,7 @@ The dropdown at the end of the band picks a mode. Every session starts at **Off*
 |---|---|
 | **Off** | Nothing. |
 | **Keep warm** | About 5 minutes before the cache expires, it sends a tiny hidden request ("reply: ok") over your conversation, which renews the cache for another hour. A second dropdown sets how long to keep this up, from 1h to 8h (2½h by default). |
-| **Handoff** | About 5 minutes before the cache expires, it writes a handoff from the still-cached conversation. Resume it from the Handoffs panel. |
+| **Handoff** | After the conversation sits idle for 10 minutes, it writes a handoff from the still-cached conversation, and if that is turned off, about 5 minutes before the cache expires. Resume it from the Handoffs panel. |
 | **Both** | Keeps the cache warm for the chosen hours, then writes the handoff before letting it go. |
 
 Writing a handoff never changes the mode. Once one is saved for an idle stretch, the band shows `✎ saved` with its time and nothing more is written until your next reply. With **Both**, that reply also starts the keep-warm hours again.
@@ -81,7 +81,9 @@ If a handoff of this conversation was saved since its last reply, the dialog als
 
 A handoff is a Markdown file a fresh session can pick up from: the goal, what is in flight, the decisions made and the next step. When the work is done, it is a completion summary instead.
 
-Write one with **✎ H** on the band, **✎ Write** in the panel, or `/handoff [focus]`, or let Handoff mode write one before the cache expires. Nothing is written on `/clear` or when a session ends. Each handoff leaves a dim line in the transcript with its path, so you can see it was written even from your phone.
+Write one with **✎ H** on the band, **✎ Write** in the panel, or `/handoff [focus]`, or let Handoff mode write one for you.
+
+**While idle.** In Handoff and Both modes, a handoff is written once the conversation has sat idle for **10 minutes** (`idleHandoffMinutes`). The cache is still warm then, so it costs little, and a Mac that goes to sleep overnight still leaves one behind. If the Mac sleeps before the wait is up, nothing is written, so keep the wait shorter than its sleep timer (System Settings → Battery, or `pmset -g`). `/pilot set idleHandoffMinutes 0` turns it off, leaving only the handoff before expiry. Each conversation keeps one automatic handoff: the next idle or expiry handoff replaces it and counts up its version (`v2`, `v3`). Handoffs you ask for and those near a usage limit are never replaced. Nothing is written on `/clear` or when a session ends. Each handoff leaves a dim line in the transcript with its path, so you can see it was written even from your phone.
 
 **Near a usage limit.** On a subscription, when the 5-hour or weekly limit reaches **98%** (`limitHandoff`), pilot-light writes a handoff on its own, whatever the mode, so the work can continue after the limit resets. It writes at most one per limit window, at the end of the turn. Leave some room: a turn that reaches 100% stops before the handoff can be written. `/pilot set limitHandoff 0` turns this off.
 
@@ -109,9 +111,9 @@ Open a row to read the whole handoff. From there:
 - **Delete** (`d`) removes the file at once. It does not go to the Trash.
 - **◂ Prev** / **Next ▸** (`p` / `n`) step through the list, and **← Back** (`b`) returns to it.
 
-Statuses: ✅ complete, 🚧 incomplete, ⛔ blocked, ❔ unknown. Tags: `cache` (written before the cache expired), `asked` (on request), `limit` (near a usage limit), `older` (its session wrote a newer one).
+Statuses: ✅ complete, 🚧 incomplete, ⛔ blocked, ❔ unknown. Tags: `cache` (written before the cache expired), `idle` (written after the conversation sat idle), `v2` (an automatic handoff's version: it replaced v1), `asked` (on request), `limit` (near a usage limit), `older` (its session wrote a newer one).
 
-The newest handoff under this folder, from this session or another, shows as a chip on the band's second line (`↩ 2h · auth-refresh 🚧`) and opens in the panel. It moves to each new handoff as soon as it is written.
+The newest handoff under this folder, from this session or another, shows as a chip on the band's second line (`↩ 2h · auth-refresh 🚧`) and opens in the panel. It moves to each new handoff as soon as it is written. A handoff another session writes, replaces or deletes shows within 30 seconds.
 
 ### From a phone, the web, or a narrow terminal
 
@@ -131,6 +133,7 @@ The panel draws only in the terminal and the desktop app. Elsewhere, handoffs co
 | `cacheTaxTokens` | number | `20000` | Only check cold sends whose context is at least this many tokens |
 | `defaultMode` | `off`, `warm`, `handoff`, `both` | `off` | The mode each session starts in |
 | `limitHandoff` | 0–100 | `98` | Write a handoff when the 5-hour or weekly limit reaches this % used; `0` turns it off |
+| `idleHandoffMinutes` | 0–55 | `10` | In Handoff and Both modes, write a handoff after this many idle minutes, replacing the conversation's last automatic one; `0` turns it off |
 
 ## Needs the 1-hour cache
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- In Handoff and Both modes, a handoff is written once the conversation has sat idle for 10 minutes (`idleHandoffMinutes`; `0` turns it off), while the cache is still warm. A Mac that went to sleep before the cache expired used to leave no handoff at all.
+- Each conversation keeps one automatic handoff: a new idle or expiry handoff replaces the last one, with its version counted up in its frontmatter (`version: 2`). The list shows it as `idle · v2` and the transcript note says `v2, replacing v1`. Handoffs you ask for and those near a usage limit are kept.
+- A handoff written, replaced or deleted by another session shows in the panel and on the chip within 30 seconds, instead of up to 5 minutes. Every handoff this session writes refreshes the list at once.
+- A keep-warm ping no longer counts as new conversation, so in Both mode a handoff already saved isn't written again when the window ends.
 - The band's chip follows the newest handoff under this folder, this session's own included, and moves as soon as one is written. It used to keep showing the handoff found at startup, and a handoff written before cache expiry wasn't picked up until the 5-minute reread.
 - **Resume** in the Handoffs panel runs `/clear` first, then resumes in the fresh conversation, as the cold-send dialog and `/handoffs resume` already did.
 - Keep-warm says when it works: each ping shows a toast with the time the cache now lasts until, and the band shows `♨ warmed 10:42` until your next reply.

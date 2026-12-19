@@ -7,7 +7,7 @@ import { clockTime, duration, gaugeText, hoursLabel, resetText, usedColor } from
 import { statusColor, statusMark } from './handoffs'
 import type { BandText, Detail } from './layout'
 import { detailFor } from './layout'
-import { HOUR_OPTIONS, MODE_OPTIONS, isHandoffSaved, isWindowOver, marginFor } from './logic'
+import { HOUR_OPTIONS, MODE_OPTIONS, isCovered, isHandoffSaved, isWindowOver, marginFor } from './logic'
 import type { PaneElements } from './pane'
 
 export type BandInput = {
@@ -121,7 +121,7 @@ export function modeNote(m: Mode, c: CacheClock | null, now: number): string {
  */
 export function activityNote(m: Mode, c: CacheClock | null): string {
   if (!c) return ''
-  if (m.handoffAt !== undefined && m.handoffAt >= c.at) return `✎ saved ${clockTime(m.handoffAt)}`
+  if (m.handoffAt !== undefined && isCovered(m, c)) return `✎ saved ${clockTime(m.handoffAt)}`
   if (m.pingedAt !== undefined && m.pingedAt === c.at) return `♨ warmed ${clockTime(m.pingedAt)}`
   return ''
 }

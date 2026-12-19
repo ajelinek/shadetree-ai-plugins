@@ -58,10 +58,36 @@ export async function loadHandoffs($: EngineInterface): Promise<void> {
     for (const month of months) {
       if (month.kind === 'dir') out.push(...(await monthFiles($, join(root, month.name))))
     }
+    lastStamp = await folderStamp($, root).catch(() => '')
   } catch (err) {
     logNote($, `pilot-light: handoffs not read (${messageOf(err)})`)
   }
   await update($, handoffs, () => out)
+}
+
+/** The handoff folders as last read: each month folder's name and modified time. */
+let lastStamp = ''
+
+/** The month folders' names and modified times: a file written, replaced or deleted in one changes it. */
+async function folderStamp($: EngineInterface, root: string): Promise<string> {
+  if (!(await $.fs.exists(root))) return ''
+  const months = (await $.fs.list(root)).filter(m => m.kind === 'dir')
+  const times = await Promise.all(months.map(async m => `${m.name}:${(await $.fs.stat(join(root, m.name))).mtimeMs}`))
+  return times.sort().join(' ')
+}
+
+/** Rereads the handoffs when a session (this one or another) wrote, replaced or deleted one since the last read. Fail open. */
+export async function reloadIfChanged($: EngineInterface): Promise<void> {
+  const stamp = await folderStamp($, handoffsRoot(await dataDir($))).catch(() => lastStamp)
+  if (stamp !== lastStamp) await loadHandoffs($)
+}
+
+/** Removes one handoff file (`rm`), only ever one under state/handoffs/; resolves `rm`'s error, or undefined once it is gone. */
+export async function removeHandoffFile($: EngineInterface, path: string): Promise<string | undefined> {
+  const root = handoffsRoot(await dataDir($))
+  if (!isUnder(path, root) || path.includes('/../')) return 'not a handoff file'
+  const r = await $.process.run(['rm', '-f', path]).catch(() => null)
+  return r?.exitCode === 0 ? undefined : (r?.stderr.trim() ?? 'rm did not run')
 }
 
 /** The handoffs as last read. */
@@ -187,11 +213,10 @@ async function copyPath($: EngineInterface, h: Handoff, surface: Surface) {
 
 /** Deletes the file (`rm`), only ever one under state/handoffs/, then shows the next one in the list (or the list). */
 async function deleteHandoff($: EngineInterface, h: Handoff, then?: Handoff): Promise<void> {
-  const root = handoffsRoot(await dataDir($))
-  if (!isUnder(h.path, root) || h.path.includes('/../')) return
-  const r = await $.process.run(['rm', '-f', h.path]).catch(() => null)
-  if (r?.exitCode !== 0) {
-    $.ui.toast(`pilot-light: ${h.name} was not deleted${r?.stderr.trim() ? ` (${r.stderr.trim()})` : ''}.`)
+  const error = await removeHandoffFile($, h.path)
+  if (error === 'not a handoff file') return
+  if (error !== undefined) {
+    $.ui.toast(`pilot-light: ${h.name} was not deleted${error ? ` (${error})` : ''}.`)
     return
   }
   await update($, handoffs, list => list.filter(x => x.path !== h.path))
@@ -199,11 +224,10 @@ async function deleteHandoff($: EngineInterface, h: Handoff, then?: Handoff): Pr
   $.ui.toast(`pilot-light: deleted ${h.name}.`)
 }
 
-/** Writes a handoff now (the panel's w, the band's ✎ H): a toast while it runs and one with where it went. */
+/** Writes a handoff now (the panel's w, the band's ✎ H): a toast while it runs and one with where it went. The write rereads the list. */
 export async function writeNow($: EngineInterface, write: Writer): Promise<void> {
   $.ui.toast('pilot-light: writing a handoff…')
   $.ui.toast(`pilot-light: ${await write()}`)
-  await loadHandoffs($)
 }
 
 /** The Handoffs pane: the help, the open document, or the list. */

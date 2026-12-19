@@ -157,6 +157,9 @@ export function statusText(m: Mode, c: CacheClock | null, now: number): string {
   return lines.join('\n')
 }
 
+/** The longest idle wait: past it a 1-hour cache's expiry handoff comes first. */
+export const IDLE_MAX = 55
+
 const COLD_MODES: readonly ColdConfirm[] = ['ask', 'warn', 'off']
 const KINDS: readonly ModeKind[] = ['off', 'warm', 'handoff', 'both']
 
@@ -166,11 +169,13 @@ export function readOptions(o: Readonly<Record<string, unknown>> | undefined): O
   const kind = o?.defaultMode as ModeKind
   const tax = Number(o?.cacheTaxTokens)
   const limit = o?.limitHandoff
+  const idle = o?.idleHandoffMinutes
   return {
     coldConfirm: COLD_MODES.includes(cold) ? cold : 'ask',
     cacheTaxTokens: Number.isFinite(tax) && tax >= 0 ? tax : 20_000,
     defaultMode: KINDS.includes(kind) ? kind : 'off',
     limitHandoff: typeof limit === 'number' && limit >= 0 && limit <= 100 ? limit : 98,
+    idleHandoffMinutes: typeof idle === 'number' && Number.isInteger(idle) && idle >= 0 && idle <= IDLE_MAX ? idle : 10,
   }
 }
 
@@ -180,6 +185,7 @@ export const SETTING_KEYS: readonly (keyof Options)[] = [
   'cacheTaxTokens',
   'defaultMode',
   'limitHandoff',
+  'idleHandoffMinutes',
 ]
 
 const PLUGIN = 'pilot-light'
@@ -313,11 +319,26 @@ export function limitText(u: Usage, kinds: readonly LimitKind[]): string {
   return kinds.map(k => `the ${LIMIT_NAME[k]} limit is at ${Math.round(u[k]?.pct ?? 0)}%`).join(' and ')
 }
 
-/** The handoff that covers this whole conversation: one written since the cache's last touch. */
+/**
+ * Whether the last handoff covers the whole conversation: written since the cache's last touch, or
+ * for it (`handoffFor`, which a keep-warm ping carries forward, as a ping adds nothing to the conversation).
+ */
+export function isCovered(m: Mode, c: CacheClock): boolean {
+  return m.handoffFor === c.at || (m.handoffAt ?? -1) >= c.at
+}
+
+/** The handoff that covers this whole conversation. */
 export function savedHandoff(m: Mode, c: CacheClock | null): string | undefined {
-  if (!c || !m.handoffPath) return undefined
-  const at = m.handoffAt ?? (m.handoffFor === c.at ? c.at : -1)
-  return at >= c.at ? m.handoffPath : undefined
+  return c && m.handoffPath && isCovered(m, c) ? m.handoffPath : undefined
+}
+
+/**
+ * Whether an idle handoff is due now: a mode that writes handoffs (Handoff, Both), no handoff yet
+ * that covers the conversation, and the cache still warm (a Mac that slept past expiry writes none).
+ */
+export function isIdleDue(m: Mode, c: CacheClock | null, now: number): boolean {
+  if (!c || (m.kind !== 'handoff' && m.kind !== 'both')) return false
+  return !isCovered(m, c) && now < c.at + c.ttlMs
 }
 
 /** What a due timer does: nothing (off, or no reply yet), stop (expired, window over), write the expiry handoff, or ping. */

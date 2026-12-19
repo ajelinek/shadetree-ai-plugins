@@ -84,7 +84,8 @@ test('keep warm pings five minutes before a 1h cache expires', async ($, on) => 
 
 test('handoff writes the handoff file before the cache expires', async ($, on) => {
   const clock = mock.clock(on)
-  engine(on)
+  // No idle handoff, so the expiry one is written.
+  engine(on, { config: { idleHandoffMinutes: 0 } })
   const written: string[] = []
   on('fs.write', () => ({ value: undefined }))
   on('process.run', (_: unknown, e: any) => {
@@ -112,7 +113,8 @@ test('handoff writes the handoff file before the cache expires', async ($, on) =
 
 test('both keeps warm for its hours, writes one handoff, stays both, and keeps warm again after the next reply', async ($, on) => {
   const clock = mock.clock(on)
-  engine(on)
+  // No idle handoff, so the expiry one is written.
+  engine(on, { config: { idleHandoffMinutes: 0 } })
   const written: string[] = []
   on('fs.write', () => ({ value: undefined }))
   on('process.run', (_: unknown, e: any) => {

@@ -43,13 +43,15 @@ export type Stamp = {
   sessionId: string
   writtenAt: string
   trigger: HandoffTrigger
+  /** An automatic handoff's version (see `Handoff.version`). */
+  version?: number
 }
 
-const STAMP_KEYS = ['cwd', 'project', 'branch', 'sessionId', 'writtenAt', 'trigger'] as const
+const STAMP_KEYS = ['cwd', 'project', 'branch', 'sessionId', 'writtenAt', 'trigger', 'version'] as const
 
 /** The document with the stamp's fields last in its frontmatter (one made when it has none); stale stamp lines are replaced. */
 export function stamped(doc: string, stamp: Stamp, slug: string): string {
-  const lines = STAMP_KEYS.flatMap(k => (stamp[k] ? [`${k}: ${oneLine(stamp[k])}`] : []))
+  const lines = STAMP_KEYS.flatMap(k => (stamp[k] ? [`${k}: ${oneLine(String(stamp[k]))}`] : []))
   const match = /^---\s*\n([\s\S]*?)\n---\s*\n?/.exec(doc)
   if (!match) return `---\nslug: ${oneLine(slug)}\n${lines.join('\n')}\n---\n${doc}`
   const kept = (match[1] ?? '').split('\n').filter(l => !STAMP_KEYS.some(k => l.trim().startsWith(`${k}:`)))
@@ -57,6 +59,23 @@ export function stamped(doc: string, stamp: Stamp, slug: string): string {
 }
 
 const STATUSES: readonly SessionStatus[] = ['complete', 'incomplete', 'blocked']
+const TRIGGERS: readonly HandoffTrigger[] = ['expiry', 'idle', 'asked', 'limit']
+
+/** Whether a trigger writes an automatic handoff: one per conversation, each new one replacing the last. */
+export function isAutomatic(t: HandoffTrigger | undefined): boolean {
+  return t === 'expiry' || t === 'idle'
+}
+
+/** The automatic handoff `sessionId` wrote last, which its next automatic one replaces. */
+export function automaticOf(list: readonly Handoff[], sessionId: string): Handoff | undefined {
+  if (!sessionId) return undefined
+  return list.filter(h => h.sessionId === sessionId && isAutomatic(h.trigger)).sort((a, b) => b.writtenAt - a.writtenAt)[0]
+}
+
+/** The version the next automatic handoff carries: one past the one it replaces (a file with none counts as 1). */
+export function nextVersion(prior: Handoff | undefined): number {
+  return prior ? (prior.version ?? 1) + 1 : 1
+}
 const NAME_STAMP = /^handoff-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-/
 
 /** When a handoff was written: its stamp, else its file name's local time, else 0. */
@@ -79,7 +98,10 @@ export function handoffFrom(path: string, text: string): Handoff {
   const h: Handoff = { path, name, slug, title: title || slug, status, writtenAt: writtenAtOf(fields, name) }
   const pick = ['cwd', 'project', 'branch', 'sessionId', 'goal', 'lastStep', 'nextStep', 'reason'] as const
   for (const k of pick) if (fields[k]) h[k] = fields[k]
-  if (fields.trigger === 'expiry' || fields.trigger === 'asked' || fields.trigger === 'limit') h.trigger = fields.trigger
+  const trigger = TRIGGERS.find(t => t === fields.trigger)
+  if (trigger) h.trigger = trigger
+  const version = Number(fields.version)
+  if (Number.isInteger(version) && version > 0) h.version = version
   if (status === 'complete') delete h.nextStep
   return h
 }
@@ -181,23 +203,27 @@ export function resumePrompt(path: string, message?: string): string {
 }
 
 /** The transcript line that says a handoff was written, so it shows on every surface, a phone included. */
-export function writtenNote(path: string, why: HandoffTrigger, status?: string): string {
-  return `✎ pilot-light: handoff saved (${triggerText(why)})${status ? `, status ${status}` : ''}: ${path} — /handoffs lists it; /handoffs resume latest picks it up in a fresh session.`
+export function writtenNote(path: string, why: HandoffTrigger, status?: string, version?: number): string {
+  const how = version && version > 1 ? `${triggerText(why)}, v${version}, replacing v${version - 1}` : triggerText(why)
+  return `✎ pilot-light: handoff saved (${how})${status ? `, status ${status}` : ''}: ${path} — /handoffs lists it; /handoffs resume latest picks it up in a fresh session.`
 }
 
-/** A trigger's one-word tag on a row: cache (written before cache expiry), asked, limit. */
+/** A trigger's one-word tag on a row: cache (written before cache expiry), idle, asked, limit. */
 export function triggerTag(t: HandoffTrigger): string {
   return t === 'expiry' ? 'cache' : t
 }
 
 /** A trigger spelled out, for the document's meta line. */
 export function triggerText(t: HandoffTrigger): string {
-  return t === 'expiry' ? 'before cache expiry' : t === 'asked' ? 'written on request' : 'near a usage limit'
+  if (t === 'expiry') return 'before cache expiry'
+  if (t === 'idle') return 'written while idle'
+  return t === 'asked' ? 'written on request' : 'near a usage limit'
 }
 
-/** A row's tags: its trigger word, and older when a newer snapshot of its session exists. */
+/** A row's tags: its trigger word, its version (`v3`), and older when a newer snapshot of its session exists. */
 export function tagsOf(h: Handoff, list: readonly Handoff[]): string[] {
-  return [h.trigger ? triggerTag(h.trigger) : undefined, isOlderSnapshot(h, list) ? 'older' : undefined].filter((t): t is string => t !== undefined)
+  const version = h.version ? `v${h.version}` : undefined
+  return [h.trigger ? triggerTag(h.trigger) : undefined, version, isOlderSnapshot(h, list) ? 'older' : undefined].filter((t): t is string => t !== undefined)
 }
 
 /** The band chip's handoff: the newest under this folder, this session's own included, not the one resumed here. */

@@ -24,10 +24,15 @@ export type Options = {
   defaultMode: ModeKind
   /** Write a handoff once the 5-hour or 7-day limit reaches this % used; 0 turns it off. */
   limitHandoff: number
+  /** In Handoff and Both modes, write a handoff once the conversation has sat idle this many minutes; 0 turns it off. */
+  idleHandoffMinutes: number
 }
 
-/** Why a handoff was written: the cache was about to expire, the person asked, or a usage limit was near. */
-export type HandoffTrigger = 'expiry' | 'asked' | 'limit'
+/**
+ * Why a handoff was written: the cache was about to expire, the conversation sat idle, the person asked,
+ * or a usage limit was near. An expiry or idle handoff is automatic: the next one replaces it.
+ */
+export type HandoffTrigger = 'expiry' | 'idle' | 'asked' | 'limit'
 
 /** The usage windows a limit handoff watches. */
 export type LimitKind = 'five' | 'seven'
@@ -41,7 +46,7 @@ export type Mode = {
   pings: number
   tokensRead: number
   tokensWritten: number
-  /** The cache.at a handoff was written for, so one idle stretch writes one. */
+  /** The cache.at a handoff was written for, so one idle stretch writes one; a keep-warm ping carries it forward. */
   handoffFor?: number
   handoffPath?: string
   /** When handoffPath was written: one written since the cache's last touch covers the whole conversation. */
@@ -81,8 +86,10 @@ export type Handoff = {
   project?: string
   branch?: string
   sessionId?: string
-  /** Written before the cache expired, when asked, or near a usage limit. */
+  /** Written before the cache expired, while idle, when asked, or near a usage limit. */
   trigger?: HandoffTrigger
+  /** An automatic handoff's version: 1 for its conversation's first, one more each time a newer one replaces it. */
+  version?: number
   /** Why the status (the model's own line). */
   reason?: string
   goal?: string

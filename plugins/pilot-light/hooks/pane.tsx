@@ -260,7 +260,7 @@ function paneDoc(k: Kit, d: PaneData & { item: Handoff; text: string }) {
   const at = list.findIndex(h => h.path === item.path)
   const prev = at > 0 ? list[at - 1] : undefined
   const next = at >= 0 ? list[at + 1] : undefined
-  const meta = [`${statusMark(item.status)} ${item.status}`, `${duration(d.now - item.writtenAt)} ago`, item.trigger ? triggerText(item.trigger) : undefined]
+  const meta = [`${statusMark(item.status)} ${item.status}`, `${duration(d.now - item.writtenAt)} ago`, item.trigger ? triggerText(item.trigger) : undefined, item.version ? `v${item.version}` : undefined]
     .filter(Boolean)
     .join(' · ')
   const where = [item.cwd ? folderText(item, '\0', d.home) : 'folder unknown', item.branch, item.project].filter(Boolean).join(' · ')
@@ -312,6 +312,8 @@ const HELP_STATUS: readonly (readonly [SessionStatus, string])[] = [
 ]
 const HELP_TAGS: readonly (readonly [string, string])[] = [
   ['cache', 'written before the prompt cache expired'],
+  ['idle', 'written after the conversation sat idle (idleHandoffMinutes)'],
+  ['v2', 'an automatic (cache or idle) handoff rewritten: each replaces its last'],
   ['asked', 'written on request (/handoff, w, ✎ H on the band)'],
   ['limit', 'written near a 5-hour or 7-day limit'],
   ['older', 'its session wrote a newer one'],

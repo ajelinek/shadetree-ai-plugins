@@ -5,7 +5,7 @@ import type { CacheClock, HandoffTrigger, LimitKind, Mode, ModeKind, Options, Us
 import type { BandInput } from './band'
 import { bandTree } from './band'
 import { clockTime, handoffName } from './format'
-import { baseName, handoffDir, join, stamped, writtenNote } from './handoffs'
+import { automaticOf, baseName, handoffDir, isAutomatic, join, nextVersion, stamped, writtenNote } from './handoffs'
 import type { ColdCheck, NextAct } from './logic'
 import {
   HOUR,
@@ -16,6 +16,8 @@ import {
   coldText,
   dueAt,
   fromMeasure,
+  isCovered,
+  isIdleDue,
   isMiss,
   isWindowOver,
   limitKey,
@@ -30,7 +32,19 @@ import {
   ttlFrom,
 } from './logic'
 import type { Writer } from './panel'
-import { allHandoffs, chipNow, handoffsCommand, loadHandoffs, openFromPress, renderPane, resumeFresh, transcriptNote, writeNow } from './panel'
+import {
+  allHandoffs,
+  chipNow,
+  handoffsCommand,
+  loadHandoffs,
+  openFromPress,
+  reloadIfChanged,
+  removeHandoffFile,
+  renderPane,
+  resumeFresh,
+  transcriptNote,
+  writeNow,
+} from './panel'
 import { PING_PROMPT, handoffPrompt, parseHandoff } from './prompts'
 import { configPath, configStatus, dataDir, logNote, messageOf, prepareHome, readConfig, recoverClock, rememberSession, writeFileAtomic, writeJsonAtomic } from './store'
 
@@ -55,6 +69,10 @@ type Control = {
   status: () => Promise<string>
   handoff: (focus?: string, announce?: boolean) => Promise<string>
   checkLimit: () => Promise<void>
+  /** A turn ended: the idle handoff's wait starts. */
+  armIdle: () => void
+  /** A turn started: the idle wait is off until it ends. */
+  cancelIdle: () => void
 }
 
 /** What the scheduler reads of the hooks' own state. */
@@ -98,7 +116,11 @@ async function measure($: EngineInterface, e?: Parameters<typeof fromMeasure>[0]
   return fromMeasure({ ...u, context: withBreakdown?.context ?? u.context })
 }
 
-/** Forks a handoff and writes it, stamped with where and when it came from, to the plugin home. */
+/**
+ * Forks a handoff and writes it, stamped with where and when it came from, to the plugin home, then
+ * rereads the list so every view shows it. An automatic one (expiry, idle) replaces the one this
+ * conversation wrote before, one version on; one asked for or near a limit is kept beside them.
+ */
 async function writeHandoff(
   $: EngineInterface,
   ask: { why: HandoffTrigger; focus?: string; limit?: string; announce?: boolean },
@@ -111,16 +133,28 @@ async function writeHandoff(
     const cwd = await $.session.cwd().catch(() => '')
     const copy = await $.vcs.detect({ path: cwd }).catch(() => null)
     const root = copy?.mainRoot ?? copy?.root
+    const sessionId = await $.session.id().catch(() => '')
+    const isAuto = isAutomatic(ask.why)
+    if (isAuto) await loadHandoffs($)
+    const prior = isAuto ? automaticOf(await allHandoffs($), sessionId) : undefined
+    const version = isAuto ? nextVersion(prior) : undefined
     const doc = stamped(body, {
       cwd,
       project: root ? baseName(root) : undefined,
       branch: copy?.branch ?? undefined,
-      sessionId: await $.session.id().catch(() => ''),
+      sessionId,
       writtenAt: new Date(now).toISOString(),
       trigger: ask.why,
+      version,
     }, slug)
     const path = join(handoffDir(await dataDir($), now), handoffName(now, slug))
     await writeFileAtomic($, path, doc)
+    // The new one is on disk first, so a failed remove leaves two, never none.
+    if (prior && prior.path !== path) {
+      const error = await removeHandoffFile($, prior.path)
+      if (error !== undefined) logNote($, `pilot-light: ${prior.path} not replaced (${error})`)
+    }
+    await loadHandoffs($)
     await update($, mode, (m): Mode => ({
       ...m,
       handoffPath: path,
@@ -129,7 +163,7 @@ async function writeHandoff(
       tokensWritten: m.tokensWritten + r.usage.cache_creation_input_tokens,
     }))
     const status = head ? `${head.status}${head.reason ? ` (${head.reason})` : ''}` : undefined
-    if (ask.announce !== false) transcriptNote($, writtenNote(path, ask.why, status))
+    if (ask.announce !== false) transcriptNote($, writtenNote(path, ask.why, status, version))
     return { path, status }
   } catch (err) {
     return { error: messageOf(err) }
@@ -168,7 +202,6 @@ async function limitHandoff($: EngineInterface): Promise<void> {
   if (done.error === 'nothing-to-fork') return
   await update($, limitFor, t => ({ ...t, ...Object.fromEntries(due.map(k => [k, limitKey(u[k]!)])) }))
   $.ui.toast(done.path ? `pilot-light: ${what}, so a handoff was saved to ${done.path}.` : `pilot-light: ${what}; handoff not written (${done.error}).`)
-  if (done.path) await loadHandoffs($)
 }
 
 /** A ping's tokens counted and its time noted on the mode. */
@@ -186,6 +219,7 @@ async function countPing($: EngineInterface, startedAt: number, readTokens: numb
 /** The keep-warm and handoff scheduler for this session. */
 function makeControl($: EngineInterface, gate: Gate): Control {
   let timer: Timer | undefined
+  let idleTimer: Timer | undefined
   let failures = 0
   let isLimitBusy = false
 
@@ -234,7 +268,34 @@ function makeControl($: EngineInterface, gate: Gate): Control {
     // handoffFor marks this idle stretch done (isHandoffSaved), so the mode stays as it is.
     await update($, mode, (m): Mode => ({ ...m, handoffFor: c.at, note: 'handoff saved' }))
     $.ui.toast(`pilot-light: handoff saved to ${done.path}.`)
-    await loadHandoffs($)
+  }
+
+  const cancelIdle = () => {
+    idleTimer?.cancel()
+    idleTimer = undefined
+  }
+
+  /**
+   * The idle handoff: written once the conversation has sat idle `idleHandoffMinutes`, while the
+   * cache is warm and cheap to fork, so a Mac that sleeps before the expiry handoff still has one.
+   * It covers the stretch, so the expiry handoff is not written as well.
+   */
+  const idleHandoff = async () => {
+    const c = await read($, cache)
+    if (gate.isBusy() || !c || !isIdleDue(await read($, mode), c, await $.clock.now())) return
+    const done = await writeHandoff($, { why: 'idle' })
+    if (!done.path) return logNote($, `pilot-light: idle handoff not written (${done.error})`)
+    await update($, mode, (m): Mode => ({ ...m, handoffFor: c.at, note: 'handoff saved' }))
+    await arm()
+  }
+
+  const armIdle = () => {
+    cancelIdle()
+    if (!gate.isInteractive() || opts.idleHandoffMinutes <= 0) return
+    idleTimer = $.clock.after(opts.idleHandoffMinutes * MINUTE, () => {
+      idleTimer = undefined
+      void idleHandoff()
+    })
   }
 
   const checkLimit = async () => {
@@ -266,6 +327,9 @@ function makeControl($: EngineInterface, gate: Gate): Control {
     const wrote = r.usage.cache_creation_input_tokens
     await countPing($, startedAt, readTokens, wrote)
     if (isMiss(readTokens, wrote)) return stop('keep-warm stopped: a ping missed the cache, so more pings would pay full price.')
+    // A ping adds nothing to the conversation: a handoff that covered it still does.
+    const before = await read($, cache)
+    if (before && isCovered(await read($, mode), before)) await update($, mode, (m): Mode => ({ ...m, handoffFor: startedAt }))
     await update($, cache, c => (c ? { ...c, at: startedAt } : c))
     const renewed = await read($, cache)
     if (renewed) await rememberSession($, renewed).catch(() => undefined)
@@ -312,7 +376,7 @@ function makeControl($: EngineInterface, gate: Gate): Control {
 
   const status = async () => statusText(await read($, mode), await read($, cache), await $.clock.now())
   const handoff = (focus?: string, announce = true) => askedHandoff($, focus, announce)
-  return { arm, renew, setMode, status, handoff, checkLimit }
+  return { arm, renew, setMode, status, handoff, checkLimit, armIdle, cancelIdle }
 }
 
 async function registerCommands($: EngineInterface): Promise<void> {
@@ -338,8 +402,8 @@ function startTimers($: EngineInterface): Timer[] {
         await update($, usage, () => fresh)
       }
     }),
-    // Other sessions write handoffs: the chip rereads them now and then.
-    $.clock.every(5 * MINUTE, () => void loadHandoffs($)),
+    // Other sessions write, replace and delete handoffs: the list follows within 30 s.
+    $.clock.every(30_000, () => void reloadIfChanged($).catch(() => undefined)),
   ]
 }
 
@@ -432,6 +496,7 @@ export const register: Register = on => {
     // /clear (and /resume) start another conversation in this process with no session.start after
     // it: the timers carry on, and the cache clock and this conversation's handoff go with it.
     if (e.reason === 'clear' || e.reason === 'resume') {
+      ctl?.cancelIdle()
       await update($, cache, () => null)
       await update($, tasks, () => null)
       await update($, mode, (m): Mode => ({ ...m, handoffFor: undefined, handoffPath: undefined, handoffAt: undefined }))
@@ -439,6 +504,7 @@ export const register: Register = on => {
     }
     for (const t of timers) t.cancel()
     timers = []
+    ctl?.cancelIdle()
     return next(e)
   })
 
@@ -456,7 +522,10 @@ export const register: Register = on => {
   })
 
   on('turn.start', async ($, e, next) => {
-    if (!e.agentId) isBusy = true
+    if (!e.agentId) {
+      isBusy = true
+      ctl?.cancelIdle()
+    }
     return next(e)
   })
 
@@ -481,6 +550,7 @@ export const register: Register = on => {
     const result = await next(e)
     await ctl?.renew()
     await ctl?.arm()
+    ctl?.armIdle()
     await ctl?.checkLimit()
     return result
   })
@@ -509,9 +579,7 @@ export const register: Register = on => {
 
   on('command.run', { command: 'handoff' }, async ($, e) => {
     if (!ctl) return { text: 'Still starting; try again in a moment.' }
-    const text = await ctl.handoff(e.args.trim() || undefined, false)
-    await loadHandoffs($)
-    return { text }
+    return { text: await ctl.handoff(e.args.trim() || undefined, false) }
   })
 
   // A phone or web client over Remote Control sees no panel: the list comes back as text, with a tap to resume.
