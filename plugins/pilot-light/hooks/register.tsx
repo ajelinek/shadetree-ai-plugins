@@ -5,7 +5,7 @@ import type { CacheClock, HandoffTrigger, LimitKind, Mode, ModeKind, Options, Us
 import type { BandInput } from './band'
 import { bandTree } from './band'
 import { clockTime, handoffName } from './format'
-import { automaticOf, baseName, handoffDir, isAutomatic, join, nextVersion, stamped, writtenNote } from './handoffs'
+import { automaticOf, baseName, handoffDir, isAutomatic, join, nextVersion, staleVersions, stamped, writtenNote } from './handoffs'
 import type { ColdCheck, NextAct } from './logic'
 import {
   HOUR,
@@ -46,7 +46,7 @@ import {
   writeNow,
 } from './panel'
 import { PING_PROMPT, handoffPrompt, parseHandoff } from './prompts'
-import { configPath, configStatus, dataDir, logNote, messageOf, prepareHome, readConfig, recoverClock, rememberSession, writeFileAtomic, writeJsonAtomic } from './store'
+import { configPath, configStatus, dataDir, logNote, messageOf, prepareHome, readConfig, recoverClock, rememberSession, sweepState, writeFileAtomic, writeJsonAtomic } from './store'
 
 const usage = atom({ plugin: 'pilot-light', key: 'usage' } as const, {} as Usage, { shape: 'usage-1' })
 const cache = atom({ plugin: 'pilot-light', key: 'cache' } as const, null as CacheClock | null, { shape: 'cache-1' })
@@ -118,28 +118,33 @@ async function measure($: EngineInterface, e?: Parameters<typeof fromMeasure>[0]
 
 /**
  * Forks a handoff and writes it, stamped with where and when it came from, to the plugin home, then
- * rereads the list so every view shows it. An automatic one (expiry, idle) replaces the one this
- * conversation wrote before, one version on; one asked for or near a limit is kept beside them.
+ * rereads the list so every view shows it. An automatic one (expiry, idle) is the next version of
+ * the one this conversation wrote before: the newest few are kept and listed as one row. One asked
+ * for or near a limit stands on its own.
  */
 async function writeHandoff(
   $: EngineInterface,
   ask: { why: HandoffTrigger; focus?: string; limit?: string; announce?: boolean },
 ): Promise<{ path?: string; status?: string; error?: string }> {
   try {
+    // Whose handoff it is, read before the fork: a /clear while it runs moves the process on to
+    // another session, and this document is still the old conversation's.
+    const startedAt = await $.clock.now()
+    const sessionId = await $.session.id().catch(() => '')
+    const cwd = await $.session.cwd().catch(() => '')
+    const copy = await $.vcs.detect({ path: cwd }).catch(() => null)
+    const root = copy?.mainRoot ?? copy?.root
     const r = await $.model.fork({ prompt: handoffPrompt({ reason: ask.why, focus: ask.focus, limit: ask.limit, tasks: (await read($, tasks)) ?? undefined }) })
     if (!r.isAnswered) return { error: r.reason }
     const { head, slug, body } = parseHandoff(r.text)
     const now = await $.clock.now()
-    const cwd = await $.session.cwd().catch(() => '')
-    const copy = await $.vcs.detect({ path: cwd }).catch(() => null)
-    const root = copy?.mainRoot ?? copy?.root
-    const sessionId = await $.session.id().catch(() => '')
     const isAuto = isAutomatic(ask.why)
     if (isAuto) await loadHandoffs($)
     const prior = isAuto ? automaticOf(await allHandoffs($), sessionId) : undefined
     const version = isAuto ? nextVersion(prior) : undefined
     const doc = stamped(body, {
       cwd,
+      root: root ?? undefined,
       project: root ? baseName(root) : undefined,
       branch: copy?.branch ?? undefined,
       sessionId,
@@ -149,16 +154,20 @@ async function writeHandoff(
     }, slug)
     const path = join(handoffDir(await dataDir($), now), handoffName(now, slug))
     await writeFileAtomic($, path, doc)
-    // The new one is on disk first, so a failed remove leaves two, never none.
-    if (prior && prior.path !== path) {
-      const error = await removeHandoffFile($, prior.path)
-      if (error !== undefined) logNote($, `pilot-light: ${prior.path} not replaced (${error})`)
-    }
     await loadHandoffs($)
+    // The new version is on disk first; only then do the ones past the newest few go.
+    const stale = isAuto ? staleVersions(await allHandoffs($), sessionId) : []
+    for (const old of stale) {
+      const error = await removeHandoffFile($, old.path)
+      if (error !== undefined) logNote($, `pilot-light: ${old.path} not removed (${error})`)
+    }
+    if (stale.length > 0) await loadHandoffs($)
+    // After a /clear mid-fork the conversation on screen is another: its mode doesn't claim this handoff.
+    const isStillHere = (await $.session.id().catch(() => '')) === sessionId
     await update($, mode, (m): Mode => ({
       ...m,
-      handoffPath: path,
-      handoffAt: now,
+      // The fork's start, not its end: a reply that began while it ran is not in this document.
+      ...(isStillHere ? { handoffPath: path, handoffAt: startedAt } : {}),
       tokensRead: m.tokensRead + r.usage.cache_read_input_tokens,
       tokensWritten: m.tokensWritten + r.usage.cache_creation_input_tokens,
     }))
@@ -282,8 +291,8 @@ function makeControl($: EngineInterface, gate: Gate): Control {
   const expiryHandoff = async (c: CacheClock) => {
     const done = await writeHandoff($, { why: 'expiry' })
     if (!done.path) return idle(`handoff not written (${done.error}).`)
-    // handoffFor marks this idle stretch done (isHandoffSaved), so the mode stays as it is.
-    await update($, mode, (m): Mode => ({ ...m, handoffFor: c.at, note: 'handoff saved' }))
+    // autoFor marks this idle stretch done (isHandoffSaved), so the mode stays as it is.
+    await update($, mode, (m): Mode => ({ ...m, handoffFor: c.at, autoFor: c.at, note: 'handoff saved' }))
     $.ui.toast(`pilot-light: handoff saved to ${done.path}.`)
   }
 
@@ -302,7 +311,7 @@ function makeControl($: EngineInterface, gate: Gate): Control {
     if (gate.isBusy() || !c || !isIdleDue(await read($, mode), c, await $.clock.now())) return
     const done = await writeHandoff($, { why: 'idle' })
     if (!done.path) return logNote($, `pilot-light: idle handoff not written (${done.error})`)
-    await update($, mode, (m): Mode => ({ ...m, handoffFor: c.at, note: 'handoff saved' }))
+    await update($, mode, (m): Mode => ({ ...m, handoffFor: c.at, autoFor: c.at, note: 'handoff saved' }))
     await arm()
   }
 
@@ -346,7 +355,14 @@ function makeControl($: EngineInterface, gate: Gate): Control {
     if (isMiss(readTokens, wrote)) return stop('keep-warm stopped: a ping missed the cache, so more pings would pay full price.')
     // A ping adds nothing to the conversation: a handoff that covered it still does.
     const before = await read($, cache)
-    if (before && isCovered(await read($, mode), before)) await update($, mode, (m): Mode => ({ ...m, handoffFor: startedAt }))
+    const was = await read($, mode)
+    if (before) {
+      await update($, mode, (m): Mode => ({
+        ...m,
+        handoffFor: isCovered(was, before) ? startedAt : m.handoffFor,
+        autoFor: was.autoFor === before.at ? startedAt : m.autoFor,
+      }))
+    }
     await update($, cache, c => (c ? { ...c, at: startedAt } : c))
     const renewed = await read($, cache)
     if (renewed) await rememberSession($, renewed).catch(() => undefined)
@@ -434,6 +450,7 @@ function startTimers($: EngineInterface): Timer[] {
   return [
     $.clock.every(30_000, async () => {
       await update($, tick, n => n + 1)
+      await recoverAfterResume($).catch(() => undefined)
       // Tools and MCP servers keep connecting after start: refresh the estimate until a reply reports.
       if ((await read($, usage)).ctxIsGuess) {
         const fresh = await measure($)
@@ -459,6 +476,46 @@ async function seedState($: EngineInterface, control: Control): Promise<void> {
     await update($, seeded, () => true)
     if (opts.defaultMode !== 'off') await control.setMode(opts.defaultMode)
   }
+}
+
+/** The session a /resume left, until the one it opened has its cache clock back. */
+let resumedFrom: string | undefined
+
+/**
+ * After a /resume in this process (no session.start follows it): the resumed session's cache clock,
+ * recovered as a restart recovers it, so its gauge shows and the cold-send check works on the first
+ * message. It waits until the session id has moved on from the one that ended.
+ */
+async function recoverAfterResume($: EngineInterface): Promise<void> {
+  if (resumedFrom === undefined) return
+  const id = await $.session.id().catch(() => resumedFrom)
+  if (id === resumedFrom) return
+  resumedFrom = undefined
+  if (await read($, cache)) return
+  const recovered = await recoverClock($, (await read($, usage)).five !== undefined).catch(() => null)
+  if (!recovered) return
+  await update($, cache, () => recovered)
+  await ctl?.arm()
+}
+
+/** The task list as the Task tools have changed it since this conversation began. */
+const taskList = { created: 0, done: new Set<string>(), deleted: new Set<string>() }
+
+function resetTasks(): void {
+  taskList.created = 0
+  taskList.done.clear()
+  taskList.deleted.clear()
+}
+
+/** The done/total the handoff prompt weighs, or null with no tasks. */
+function tasksNow(): { done: number; total: number } | null {
+  const total = Math.max(0, taskList.created - taskList.deleted.size)
+  const done = [...taskList.done].filter(id => !taskList.deleted.has(id)).length
+  return total > 0 ? { done: Math.min(done, total), total } : null
+}
+
+function isDenied(result: unknown): boolean {
+  return typeof result === 'object' && result !== null && 'deny' in result
 }
 
 type SubmitEvent = Parameters<Hook<'prompt.submit'>>[1]
@@ -506,6 +563,8 @@ async function coldSend($: EngineInterface, e: SubmitEvent, next: SubmitNext) {
 export const register: Register = on => {
   opts = readOptions(undefined)
   ctl = undefined
+  resumedFrom = undefined
+  resetTasks()
   let isBusy = false
   let isInteractive = false
   let timers: Timer[] = []
@@ -519,6 +578,7 @@ export const register: Register = on => {
     } catch (err) {
       logNote($, `pilot-light: settings off (${messageOf(err)})`)
     }
+    await sweepState($).catch(() => undefined)
     const control = makeControl($, { isBusy: () => isBusy, isInteractive: () => isInteractive })
     ctl = control
     await registerCommands($)
@@ -537,7 +597,11 @@ export const register: Register = on => {
       ctl?.cancelIdle()
       await update($, cache, () => null)
       await update($, tasks, () => null)
-      await update($, mode, (m): Mode => ({ ...m, handoffFor: undefined, handoffPath: undefined, handoffAt: undefined }))
+      resetTasks()
+      // The next conversation gets its own limit handoff; one it already wrote this window is on disk under its id.
+      await update($, limitFor, () => ({}))
+      await update($, mode, (m): Mode => ({ ...m, handoffFor: undefined, autoFor: undefined, handoffPath: undefined, handoffAt: undefined }))
+      resumedFrom = e.reason === 'resume' ? e.sessionId : undefined
       return next(e)
     }
     for (const t of timers) t.cancel()
@@ -547,6 +611,7 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', async ($, e, next) => {
+    await recoverAfterResume($).catch(() => undefined)
     if (!isInteractive || isBusy || !isPersonSend(e)) return next(e)
     return coldSend($, e, next)
   })
@@ -576,6 +641,7 @@ export const register: Register = on => {
       const isSub = (await read($, usage)).five !== undefined
       const { ttlMs, isGuess } = ttlFrom(result.usage, prev, isSub)
       const clock = { at, ttlMs, isGuess }
+      resumedFrom = undefined
       await update($, cache, () => clock)
       await rememberSession($, clock).catch(() => undefined)
     }
@@ -602,6 +668,26 @@ export const register: Register = on => {
       const done = todos.filter(t => typeof t === 'object' && t !== null && (t as { status?: unknown }).status === 'completed').length
       await update($, tasks, () => ({ done, total: todos.length }))
     }
+    return result
+  })
+
+  // The same count from the Task tools, which took TodoWrite's place: created less deleted, and those completed.
+  on('tool.call', { tool: 'TaskCreate' }, async ($, e, next) => {
+    const result = await next(e)
+    if (isDenied(result)) return result
+    taskList.created += 1
+    await update($, tasks, () => tasksNow())
+    return result
+  })
+
+  on('tool.call', { tool: 'TaskUpdate' }, async ($, e, next) => {
+    const result = await next(e)
+    const { taskId, status } = e as unknown as { taskId?: unknown; status?: unknown }
+    if (isDenied(result) || typeof taskId !== 'string' || typeof status !== 'string') return result
+    if (status === 'deleted') taskList.deleted.add(taskId)
+    else if (status === 'completed') taskList.done.add(taskId)
+    else taskList.done.delete(taskId)
+    await update($, tasks, () => tasksNow())
     return result
   })
 

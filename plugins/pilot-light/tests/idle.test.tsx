@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { automaticOf, handoffFrom, monthOf, nextVersion, tagsOf } from '../hooks/handoffs'
+import { automaticOf, handoffFrom, inScope, latestVersions, monthOf, nextVersion, staleVersions, tagsOf, versionsOf } from '../hooks/handoffs'
 import { isIdleDue, readOptions } from '../hooks/logic'
 import { BAND, CONFIG, DATA, MINUTE, T0, WRITE_1H, engine, files, reply, run } from './engine'
 
@@ -15,7 +15,7 @@ test('idleHandoffMinutes defaults to 10, takes whole minutes up to 55, and 0 tur
   expect(readOptions({ idleHandoffMinutes: '5' }).idleHandoffMinutes).toBe(10)
 })
 
-test('isIdleDue: a handoff mode, nothing covering the conversation, and a warm cache', () => {
+test('isIdleDue: a handoff mode, no automatic handoff for the stretch, and a warm cache', () => {
   const c = { at: T0, ttlMs: HOUR, isGuess: false }
   const m = { kind: 'handoff' as const, hours: 2.5, pings: 0, tokensRead: 0, tokensWritten: 0 }
   expect(isIdleDue(m, c, T0 + 10 * MINUTE)).toBe(true)
@@ -23,10 +23,10 @@ test('isIdleDue: a handoff mode, nothing covering the conversation, and a warm c
   expect(isIdleDue({ ...m, kind: 'warm' }, c, T0 + 10 * MINUTE)).toBe(false)
   expect(isIdleDue({ ...m, kind: 'off' }, c, T0 + 10 * MINUTE)).toBe(false)
   expect(isIdleDue(m, null, T0 + 10 * MINUTE)).toBe(false)
-  // Already covered: written for this stretch, or since its last reply.
-  expect(isIdleDue({ ...m, handoffFor: T0 }, c, T0 + 10 * MINUTE)).toBe(false)
-  expect(isIdleDue({ ...m, handoffAt: T0 + MINUTE }, c, T0 + 10 * MINUTE)).toBe(false)
-  expect(isIdleDue({ ...m, handoffAt: T0 - MINUTE }, c, T0 + 10 * MINUTE)).toBe(true)
+  // The stretch's automatic handoff is written.
+  expect(isIdleDue({ ...m, autoFor: T0 }, c, T0 + 10 * MINUTE)).toBe(false)
+  // One the person asked for doesn't stand in for it.
+  expect(isIdleDue({ ...m, handoffFor: T0, handoffAt: T0 + MINUTE }, c, T0 + 10 * MINUTE)).toBe(true)
   // The Mac slept past expiry: the cache is cold, so none.
   expect(isIdleDue(m, c, T0 + HOUR)).toBe(false)
 })
@@ -95,7 +95,7 @@ test('after 10 idle minutes a handoff is written, and it covers the stretch, so 
   expect(handoffs().length).toBe(1)
 })
 
-test('the next idle handoff replaces the last one, one version on, and the list shows which one it is', async ($, on) => {
+test('the next idle handoff is kept beside the last as its next version, and the list shows them as one row', async ($, on) => {
   const { clock, handoffs, session } = await idleSession($, on)
   await reply($, 't1')
   await clock.advance(10 * MINUTE)
@@ -105,18 +105,20 @@ test('the next idle handoff replaces the last one, one version on, and the list 
   await reply($, 't2')
   await clock.advance(10 * MINUTE)
   const now = handoffs()
-  expect(now.length).toBe(1)
-  expect(now[0]!.path).not.toBe(first)
-  expect(now[0]!.text).toContain('version: 2\n')
-  expect(now[0]!.text).toContain('# Step 2')
+  expect(now.length).toBe(2)
+  expect(now.some(h => h.path === first)).toBe(true)
+  const second = now.find(h => h.path !== first)!
+  expect(second.text).toContain('version: 2\n')
+  expect(second.text).toContain('# Step 2')
+  // One row: the newest version, saying an earlier one is kept.
   const list = (await run($, 'handoffs', 'list')).text
   expect(list).toContain('Step 2')
-  expect(list).toContain('idle · v2')
+  expect(list).toContain('idle · v2 · +1 earlier')
   expect(list).not.toContain('Step 1')
-  // The transcript says it replaced the last one.
+  // The transcript names the version.
   for (let i = 0; i < 50; i++) await new Promise(r => setTimeout(r, 0))
   const notes = session.appended().map((r: any) => r.message.content[0].text as string)
-  expect(notes.some(t => t.includes('written while idle, v2, replacing v1'))).toBe(true)
+  expect(notes.some(t => t.includes('written while idle, v2)'))).toBe(true)
 })
 
 test('a reply restarts the idle wait', async ($, on) => {
@@ -130,24 +132,42 @@ test('a reply restarts the idle wait', async ($, on) => {
   expect(handoffs().length).toBe(1)
 })
 
-test('a handoff asked for covers the stretch and is never replaced', async ($, on) => {
+test('a handoff asked for is its own: the idle one is still written, and neither is a version of the other', async ($, on) => {
   const { clock, handoffs } = await idleSession($, on)
   await reply($, 't1')
   await run($, 'handoff')
   await clock.advance(10 * MINUTE)
-  expect(handoffs().length).toBe(1)
-  // The next message comes a minute after the handoff.
-  await clock.advance(MINUTE)
-  await reply($, 't2')
-  await clock.advance(10 * MINUTE)
-  // The next message comes a minute after the handoff.
-  await clock.advance(MINUTE)
-  await reply($, 't3')
-  await clock.advance(10 * MINUTE)
   const texts = handoffs().map(h => h.text)
   expect(texts.length).toBe(2)
   expect(texts.filter(t => t.includes('trigger: asked\n')).length).toBe(1)
-  expect(texts.find(t => t.includes('trigger: idle\n'))).toContain('version: 2\n')
+  expect(texts.find(t => t.includes('trigger: idle\n'))).toContain('version: 1\n')
+  expect(texts.find(t => t.includes('trigger: asked\n'))).not.toContain('version:')
+  // Two rows in the list.
+  const list = (await run($, 'handoffs', 'list')).text
+  expect(list).toContain('asked')
+  expect(list).toContain('idle · v1')
+})
+
+test('only the newest five versions of a conversation’s automatic handoff are kept', async ($, on) => {
+  const { clock, handoffs } = await idleSession($, on)
+  for (let i = 1; i <= 7; i++) {
+    await reply($, `t${i}`)
+    await clock.advance(11 * MINUTE)
+  }
+  const versions = handoffs().map(h => Number(/version: (\d+)/.exec(h.text)?.[1])).sort((a, b) => a - b)
+  expect(versions).toEqual([3, 4, 5, 6, 7])
+})
+
+test('versions group under their newest: one row, the rest reached from it; asked and other sessions stay rows', () => {
+  const h = (name: string, writtenAt: number, trigger: 'idle' | 'expiry' | 'asked', sessionId: string) =>
+    ({ ...handoffFrom(`/d/${name}.md`, '# x'), writtenAt, trigger, sessionId, cwd: '/code/app' })
+  const list = [h('a1', 1, 'idle', 's1'), h('a2', 2, 'expiry', 's1'), h('a3', 3, 'idle', 's1'), h('ask', 4, 'asked', 's1'), h('b1', 5, 'idle', 's2')]
+  expect(latestVersions(list).map(x => x.name)).toEqual(['a3.md', 'ask.md', 'b1.md'])
+  expect(inScope(list, 'tree', '/code/app').map(x => x.name)).toEqual(['b1.md', 'ask.md', 'a3.md'])
+  expect(versionsOf(list, list[0]!).map(x => x.name)).toEqual(['a3.md', 'a2.md', 'a1.md'])
+  expect(versionsOf(list, list[3]!).map(x => x.name)).toEqual(['ask.md'])
+  expect(tagsOf(list[2]!, list)).toEqual(['idle', '+2 earlier', 'older'])
+  expect(staleVersions(list, 's1', 2).map(x => x.name)).toEqual(['a1.md'])
 })
 
 test('another conversation’s automatic handoff is left alone', async ($, on) => {
@@ -160,7 +180,7 @@ test('another conversation’s automatic handoff is left alone', async ($, on) =
   expect(disk.has(theirs)).toBe(true)
 })
 
-test('with idleHandoffMinutes 0 the expiry handoff is written, and the next one replaces it as v2', async ($, on) => {
+test('with idleHandoffMinutes 0 the expiry handoff is written, and the next one is its v2', async ($, on) => {
   const { clock, handoffs } = await idleSession($, on, { config: { idleHandoffMinutes: 0 } })
   await reply($, 't1')
   await clock.advance(10 * MINUTE)
@@ -170,8 +190,8 @@ test('with idleHandoffMinutes 0 the expiry handoff is written, and the next one 
   expect(handoffs()[0]!.text).toContain('trigger: expiry\n')
   await reply($, 't2')
   await clock.advance(56 * MINUTE)
-  expect(handoffs().length).toBe(1)
-  expect(handoffs()[0]!.text).toContain('version: 2\n')
+  expect(handoffs().length).toBe(2)
+  expect(handoffs().some(h => h.text.includes('version: 2\n'))).toBe(true)
 })
 
 test('keep-warm alone writes no idle handoff', async ($, on) => {

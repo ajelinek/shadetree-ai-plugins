@@ -88,10 +88,9 @@ test('handoff writes the handoff file before the cache expires', async ($, on) =
   engine(on, { config: { idleHandoffMinutes: 0 } })
   const written: string[] = []
   on('fs.write', () => ({ value: undefined }))
-  on('process.run', (_: unknown, e: any) => {
-    const to = e.argv[e.argv.length - 1]
-    if (e.argv[0] === 'mv' && to.includes('/handoffs/')) written.push(to)
-    return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  on('fs.rename', (_: unknown, e: any) => {
+    if (e.to.includes('/handoffs/')) written.push(e.to)
+    return { value: undefined }
   })
   on('model.fork', () => ({
     value: {
@@ -117,10 +116,9 @@ test('both keeps warm for its hours, writes one handoff, stays both, and keeps w
   engine(on, { config: { idleHandoffMinutes: 0 } })
   const written: string[] = []
   on('fs.write', () => ({ value: undefined }))
-  on('process.run', (_: unknown, e: any) => {
-    const to = e.argv[e.argv.length - 1]
-    if (e.argv[0] === 'mv' && to.includes('/handoffs/')) written.push(to)
-    return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  on('fs.rename', (_: unknown, e: any) => {
+    if (e.to.includes('/handoffs/')) written.push(e.to)
+    return { value: undefined }
   })
   const usage = { input_tokens: 5, output_tokens: 1, cache_read_input_tokens: 80_000, cache_creation_input_tokens: 0 }
   let pings = 0
@@ -260,12 +258,12 @@ const HOUR = 60 * MINUTE
 const SESSION = 'session-1'
 
 /** A reopened session after an app restart: a fresh engine over the store and transcript the last process left. */
-const CLOCKS = `${DATA}/clocks.json`
+const CLOCK = `${DATA}/clocks/${SESSION}.json`
 
-function reopened(on: any, past: { clocks?: Record<string, unknown>; messages?: unknown[]; mtimeMs?: number }) {
+function reopened(on: any, past: { clock?: unknown; messages?: unknown[]; mtimeMs?: number }) {
   const { logs } = engine(on, { fs: false })
   const disk = files(on, { id: SESSION })
-  if (past.clocks) disk.set(CLOCKS, JSON.stringify(past.clocks))
+  if (past.clock) disk.set(CLOCK, JSON.stringify(past.clock))
   on('session.messages', () => ({ value: past.messages ?? [] }))
   on('session.info', () => ({ value: { transcriptPath: '/projects/x/session-1.jsonl' } as any }))
   const stats: string[] = []
@@ -287,14 +285,15 @@ async function cacheText($: any): Promise<string | undefined> {
 
 test('after a restart, a remembered clock past its TTL shows the cache as cold', async ($, on) => {
   mock.clock(on, { now: HOUR + 30 * MINUTE })
-  reopened(on, { clocks: { [SESSION]: { at: 0, ttlMs: HOUR, isGuess: false } } })
+  reopened(on, { clock: { at: 0, ttlMs: HOUR, isGuess: false } })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   expect(await cacheText($)).toContain('cold 30m ago')
 })
 
 test('after a restart, a remembered clock within its TTL shows the exact time left', async ($, on) => {
   mock.clock(on, { now: 20 * MINUTE })
-  reopened(on, { clocks: { [SESSION]: { at: 0, ttlMs: HOUR, isGuess: false }, other: { at: 0, ttlMs: 5 * MINUTE, isGuess: false } } })
+  const { disk } = reopened(on, { clock: { at: 0, ttlMs: HOUR, isGuess: false } })
+  disk.set(`${DATA}/clocks/other.json`, JSON.stringify({ at: 0, ttlMs: 5 * MINUTE, isGuess: false }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const text = await cacheText($)
   expect(text).toContain('40m')
@@ -321,22 +320,22 @@ test('a reply remembers the cache clock under the session id', async ($, on) => 
   mock.clock(on, { now: 7 * MINUTE })
   const { disk } = reopened(on, {})
   await startWith($, on, WRITE_1H)
-  expect(JSON.parse(disk.get(CLOCKS)!)).toEqual({ [SESSION]: { at: 7 * MINUTE, ttlMs: HOUR, isGuess: false } })
+  expect(JSON.parse(disk.get(CLOCK)!)).toEqual({ at: 7 * MINUTE, ttlMs: HOUR, isGuess: false })
+  // Its own file: no other session's clock is read or rewritten for it.
+  expect([...disk.keys()].filter(k => k.includes('/clocks'))).toEqual([CLOCK])
 })
 
-test('a corrupt clocks.json is never written over, and says so once', async ($, on) => {
+test('a stored clock that does not read as one falls back to the estimate, and the next reply writes over it', async ($, on) => {
   mock.clock(on, { now: 7 * MINUTE })
-  const { disk, logs } = reopened(on, {})
-  disk.set(CLOCKS, '{"session-1": {"at": 0, ')
+  const { disk } = reopened(on, {})
+  disk.set(CLOCK, '{"at": 0, ')
   await startWith($, on, WRITE_1H)
-  await $.turn.complete({ reason: 'answer', answer: 'hi', durationMs: 1000, isAborted: false, turnId: 't2' })
-  expect(disk.get(CLOCKS)).toBe('{"session-1": {"at": 0, ')
-  expect(logs.filter(l => l.includes('clocks.json')).length).toBe(1)
+  expect(JSON.parse(disk.get(CLOCK)!)).toEqual({ at: 7 * MINUTE, ttlMs: HOUR, isGuess: false })
 })
 
 test('a keep-warm ping remembers the renewed cache clock', async ($, on) => {
   const clock = mock.clock(on, { now: 0 })
-  const { disk } = reopened(on, { clocks: { [SESSION]: { at: 0, ttlMs: HOUR, isGuess: false } } })
+  const { disk } = reopened(on, { clock: { at: 0, ttlMs: HOUR, isGuess: false } })
   on('model.fork', () => ({
     value: {
       isAnswered: true,
@@ -348,12 +347,12 @@ test('a keep-warm ping remembers the renewed cache clock', async ($, on) => {
   await pilot($, 'warm 2')
 
   await clock.advance(56 * MINUTE)
-  expect(JSON.parse(disk.get(CLOCKS)!)[SESSION]).toEqual({ at: 55 * MINUTE, ttlMs: HOUR, isGuess: false })
+  expect(JSON.parse(disk.get(CLOCK)!)).toEqual({ at: 55 * MINUTE, ttlMs: HOUR, isGuess: false })
 })
 
 test('the first send after a restart on a cold cache asks first', async ($, on) => {
   mock.clock(on, { now: HOUR + 23 * MINUTE })
-  reopened(on, { clocks: { [SESSION]: { at: 0, ttlMs: HOUR, isGuess: false } } })
+  reopened(on, { clock: { at: 0, ttlMs: HOUR, isGuess: false } })
   const asked = answerAsk(on, 'Send')
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   expect((await submit($)).drop).toBeUndefined()

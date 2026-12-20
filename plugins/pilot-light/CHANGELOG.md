@@ -4,7 +4,16 @@
 
 - Asking Claude in your own words to "write a handoff" now saves a pilot-light handoff, listed in `/handoffs`. pilot-light gives Claude a `write_handoff` tool (with an optional focus) and tells it not to write a handoff file of its own; before, Claude wrote a Markdown file into the repo that `/handoffs` never saw.
 - In Handoff and Both modes, a handoff is written once the conversation has sat idle for 10 minutes (`idleHandoffMinutes`; `0` turns it off), while the cache is still warm. A Mac that went to sleep before the cache expired used to leave no handoff at all.
-- Each conversation keeps one automatic handoff: a new idle or expiry handoff replaces the last one, with its version counted up in its frontmatter (`version: 2`). The list shows it as `idle · v2` and the transcript note says `v2, replacing v1`. Handoffs you ask for and those near a usage limit are kept.
+- A conversation's automatic handoffs are versions of one: each idle or expiry handoff counts up in its frontmatter (`version: 2`), the list shows them as one row (`idle · v3 · +2 earlier`), and **◂ Earlier** / **Later ▸** (`e` / `l`) step through them in the open document. The newest five are kept.
+- A handoff you ask for is its own thing: it is never a version, never removed, and the idle or expiry handoff is still written after it.
+- "This folder" is the repository, not the folder the session happens to be in. Claude changing directory used to hide every handoff written from the repository root, from the chip and from `/handoffs`; a handoff written in a worktree now lists under its repository too. Handoffs carry a `root` stamp for this; older ones are placed by their folder.
+- Fix: a `/clear` while a handoff was being written stamped it with the new conversation's id, whose first automatic handoff then replaced it.
+- Fix: a reply that began while a handoff was being written no longer counts as covered by it, so `✎ saved` and **Fresh from handoff** don't point at a handoff that misses it.
+- Fix: two rereads of the handoffs at once could leave the older list showing until the next handoff was written.
+- After `/resume`, the resumed conversation's cache clock comes back, so the gauge shows and a cold first message asks before sending.
+- After `/clear`, the new conversation gets its own handoff near a usage limit; before, one per window per process.
+- The handoff's task count reads the Task tools (`TaskCreate`, `TaskUpdate`), which took `TodoWrite`'s place.
+- Each session's cache clock is its own file in `state/clocks/` (was one shared `state/clocks.json`, where sessions overwrote each other's entries). Files are written with a rename instead of running `mv`, and temp files an interrupted write left behind are cleaned up. The old `clocks.json` is not read; delete it.
 - A handoff written, replaced or deleted by another session shows in the panel and on the chip within 30 seconds, instead of up to 5 minutes. Every handoff this session writes refreshes the list at once.
 - A keep-warm ping no longer counts as new conversation, so in Both mode a handoff already saved isn't written again when the window ends.
 - The band's chip follows the newest handoff under this folder, this session's own included, and moves as soon as one is written. It used to keep showing the handoff found at startup, and a handoff written before cache expiry wasn't picked up until the 5-minute reread.

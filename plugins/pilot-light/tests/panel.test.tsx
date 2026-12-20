@@ -307,3 +307,28 @@ test('/handoffs resume latest, with no list before it, takes the newest from thi
   await settle()
   expect(submitted.at(-1)).toContain(`${DIR}/handoff-a-auth-new.md`)
 })
+
+test('an automatic handoff’s versions are one row; Earlier and Later step through them, and Delete shows another version', async ($, on) => {
+  const { disk } = setup(on)
+  const version = (n: number, at: number) =>
+    `---\nslug: auto\nstatus: incomplete\ncwd: /code/app\nsessionId: s9\nwrittenAt: ${new Date(at).toISOString()}\ntrigger: idle\nversion: ${n}\n---\n# Auto v${n}\n`
+  disk.set(`${DIR}/handoff-v1-auto.md`, version(1, 9.1 * H))
+  disk.set(`${DIR}/handoff-v2-auto.md`, version(2, 9.5 * H))
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  await openPanel($, 'all')
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Button', key: `row-${DIR}/handoff-v2-auto.md` })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', key: `row-${DIR}/handoff-v1-auto.md` })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /idle · v2 · \+1 earlier/ })).toBeTruthy()
+  await ui.press({ key: `row-${DIR}/handoff-v2-auto.md` })
+  expect(await ui.find({ type: 'Text', text: /latest of 2 versions/ })).toBeTruthy()
+  await ui.press({ key: 'earlier' })
+  expect((await ui.find({ type: 'Markdown' }))?.text).toContain('# Auto v1')
+  expect(await ui.find({ type: 'Text', text: /earlier version \(2 of 2/ })).toBeTruthy()
+  await ui.press({ key: 'later' })
+  expect((await ui.find({ type: 'Markdown' }))?.text).toContain('# Auto v2')
+  await ui.press({ key: 'delete' })
+  expect(disk.has(`${DIR}/handoff-v2-auto.md`)).toBe(false)
+  expect((await ui.find({ type: 'Markdown' }))?.text).toContain('# Auto v1')
+  await ui.unmount()
+})

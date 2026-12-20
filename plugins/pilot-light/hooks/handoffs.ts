@@ -38,6 +38,8 @@ export function isUnder(path: string, dir: string): boolean {
 /** What pilot-light adds to a handoff's frontmatter as it writes it: where and when it came from. */
 export type Stamp = {
   cwd: string
+  /** The repository's root (its main checkout's, for a worktree), which scopes go by: `cwd` moves as the session changes folder. */
+  root?: string
   project?: string
   branch?: string
   sessionId: string
@@ -47,7 +49,7 @@ export type Stamp = {
   version?: number
 }
 
-const STAMP_KEYS = ['cwd', 'project', 'branch', 'sessionId', 'writtenAt', 'trigger', 'version'] as const
+const STAMP_KEYS = ['cwd', 'root', 'project', 'branch', 'sessionId', 'writtenAt', 'trigger', 'version'] as const
 
 /** The document with the stamp's fields last in its frontmatter (one made when it has none); stale stamp lines are replaced. */
 export function stamped(doc: string, stamp: Stamp, slug: string): string {
@@ -61,18 +63,43 @@ export function stamped(doc: string, stamp: Stamp, slug: string): string {
 const STATUSES: readonly SessionStatus[] = ['complete', 'incomplete', 'blocked']
 const TRIGGERS: readonly HandoffTrigger[] = ['expiry', 'idle', 'asked', 'limit']
 
-/** Whether a trigger writes an automatic handoff: one per conversation, each new one replacing the last. */
+/** Whether a trigger writes an automatic handoff: a conversation's are versions of one, listed as one row. */
 export function isAutomatic(t: HandoffTrigger | undefined): boolean {
   return t === 'expiry' || t === 'idle'
 }
 
-/** The automatic handoff `sessionId` wrote last, which its next automatic one replaces. */
-export function automaticOf(list: readonly Handoff[], sessionId: string): Handoff | undefined {
-  if (!sessionId) return undefined
-  return list.filter(h => h.sessionId === sessionId && isAutomatic(h.trigger)).sort((a, b) => b.writtenAt - a.writtenAt)[0]
+/** The automatic handoffs `sessionId` wrote, newest first: the versions of its one automatic handoff. */
+function automaticsOf(list: readonly Handoff[], sessionId: string | undefined): Handoff[] {
+  if (!sessionId) return []
+  return list.filter(h => h.sessionId === sessionId && isAutomatic(h.trigger)).sort((a, b) => b.writtenAt - a.writtenAt || b.name.localeCompare(a.name))
 }
 
-/** The version the next automatic handoff carries: one past the one it replaces (a file with none counts as 1). */
+/** The automatic handoff `sessionId` wrote last, which its next automatic one follows as a new version. */
+export function automaticOf(list: readonly Handoff[], sessionId: string): Handoff | undefined {
+  return automaticsOf(list, sessionId)[0]
+}
+
+/** How many versions of a conversation's automatic handoff are kept on disk. */
+export const VERSIONS_KEPT = 5
+
+/** The versions of `sessionId`'s automatic handoff past the newest `keep`: the ones a new version pushes out. */
+export function staleVersions(list: readonly Handoff[], sessionId: string, keep = VERSIONS_KEPT): Handoff[] {
+  return automaticsOf(list, sessionId).slice(keep)
+}
+
+/** Every kept version of the automatic handoff `h` is one of, newest first; just `h` for one asked for or near a limit. */
+export function versionsOf(list: readonly Handoff[], h: Handoff): Handoff[] {
+  if (!isAutomatic(h.trigger)) return [h]
+  const versions = automaticsOf(list, h.sessionId)
+  return versions.some(v => v.path === h.path) ? versions : [h]
+}
+
+/** The list with each conversation's automatic handoff as one row: its newest version. The others stay on disk, reached from that row. */
+export function latestVersions(list: readonly Handoff[]): Handoff[] {
+  return list.filter(h => versionsOf(list, h)[0]?.path === h.path)
+}
+
+/** The version the next automatic handoff carries: one past the last (a file with none counts as 1). */
 export function nextVersion(prior: Handoff | undefined): number {
   return prior ? (prior.version ?? 1) + 1 : 1
 }
@@ -96,7 +123,7 @@ export function handoffFrom(path: string, text: string): Handoff {
   const title = /^#\s+(.+)$/m.exec(body)?.[1]?.trim()
   const slug = fields.slug || name.replace(NAME_STAMP, '').replace(/\.md$/, '') || 'session'
   const h: Handoff = { path, name, slug, title: title || slug, status, writtenAt: writtenAtOf(fields, name) }
-  const pick = ['cwd', 'project', 'branch', 'sessionId', 'goal', 'lastStep', 'nextStep', 'reason'] as const
+  const pick = ['cwd', 'root', 'project', 'branch', 'sessionId', 'goal', 'lastStep', 'nextStep', 'reason'] as const
   for (const k of pick) if (fields[k]) h[k] = fields[k]
   const trigger = TRIGGERS.find(t => t === fields.trigger)
   if (trigger) h.trigger = trigger
@@ -106,24 +133,32 @@ export function handoffFrom(path: string, text: string): Handoff {
   return h
 }
 
-/** Whether `h` belongs in `scope`: folder is exactly this folder, tree adds everything under it, all is every handoff. */
-function isInScope(h: Handoff, scope: HandoffScope, cwd: string): boolean {
+/**
+ * Whether `h` belongs in `scope`, seen from `base` (this session's repository root, else its folder):
+ * folder is that place exactly, tree adds everything under it, all is every handoff. A handoff's place
+ * is its repository root when it has one, so one written from a subfolder or a worktree of this
+ * repository counts as this folder's; its `cwd` only says where in it the session stood.
+ */
+function isInScope(h: Handoff, scope: HandoffScope, base: string): boolean {
   if (scope === 'all') return true
-  if (h.cwd === undefined) return false
-  return scope === 'folder' ? h.cwd.replace(/[\\/]+$/, '') === cwd.replace(/[\\/]+$/, '') : isUnder(h.cwd, cwd)
+  const place = h.root ?? h.cwd
+  if (place === undefined) return false
+  if (scope === 'folder') return place.replace(/[\\/]+$/, '') === base.replace(/[\\/]+$/, '')
+  return isUnder(place, base) || (h.cwd !== undefined && isUnder(h.cwd, base))
 }
 
-/** The handoffs a scope shows, newest first. */
-export function inScope(list: readonly Handoff[], scope: HandoffScope, cwd: string): Handoff[] {
-  return list.filter(h => isInScope(h, scope, cwd)).sort((a, b) => b.writtenAt - a.writtenAt || b.name.localeCompare(a.name))
+/** The handoffs a scope shows, newest first, each conversation's automatic handoff as its newest version. */
+export function inScope(list: readonly Handoff[], scope: HandoffScope, base: string): Handoff[] {
+  return latestVersions(list).filter(h => isInScope(h, scope, base)).sort((a, b) => b.writtenAt - a.writtenAt || b.name.localeCompare(a.name))
 }
 
-/** How many handoffs each scope holds, for the scope buttons and the empty-state hints. */
-export function scopeCounts(list: readonly Handoff[], cwd: string): Record<HandoffScope, number> {
+/** How many rows each scope holds, for the scope buttons and the empty-state hints. */
+export function scopeCounts(list: readonly Handoff[], base: string): Record<HandoffScope, number> {
+  const rows = latestVersions(list)
   return {
-    folder: list.filter(h => isInScope(h, 'folder', cwd)).length,
-    tree: list.filter(h => isInScope(h, 'tree', cwd)).length,
-    all: list.length,
+    folder: rows.filter(h => isInScope(h, 'folder', base)).length,
+    tree: rows.filter(h => isInScope(h, 'tree', base)).length,
+    all: rows.length,
   }
 }
 
@@ -204,7 +239,7 @@ export function resumePrompt(path: string, message?: string): string {
 
 /** The transcript line that says a handoff was written, so it shows on every surface, a phone included. */
 export function writtenNote(path: string, why: HandoffTrigger, status?: string, version?: number): string {
-  const how = version && version > 1 ? `${triggerText(why)}, v${version}, replacing v${version - 1}` : triggerText(why)
+  const how = version && version > 1 ? `${triggerText(why)}, v${version}` : triggerText(why)
   return `✎ pilot-light: handoff saved (${how})${status ? `, status ${status}` : ''}: ${path} — /handoffs lists it; /handoffs resume latest picks it up in a fresh session.`
 }
 
@@ -220,10 +255,12 @@ export function triggerText(t: HandoffTrigger): string {
   return t === 'asked' ? 'written on request' : 'near a usage limit'
 }
 
-/** A row's tags: its trigger word, its version (`v3`), and older when a newer snapshot of its session exists. */
+/** A row's tags: its trigger word, its version (`v3`), how many earlier versions are kept (`+2 earlier`), and older when a newer snapshot of its session exists. */
 export function tagsOf(h: Handoff, list: readonly Handoff[]): string[] {
   const version = h.version ? `v${h.version}` : undefined
-  return [h.trigger ? triggerTag(h.trigger) : undefined, version, isOlderSnapshot(h, list) ? 'older' : undefined].filter((t): t is string => t !== undefined)
+  const versions = versionsOf(list, h)
+  const earlier = versions[0]?.path === h.path && versions.length > 1 ? `+${versions.length - 1} earlier` : undefined
+  return [h.trigger ? triggerTag(h.trigger) : undefined, version, earlier, isOlderSnapshot(h, list) ? 'older' : undefined].filter((t): t is string => t !== undefined)
 }
 
 /** The band chip's handoff: the newest under this folder, this session's own included, not the one resumed here. */

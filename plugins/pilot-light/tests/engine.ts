@@ -45,8 +45,8 @@ export const WRITE_1H = {
   ephemeral_5m_input_tokens: 0,
 }
 
-/** `env` is what `$.env.get` answers (default: HOME only); `config` is config.json's content (with the engine's own fs); `usage` replaces USAGE. */
-export type EngineOpts = { fs?: false; env?: Record<string, string>; config?: Record<string, unknown>; usage?: unknown }
+/** `cwd` is the folder the session stands in (the repository root, /code/app, by default); `env` is what `$.env.get` answers (default: HOME only); `config` is config.json's content (with the engine's own fs); `usage` replaces USAGE. */
+export type EngineOpts = { fs?: false; env?: Record<string, string>; config?: Record<string, unknown>; usage?: unknown; cwd?: string }
 
 export function engine(on: On, opts: EngineOpts = {}) {
   on('command.register', () => ({ value: { command: 'pilot' } }))
@@ -66,7 +66,7 @@ export function engine(on: On, opts: EngineOpts = {}) {
   const env = opts.env ?? { HOME }
   on('env.get', (_: unknown, e: any) => ({ value: env[e.name] }))
   on('vcs.detect', () => ({ vcs: 'git', root: '/code/app', mainRoot: null, revision: null, branch: 'main', defaultBranch: null, remote: null }))
-  on('session.cwd', () => ({ value: '/code/app' }))
+  on('session.cwd', () => ({ value: opts.cwd ?? '/code/app' }))
   if (opts.fs !== false) {
     const config = opts.config
     on('fs.exists', (_: unknown, e: any) => ({ value: Boolean(config) && e.path === CONFIG }))
@@ -87,14 +87,14 @@ export function engine(on: On, opts: EngineOpts = {}) {
 }
 
 /**
- * An in-memory disk for $.fs, keyed by path, with `rm` and `mv` answered over it. `writes` collects every
- * path written; `runs` every command run; a command `fail` picks answers exit 1 and does nothing.
+ * An in-memory disk for $.fs, keyed by path, with `rm` and renames answered over it. `writes` collects every
+ * path written; `runs` every command run, a rename among them as `mv from to`; one `fail` picks fails and does nothing.
  */
-export type FilesOpts = { id?: string; writes?: string[]; runs?: string[][]; fail?: (argv: readonly string[]) => boolean }
+export type FilesOpts = { id?: string | (() => string); writes?: string[]; runs?: string[][]; fail?: (argv: readonly string[]) => boolean }
 
 export function files(on: On, opts: FilesOpts = {}) {
   const id = opts.id ?? 'sess-1'
-  on('session.id', () => ({ value: id }))
+  on('session.id', () => ({ value: typeof id === 'function' ? id() : id }))
   const disk = new Map<string, string>()
   on('fs.write', (_: unknown, e: any) => {
     opts.writes?.push(e.path)
@@ -113,6 +113,17 @@ export function files(on: On, opts: FilesOpts = {}) {
     return { value: [...names].map(([name, kind]) => ({ name, kind, size: 1, mtimeMs: 0, isLink: false })) }
   })
   on('fs.read', (_: unknown, e: any) => ({ value: disk.get(e.path) ?? '' }))
+  on('fs.rename', (_: unknown, e: any) => {
+    const argv = ['mv', e.from, e.to]
+    opts.runs?.push(argv)
+    if (opts.fail?.(argv)) throw new Error('mv: denied')
+    moveOnDisk(disk, e.from, e.to)
+    return { value: undefined }
+  })
+  on('fs.remove', (_: unknown, e: any) => {
+    disk.delete(e.path)
+    return { value: undefined }
+  })
   on('process.run', (_: unknown, e: any) => {
     const argv: string[] = [...e.argv]
     opts.runs?.push(argv)

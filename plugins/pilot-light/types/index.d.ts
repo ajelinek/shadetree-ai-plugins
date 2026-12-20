@@ -30,7 +30,7 @@ export type Options = {
 
 /**
  * Why a handoff was written: the cache was about to expire, the conversation sat idle, the person asked,
- * or a usage limit was near. An expiry or idle handoff is automatic: the next one replaces it.
+ * or a usage limit was near. An expiry or idle handoff is automatic: the next one is its next version.
  */
 export type HandoffTrigger = 'expiry' | 'idle' | 'asked' | 'limit'
 
@@ -46,10 +46,12 @@ export type Mode = {
   pings: number
   tokensRead: number
   tokensWritten: number
-  /** The cache.at a handoff was written for, so one idle stretch writes one; a keep-warm ping carries it forward. */
+  /** The cache.at a handoff (of any kind) was written for; a keep-warm ping carries it forward. */
   handoffFor?: number
+  /** The cache.at an automatic handoff (idle, expiry) was written for, so one idle stretch writes one; a ping carries it forward. One asked for doesn't count. */
+  autoFor?: number
   handoffPath?: string
-  /** When handoffPath was written: one written since the cache's last touch covers the whole conversation. */
+  /** When handoffPath's fork began: one begun since the cache's last touch covers the whole conversation. */
   handoffAt?: number
   /** When the last keep-warm ping renewed the cache. */
   pingedAt?: number
@@ -83,12 +85,14 @@ export type Handoff = {
   writtenAt: number
   /** The folder it was written from; absent for a file with no stamp (folder unknown). */
   cwd?: string
+  /** Its repository's root (the main checkout's, for a worktree), which scopes go by; absent outside a repository and in older files. */
+  root?: string
   project?: string
   branch?: string
   sessionId?: string
   /** Written before the cache expired, while idle, when asked, or near a usage limit. */
   trigger?: HandoffTrigger
-  /** An automatic handoff's version: 1 for its conversation's first, one more each time a newer one replaces it. */
+  /** An automatic handoff's version: 1 for its conversation's first, one more for each after it. The newest few are kept and listed as one row. */
   version?: number
   /** Why the status (the model's own line). */
   reason?: string

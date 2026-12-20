@@ -16,6 +16,7 @@ import {
   summaryParts,
   tagsOf,
   triggerText,
+  versionsOf,
 } from './handoffs'
 
 export type PaneElements = ReturnType<EngineInterface['ui']['resolve']>
@@ -235,6 +236,22 @@ function field(els: PaneElements, key: string, label: string, value: string | un
   )
 }
 
+/** An automatic handoff's kept versions: which one this is, and a step to the one before or after it. Nothing with one version. */
+function versionNav({ els, act }: Kit, item: Handoff, versions: Handoff[]) {
+  if (versions.length < 2) return null
+  const { Box, Text, Button } = els
+  const at = versions.findIndex(v => v.path === item.path)
+  const later = at > 0 ? versions[at - 1] : undefined
+  const earlier = versions[at + 1]
+  return (
+    <Box key="versions" flexDirection="row" flexWrap="wrap" columnGap={1}>
+      <Text key="which" color={at === 0 ? 'subtle' : 'warning'}>{at === 0 ? `latest of ${versions.length} versions` : `earlier version (${at + 1} of ${versions.length}, newest first)`}</Text>
+      {earlier && <Button key="earlier" hotkey="e" onPress={() => act.setView({ openPath: earlier.path })}>◂ Earlier</Button>}
+      {later && <Button key="later" hotkey="l" onPress={() => act.setView({ openPath: later.path })}>Later ▸</Button>}
+    </Box>
+  )
+}
+
 /** Back, position, prev / next on the left; close on the right. */
 function docNav({ els, act }: Kit, d: PaneData, nav: { at: number; prev?: Handoff; next?: Handoff }) {
   const { Box, Text, Button } = els
@@ -257,7 +274,10 @@ function paneDoc(k: Kit, d: PaneData & { item: Handoff; text: string }) {
   const { els, act } = k
   const { Box, Text, Button, Markdown } = els
   const { item, list, layout } = d
-  const at = list.findIndex(h => h.path === item.path)
+  const versions = versionsOf(d.all, item)
+  // An earlier version isn't a row of its own: it sits where its latest one does.
+  const at = list.findIndex(h => h.path === (versions[0] ?? item).path)
+  const isLatest = versions[0]?.path === item.path
   const prev = at > 0 ? list[at - 1] : undefined
   const next = at >= 0 ? list[at + 1] : undefined
   const meta = [`${statusMark(item.status)} ${item.status}`, `${duration(d.now - item.writtenAt)} ago`, item.trigger ? triggerText(item.trigger) : undefined, item.version ? `v${item.version}` : undefined]
@@ -270,11 +290,12 @@ function paneDoc(k: Kit, d: PaneData & { item: Handoff; text: string }) {
       <Text key="meta" color={statusColor(item.status)}>{meta}</Text>
       <Text key="title" bold>{item.title}</Text>
       <Text key="where" color="suggestion">{where}</Text>
-      {isOlderSnapshot(item, d.all) && <Text key="older" color="warning">older snapshot: its session wrote a newer one</Text>}
+      {versionNav(k, item, versions)}
+      {isLatest && isOlderSnapshot(item, d.all) && <Text key="older" color="warning">older snapshot: its session wrote a newer one</Text>}
       <Box key="actions" flexDirection="row" flexWrap="wrap" columnGap={1}>
         <Button key="resume" hotkey="r" variant="primary" autoFocus onPress={() => act.resume(item)}>Resume</Button>
         <Button key="copy" hotkey="c" onPress={() => act.copy(item)}>Copy path</Button>
-        <Button key="delete" hotkey="d" onPress={() => act.remove(item, next ?? prev)}>Delete</Button>
+        <Button key="delete" hotkey="d" onPress={() => act.remove(item, versions.find(v => v.path !== item.path) ?? next ?? prev)}>Delete</Button>
         <Button key="help" hotkey="h" onPress={() => act.setView({ isHelpOpen: true })}>Help</Button>
       </Box>
       {field(els, 'goal', 'Goal', item.goal)}
@@ -302,6 +323,7 @@ const HELP_DOC: readonly (readonly [string, string])[] = [
   ['c', 'copy its path'],
   ['d', 'delete it'],
   ['n p', 'next / previous'],
+  ['e l', 'earlier / later version'],
   ['b', 'back to the list'],
 ]
 const HELP_STATUS: readonly (readonly [SessionStatus, string])[] = [
@@ -313,7 +335,8 @@ const HELP_STATUS: readonly (readonly [SessionStatus, string])[] = [
 const HELP_TAGS: readonly (readonly [string, string])[] = [
   ['cache', 'written before the prompt cache expired'],
   ['idle', 'written after the conversation sat idle (idleHandoffMinutes)'],
-  ['v2', 'an automatic (cache or idle) handoff rewritten: each replaces its last'],
+  ['v2', 'an automatic (cache or idle) handoff, written again: its versions share one row'],
+  ['+2', 'earlier versions kept (the newest 5); e and l step through them'],
   ['asked', 'written on request (/handoff, w, ✎ H on the band)'],
   ['limit', 'written near a 5-hour or 7-day limit'],
   ['older', 'its session wrote a newer one'],

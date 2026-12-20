@@ -32,9 +32,6 @@ export function ttlFrom(u: TurnUsage | null, prev: CacheClock | null, isSubscrip
   return { ttlMs: isSubscription ? HOUR : 5 * MINUTE, isGuess: true }
 }
 
-/** How many sessions' cache clocks the store remembers across restarts. */
-export const CLOCK_LIMIT = 100
-
 /** A stored value as a CacheClock, or null when it isn't one. */
 export function clockFrom(value: unknown): CacheClock | null {
   if (typeof value !== 'object' || value === null) return null
@@ -42,24 +39,6 @@ export function clockFrom(value: unknown): CacheClock | null {
   const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
   if (!isNumber(at) || !isNumber(ttlMs) || typeof isGuess !== 'boolean') return null
   return { at, ttlMs, isGuess }
-}
-
-/** The clock a stored `{ [sessionId]: CacheClock }` map holds for `id`, or null. */
-export function storedClock(map: unknown, id: string): CacheClock | null {
-  return clockFrom(entriesOf(map).find(([key]) => key === id)?.[1])
-}
-
-/** The stored map with `id` set to `clock`, keeping only the CLOCK_LIMIT newest valid clocks. */
-export function rememberClock(map: unknown, id: string, clock: CacheClock): Record<string, CacheClock> {
-  const clocks = entriesOf(map)
-    .filter(([key]) => key !== id)
-    .flatMap(([key, value]): [string, CacheClock][] => {
-      const c = clockFrom(value)
-      return c ? [[key, c]] : []
-    })
-  clocks.push([id, clock])
-  clocks.sort((a, b) => b[1].at - a[1].at)
-  return Object.fromEntries(clocks.slice(0, CLOCK_LIMIT))
 }
 
 /** When the mode should next act, or undefined when there's nothing to do. */
@@ -72,11 +51,12 @@ export function dueAt(m: Mode, c: CacheClock, now: number): number | undefined {
 }
 
 /**
- * This idle stretch's handoff is written and it was all the mode had left to do: nothing more
- * until the next reply moves the cache clock. The mode itself never changes for it.
+ * This idle stretch's automatic handoff is written and it was all the mode had left to do: nothing
+ * more until the next reply moves the cache clock. The mode itself never changes for it. A handoff
+ * the person asked for is its own thing and doesn't stand in for it.
  */
 export function isHandoffSaved(m: Mode, c: CacheClock, now: number): boolean {
-  if (m.handoffFor !== c.at) return false
+  if (m.autoFor !== c.at) return false
   return m.kind === 'handoff' || (m.kind === 'both' && isWindowOver(m, now))
 }
 
@@ -279,10 +259,6 @@ export function coldText(check: { coldForMs: number; tokens: number }, handoffPa
   return `${head}${tail}`
 }
 
-function entriesOf(map: unknown): [string, unknown][] {
-  return typeof map === 'object' && map !== null && !Array.isArray(map) ? Object.entries(map) : []
-}
-
 const WINDOW_MS: Record<LimitKind, number> = { five: 5 * HOUR, seven: 7 * 24 * HOUR }
 const LIMIT_NAME: Record<LimitKind, string> = { five: '5-hour', seven: '7-day' }
 
@@ -320,7 +296,7 @@ export function limitText(u: Usage, kinds: readonly LimitKind[]): string {
 }
 
 /**
- * Whether the last handoff covers the whole conversation: written since the cache's last touch, or
+ * Whether the last handoff covers the whole conversation: begun since the cache's last touch, or
  * for it (`handoffFor`, which a keep-warm ping carries forward, as a ping adds nothing to the conversation).
  */
 export function isCovered(m: Mode, c: CacheClock): boolean {
@@ -333,12 +309,13 @@ export function savedHandoff(m: Mode, c: CacheClock | null): string | undefined 
 }
 
 /**
- * Whether an idle handoff is due now: a mode that writes handoffs (Handoff, Both), no handoff yet
- * that covers the conversation, and the cache still warm (a Mac that slept past expiry writes none).
+ * Whether an idle handoff is due now: a mode that writes handoffs (Handoff, Both), no automatic
+ * handoff yet for this stretch (one asked for doesn't count), and the cache still warm (a Mac that
+ * slept past expiry writes none).
  */
 export function isIdleDue(m: Mode, c: CacheClock | null, now: number): boolean {
   if (!c || (m.kind !== 'handoff' && m.kind !== 'both')) return false
-  return !isCovered(m, c) && now < c.at + c.ttlMs
+  return m.autoFor !== c.at && now < c.at + c.ttlMs
 }
 
 /** What a due timer does: nothing (off, or no reply yet), stop (expired, window over), write the expiry handoff, or ping. */

@@ -49,16 +49,29 @@ async function monthFiles($: EngineInterface, dir: string): Promise<Handoff[]> {
   return out
 }
 
-/** Every handoff file, read into the `handoffs` atom. Fail open: none on any error. */
-export async function loadHandoffs($: EngineInterface): Promise<void> {
+/** The reads asked for so far, one after another. */
+let loading: Promise<void> = Promise.resolve()
+
+/**
+ * Every handoff file, read into the `handoffs` atom. Reads run one at a time in the order asked, so
+ * an earlier one never finishes last and puts an older list back. Fail open: none on any error.
+ */
+export function loadHandoffs($: EngineInterface): Promise<void> {
+  loading = loading.then(() => readHandoffs($)).catch(() => undefined)
+  return loading
+}
+
+async function readHandoffs($: EngineInterface): Promise<void> {
   const out: Handoff[] = []
   try {
     const root = handoffsRoot(await dataDir($))
+    // The stamp first: a file written while this reads leaves it behind, so the next check rereads.
+    const stamp = await folderStamp($, root).catch(() => '')
     const months = (await $.fs.exists(root)) ? await $.fs.list(root) : []
     for (const month of months) {
       if (month.kind === 'dir') out.push(...(await monthFiles($, join(root, month.name))))
     }
-    lastStamp = await folderStamp($, root).catch(() => '')
+    lastStamp = stamp
   } catch (err) {
     logNote($, `pilot-light: handoffs not read (${messageOf(err)})`)
   }
@@ -95,11 +108,28 @@ export function allHandoffs($: EngineInterface): Promise<Handoff[]> {
   return read($, handoffs)
 }
 
+/** The folder a base was last worked out for. */
+let baseSeen: { cwd: string; base: string } | undefined
+
+/**
+ * Where "this folder" is for the scopes and the chip: the repository's root (its main checkout's,
+ * from a worktree), else the session's folder. The session's folder moves as Claude changes
+ * directory, so scoping by it alone hid handoffs written from the root once the session sat below it.
+ */
+export async function baseDir($: EngineInterface): Promise<string> {
+  const cwd = await $.session.cwd()
+  if (baseSeen?.cwd === cwd) return baseSeen.base
+  const copy = await $.vcs.detect({ path: cwd }).catch(() => null)
+  const base = copy?.mainRoot ?? copy?.root ?? cwd
+  baseSeen = { cwd, base }
+  return base
+}
+
 /** The band chip's handoff. */
 export async function chipNow($: EngineInterface): Promise<Handoff | undefined> {
   const list = await read($, handoffs)
   if (list.length === 0) return undefined
-  return chipOf(list, await $.session.cwd(), await read($, resumed))
+  return chipOf(list, await baseDir($), await read($, resumed))
 }
 
 /** Opens the panel: in This folder + subfolders, or on one document (the chip). Escape or q closes it. */
@@ -156,9 +186,9 @@ export function transcriptNote($: EngineInterface, text: string): void {
 /** The handoffs a text list shows (and `resume <n>` numbers): in scope, matching, newest first. */
 async function listed($: EngineInterface, scope: HandoffScope, query: string): Promise<Handoff[]> {
   await loadHandoffs($)
-  const cwd = await $.session.cwd()
+  const base = await baseDir($)
   const home = await $.env.get('HOME')
-  return inScope(await read($, handoffs), scope, cwd).filter(h => matchesQuery(h, query, cwd, home))
+  return inScope(await read($, handoffs), scope, base).filter(h => matchesQuery(h, query, base, home))
 }
 
 /** The last text list's paths, so `/handoffs resume 2` means the second row the person saw. */
@@ -168,7 +198,7 @@ let lastListed: string[] = []
 async function handoffsText($: EngineInterface, scope: HandoffScope, query: string): Promise<{ text: string; list: Handoff[] }> {
   const list = await listed($, scope, query)
   lastListed = list.map(h => h.path)
-  const text = listText(list, await read($, handoffs), { scope, query, cwd: await $.session.cwd(), home: await $.env.get('HOME'), now: await $.clock.now() })
+  const text = listText(list, await read($, handoffs), { scope, query, cwd: await baseDir($), home: await $.env.get('HOME'), now: await $.clock.now() })
   return { text, list }
 }
 
@@ -244,6 +274,6 @@ export async function renderPane($: EngineInterface, els: PaneElements, at: { wi
     copy: h => void copyPath($, h, at.surface),
     remove: (h, then) => void deleteHandoff($, h, then),
   }
-  const input = { all, v, cwd: await $.session.cwd(), home: await $.env.get('HOME'), now: await $.clock.now(), width: at.width }
+  const input = { all, v, cwd: await baseDir($), home: await $.env.get('HOME'), now: await $.clock.now(), width: at.width }
   return paneTree(els, { ...input, doc: open && text !== null ? { item: open, text } : undefined }, act)
 }

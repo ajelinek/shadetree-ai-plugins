@@ -83,7 +83,7 @@ A handoff is a Markdown file a fresh session can pick up from: the goal, what is
 
 Write one with **✎ H** on the band, **✎ Write** in the panel, or `/handoff [focus]`, or just ask Claude to write one (it calls pilot-light's `write_handoff` tool), or let Handoff mode write one for you.
 
-**While idle.** In Handoff and Both modes, a handoff is written once the conversation has sat idle for **10 minutes** (`idleHandoffMinutes`). The cache is still warm then, so it costs little, and a Mac that goes to sleep overnight still leaves one behind. If the Mac sleeps before the wait is up, nothing is written, so keep the wait shorter than its sleep timer (System Settings → Battery, or `pmset -g`). `/pilot set idleHandoffMinutes 0` turns it off, leaving only the handoff before expiry. Each conversation keeps one automatic handoff: the next idle or expiry handoff replaces it and counts up its version (`v2`, `v3`). Handoffs you ask for and those near a usage limit are never replaced. Nothing is written on `/clear` or when a session ends. Each handoff leaves a dim line in the transcript with its path, so you can see it was written even from your phone.
+**While idle.** In Handoff and Both modes, a handoff is written once the conversation has sat idle for **10 minutes** (`idleHandoffMinutes`). The cache is still warm then, so it costs little, and a Mac that goes to sleep overnight still leaves one behind. If the Mac sleeps before the wait is up, nothing is written, so keep the wait shorter than its sleep timer (System Settings → Battery, or `pmset -g`). `/pilot set idleHandoffMinutes 0` turns it off, leaving only the handoff before expiry. A conversation's automatic handoffs are versions of one handoff: each idle or expiry handoff counts up (`v2`, `v3`), the list shows them as one row, and the newest five are kept on disk. A handoff you ask for is separate: it is never a version, never removed, and the automatic one is still written after it. Handoffs near a usage limit are kept the same way. Nothing is written on `/clear` or when a session ends. Each handoff leaves a dim line in the transcript with its path, so you can see it was written even from your phone.
 
 **Near a usage limit.** On a subscription, when the 5-hour or weekly limit reaches **98%** (`limitHandoff`), pilot-light writes a handoff on its own, whatever the mode, so the work can continue after the limit resets. It writes at most one per limit window, at the end of the turn. Leave some room: a turn that reaches 100% stops before the handoff can be written. `/pilot set limitHandoff 0` turns this off.
 
@@ -96,7 +96,7 @@ Write one with **✎ H** on the band, **✎ Write** in the panel, or `/handoff [
 | Key | In the list |
 |---|---|
 | `1`–`9` | Open that row |
-| `t` / `s` / `a` | **This folder** only / this folder **+ Subfolders** (the default) / **All** folders |
+| `t` / `s` / `a` | **This folder** only / this folder **+ Subfolders** (the default) / **All** folders. In a repository, "this folder" is the whole repository, its worktrees included, wherever in it the session is working |
 | `f` | **Find**: filters as you type on title, goal, next step, reason, folder, branch, project, status or tag |
 | `x` | Clear the find |
 | `w` | Write a handoff now |
@@ -110,8 +110,9 @@ Open a row to read the whole handoff. From there:
 - **Copy path** (`c`) copies the file's path.
 - **Delete** (`d`) removes the file at once. It does not go to the Trash.
 - **◂ Prev** / **Next ▸** (`p` / `n`) step through the list, and **← Back** (`b`) returns to it.
+- **◂ Earlier** / **Later ▸** (`e` / `l`) step through an automatic handoff's kept versions.
 
-Statuses: ✅ complete, 🚧 incomplete, ⛔ blocked, ❔ unknown. Tags: `cache` (written before the cache expired), `idle` (written after the conversation sat idle), `v2` (an automatic handoff's version: it replaced v1), `asked` (on request), `limit` (near a usage limit), `older` (its session wrote a newer one).
+Statuses: ✅ complete, 🚧 incomplete, ⛔ blocked, ❔ unknown. Tags: `cache` (written before the cache expired), `idle` (written after the conversation sat idle), `v2` (an automatic handoff's version), `+2 earlier` (that many earlier versions are kept under this row), `asked` (on request), `limit` (near a usage limit), `older` (its session wrote a newer one).
 
 The newest handoff under this folder, from this session or another, shows as a chip on the band's second line (`↩ 2h · auth-refresh 🚧`) and opens in the panel. It moves to each new handoff as soon as it is written. A handoff another session writes, replaces or deletes shows within 30 seconds.
 
@@ -133,7 +134,7 @@ The panel draws only in the terminal and the desktop app. Elsewhere, handoffs co
 | `cacheTaxTokens` | number | `20000` | Only check cold sends whose context is at least this many tokens |
 | `defaultMode` | `off`, `warm`, `handoff`, `both` | `off` | The mode each session starts in |
 | `limitHandoff` | 0–100 | `98` | Write a handoff when the 5-hour or weekly limit reaches this % used; `0` turns it off |
-| `idleHandoffMinutes` | 0–55 | `10` | In Handoff and Both modes, write a handoff after this many idle minutes, replacing the conversation's last automatic one; `0` turns it off |
+| `idleHandoffMinutes` | 0–55 | `10` | In Handoff and Both modes, write a handoff after this many idle minutes, as the next version of the conversation's automatic handoff; `0` turns it off |
 
 ## Needs the 1-hour cache
 
@@ -155,7 +156,7 @@ Everything pilot-light keeps is in `~/.ai-shared-state/pilot-light/` (`/pilot se
 
 - `config.json`: your settings
 - `state/handoffs/`: one Markdown file per handoff, grouped by month
-- `state/clocks.json`: each session's cache clock
+- `state/clocks/`: each session's cache clock, one small file per session, removed two weeks after its last reply
 
 The handoffs are plain Markdown with a header, so you can search them with any tool. A file pilot-light cannot read is never written over; it logs it once and leaves it for you to fix or remove.
 
