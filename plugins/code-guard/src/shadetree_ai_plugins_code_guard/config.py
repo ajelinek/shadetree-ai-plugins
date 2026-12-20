@@ -189,14 +189,22 @@ def load_config(root: Path, env: dict[str, str] | None = None) -> tuple[dict[str
     return cfg, warnings
 
 
+def override_key(cfg: dict[str, Any], rel_path: str) -> tuple[str, int | None]:
+    """All `effective` reads of a path: its language and the index of its first matching
+    `paths` rule (None if none), so files with the same key share one effective config."""
+    for index, block in enumerate(cfg.get("paths") or []):
+        if isinstance(block, dict) and matches(rel_path, [block.get("glob", "")]):
+            return language_of(rel_path), index
+    return language_of(rel_path), None
+
+
 def effective(cfg: dict[str, Any], rel_path: str) -> dict[str, Any]:
-    """Apply the per-language override, then the first matching `[[paths]]` block."""
+    """Apply the per-language override, then the first matching `paths` rule."""
+    lang_name, index = override_key(cfg, rel_path)
     out = copy.deepcopy(cfg)
-    lang = (cfg.get("languages") or {}).get(language_of(rel_path))
+    lang = (cfg.get("languages") or {}).get(lang_name)
     if isinstance(lang, dict):
         out = deep_merge(out, lang)
-    for block in cfg.get("paths") or []:
-        if isinstance(block, dict) and matches(rel_path, [block.get("glob", "")]):
-            out = deep_merge(out, {k: v for k, v in block.items() if k != "glob"})
-            break
+    if index is not None:
+        out = deep_merge(out, {k: v for k, v in cfg["paths"][index].items() if k != "glob"})
     return out

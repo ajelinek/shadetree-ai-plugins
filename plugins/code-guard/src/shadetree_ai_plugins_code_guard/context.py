@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .config import effective, language_of
+from .config import effective, language_of, override_key
 from .pathglob import matches
 
 
@@ -15,6 +15,9 @@ class Context:
     root: Path
     cfg: dict[str, Any]
     warnings: list[str] = field(default_factory=list)
+    _eff: dict[tuple[str, int | None], dict[str, Any]] = field(
+        default_factory=dict, init=False, repr=False
+    )
 
     def rel(self, path: Path) -> str | None:
         """Posix path relative to the project root, or None if outside it."""
@@ -24,8 +27,14 @@ class Context:
             return None
 
     def eff(self, path: Path) -> dict[str, Any]:
+        """The effective config for `path`, cached per language and `paths` rule. Read-only:
+        files that share a language and rule share the returned dict."""
         rel = self.rel(path)
-        return effective(self.cfg, rel if rel is not None else path.name)
+        rel = rel if rel is not None else path.name
+        key = override_key(self.cfg, rel)
+        if key not in self._eff:
+            self._eff[key] = effective(self.cfg, rel)
+        return self._eff[key]
 
     def in_scope(self, path: Path) -> bool:
         rel = self.rel(path)

@@ -53,7 +53,8 @@ Layers, later wins: plugin defaults, user
 
 - `level`: `off` | `info` | `warn` | `strict`.
 - `scope.exclude` replaces the default list; keep the defaults you want.
-- `languages.<lang>`: per-language override. `paths`: the first block whose `glob` matches wins.
+- `languages.<lang>`: per-language override. `paths`: the first block whose `glob` matches wins
+  (one `glob` per block).
 - `actions` overrides the level preset per severity: `none` | `log` | `context` | `block`.
 - `checks.complexity.nloc` is function length and `file_nloc` whole-file length, in non-comment
   lines; `nesting` and `cognitive` are off by default.
@@ -66,7 +67,26 @@ Layers, later wins: plugin defaults, user
 Levels map severity to action: `off` nothing; `info` warnings logged, errors told to Claude;
 `warn` both told to Claude; `strict` errors block (Claude must address them).
 
-Test files are checked with the same limits as source. Exclude them via `scope.exclude` if wanted.
+Test files are checked with the same limits as source. A `paths` rule gives matching files
+their own settings; any check key works in one, duplication's included. Three common choices for
+tests:
+
+```json
+"paths": [
+  { "glob": "**/*.test.*", "level": "off" },
+  { "glob": "tests/**", "checks": { "duplication": { "enabled": false } } },
+  { "glob": "**/*.spec.*", "checks": { "duplication": { "min_lines": 20, "error_lines": 60 },
+                                       "complexity": { "nloc": { "warn": 100, "error": 200 } } } }
+]
+```
+
+`level: off` skips every check for the file; `duplication.enabled: false` skips only that one and
+also leaves the file out of what other files are compared against; thresholds raise or lower
+the limits. A duplicate is judged by the settings of the touched file it is reported in, so a
+source file copying a test file still uses the source limits. `compare_scope` and
+`max_project_files` are per run and only read at the top level. Set the list in one command
+(`set project paths '<json list>'`); it replaces the whole list. `scope.exclude` also skips files,
+for every check.
 Full key list with defaults: `../../src/shadetree_ai_plugins_code_guard/defaults.json`.
 
 ## Running the command

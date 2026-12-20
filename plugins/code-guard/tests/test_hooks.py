@@ -181,6 +181,119 @@ def test_duplication_ignore_marker_and_disabled(project):
     assert stop({"session_id": "s", "cwd": str(project)}) is None
 
 
+TESTS_OFF = {"paths": [{"glob": "**/*.test.*", "checks": {"duplication": {"enabled": False}}}]}
+
+
+def duplication_text(out) -> str:
+    """The stop report's duplication lines ('... match <file>:...'), or '' if none."""
+    text = (out or {}).get("systemMessage", "") + (out or {}).get("reason", "")
+    return "\n".join(line for line in text.splitlines() if " match " in line)
+
+
+@pytest.mark.parametrize("compare_scope", ["project", "touched"])
+def test_path_rule_turns_duplication_off_for_matching_files(project, compare_scope):
+    low = {"complexity": {"ccn": {"warn": 3, "error": 99}}}
+    dup = {"duplication": {"compare_scope": compare_scope}}
+    configure(project, {**TESTS_OFF, "checks": {**low, **dup}})
+    (project / "a.js").write_text("// a\n" + BLOCK + "export const a = 1;\n")
+    commit_all(project)
+    (project / "b.test.js").write_text(BRANCHY + BLOCK)
+    # The test file itself: no duplication finding, but complexity still runs on it.
+    out = post_edit(edit_payload(project, "b.test.js"))
+    assert "tangled" in out["hookSpecificOutput"]["additionalContext"]
+    if compare_scope == "touched":
+        post_edit(edit_payload(project, "a.js"))
+    # A touched source file is not flagged for matching the excluded test file.
+    assert duplication_text(stop({"session_id": "s", "cwd": str(project)})) == ""
+
+
+@pytest.mark.parametrize("compare_scope", ["project", "touched"])
+def test_path_rule_leaves_unmatched_files_checked(project, compare_scope):
+    configure(project, {**TESTS_OFF, "checks": {"duplication": {"compare_scope": compare_scope}}})
+    dup_project(project)
+    (project / "c.test.js").write_text(BLOCK)
+    commit_all(project)
+    post_edit(edit_payload(project, "b.js"))
+    if compare_scope == "touched":
+        post_edit(edit_payload(project, "a.js"))
+        post_edit(edit_payload(project, "c.test.js"))
+    found = duplication_text(stop({"session_id": "s", "cwd": str(project)}))
+    assert "match a.js" in found or "match b.js" in found
+    assert "c.test.js" not in found
+
+
+def test_global_duplication_off_wins_over_path_rules(project):
+    rules = [{"glob": "**/*.test.*", "checks": {"duplication": {"enabled": True}}}]
+    configure(project, {"paths": rules, "checks": {"duplication": {"enabled": False}}})
+    dup_project(project)
+    (project / "c.test.js").write_text(BLOCK)
+    commit_all(project)
+    post_edit(edit_payload(project, "b.js"))
+    post_edit(edit_payload(project, "c.test.js"))
+    assert duplication_text(stop({"session_id": "s", "cwd": str(project)})) == ""
+
+
+def test_path_rule_thresholds_apply_to_the_matching_file(project):
+    rule = {"glob": "**/*.test.*", "checks": {"duplication": {"min_lines": 20}}}
+    configure(project, {"paths": [rule]})
+    dup_project(project)  # a.js and b.js share a 12-line block
+    (project / "c.test.js").write_text(BLOCK)
+    commit_all(project)
+    post_edit(edit_payload(project, "c.test.js"))
+    assert duplication_text(end_turn(project)) == ""  # 12 lines is under the test's 20
+    post_edit(edit_payload(project, "b.js"))
+    assert "match" in duplication_text(end_turn(project))  # b.js keeps the default 6
+
+
+def test_path_rule_can_lower_a_threshold_below_the_top_level(project):
+    rule = {"glob": "b.js", "checks": {"duplication": {"min_lines": 6}}}
+    configure(project, {"paths": [rule], "checks": {"duplication": {"min_lines": 50}}})
+    dup_project(project)
+    commit_all(project)
+    post_edit(edit_payload(project, "b.js"))
+    assert "match a.js" in duplication_text(end_turn(project))
+    post_edit(edit_payload(project, "a.js"))
+    assert duplication_text(end_turn(project)) == ""  # a.js keeps the top-level 50
+
+
+def test_path_rule_error_lines_decides_severity(project):
+    rule = {"glob": "**/*.test.*", "checks": {"duplication": {"error_lines": 100}}}
+    configure(
+        project,
+        {"level": "strict", "paths": [rule], "checks": {"duplication": {"error_lines": 5}}},
+    )
+    dup_project(project)
+    (project / "c.test.js").write_text(BLOCK)
+    commit_all(project)
+    post_edit(edit_payload(project, "c.test.js"))
+    out = end_turn(project)
+    assert "decision" not in out and "match" in duplication_text(out)  # warn, not block
+    post_edit(edit_payload(project, "b.js"))
+    assert end_turn(project)["decision"] == "block"
+
+
+def test_both_touched_files_report_by_their_own_settings(project):
+    rule = {"glob": "**/*.test.*", "checks": {"duplication": {"min_lines": 20}}}
+    configure(project, {"paths": [rule]})
+    (project / "a.test.js").write_text(BLOCK)
+    (project / "b.js").write_text("// b\n" + BLOCK)
+    commit_all(project)
+    post_edit(edit_payload(project, "a.test.js"))
+    post_edit(edit_payload(project, "b.js"))
+    # a.test.js sorts first but its 20-line minimum hides the match, so b.js must report it.
+    assert "match a.test.js" in duplication_text(end_turn(project))
+
+
+def test_path_rule_level_off_skips_every_check(project):
+    rule = {"glob": "**/*.test.*", "level": "off"}
+    configure(project, {"paths": [rule], "checks": {"complexity": {"ccn": {"warn": 3}}}})
+    (project / "a.js").write_text("// a\n" + BLOCK)
+    commit_all(project)
+    (project / "b.test.js").write_text(BRANCHY + BLOCK)
+    assert post_edit(edit_payload(project, "b.test.js")) is None
+    assert duplication_text(end_turn(project)) == ""
+
+
 def test_log_file_written(project):
     configure(
         project,
@@ -563,9 +676,7 @@ def test_stop_strict_block_survives_every_bookkeeping_step_failing(project, monk
     ]
 
 
-def test_no_home_in_bookkeeping_still_skips_the_hook_with_one_note(
-    project, monkeypatch, capsys
-):
+def test_no_home_in_bookkeeping_still_skips_the_hook_with_one_note(project, monkeypatch, capsys):
     configure(project, LOW)
     (project / "t.js").write_text(BRANCHY)
     monkeypatch.setattr(outcomes, "track", fail_with(NoPluginData("no home")))

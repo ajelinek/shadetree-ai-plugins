@@ -67,7 +67,7 @@ The main setting is the **level**:
 | `warn` (default) | Warnings and errors are shown to Claude. |
 | `strict` | Errors must be fixed before Claude can finish. |
 
-Default limits (warn / error): complexity 10 / 15, function length 50 / 100 lines, parameters 5 / 8, file length 500 / 1000 lines, duplicates from 6 lines. Each can be changed per language or per folder. Generated code, `node_modules`, `dist`, `build`, `vendor`, `.venv`, minified files and migrations are skipped. Test files are checked like any other code unless you exclude them.
+Default limits (warn / error): complexity 10 / 15, function length 50 / 100 lines, parameters 5 / 8, file length 500 / 1000 lines, duplicates from 6 lines. Each can be changed per language or per folder. Generated code, `node_modules`, `dist`, `build`, `vendor`, `.venv`, minified files and migrations are skipped. Test files are checked like any other code unless you exclude them, or give them their own settings (such as a higher duplicate threshold, or no duplicate check) with a `paths` rule.
 
 code-guard never blocks Claude because of its own failure. If something goes wrong inside the hook, it skips the check and Claude carries on.
 

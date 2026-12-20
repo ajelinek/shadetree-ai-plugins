@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 — 2026-12-20
+
+- `paths` rules now apply to the duplication check, as they already did to complexity. Before, it read only the top-level settings and silently ignored a rule's `checks.duplication`.
+  - `{"glob": "**/*.test.*", "checks": {"duplication": {"enabled": false}}}` turns it off for matching files: they are not reported and are left out of the comparison set, so a source file is not flagged for duplicating one. Complexity still runs on them.
+  - `min_lines`, `min_tokens`, `error_lines` and `ignore_same_file` can differ per path, e.g. a higher threshold for tests. A match is judged by the settings of the touched file it is reported in. `compare_scope` and `max_project_files` stay top-level.
+- A file whose `paths` rule sets `level: off` is now also left out of the duplication comparison set, not only skipped when touched.
+
 ## 0.10.0 — 2026-12-01
 
 - Works behind a package mirror. The hooks no longer run uv with `--locked`, which rejected the shipped `uv.lock` on any machine whose uv points at a different index (Artifactory, a corporate proxy), so every edit failed with no message. Dependencies are pinned to exact versions in `pyproject.toml` instead (`lizard==1.26.1`, `pathspec==1.1.1`, `pygments==2.21.0`).

@@ -65,12 +65,25 @@ def _enumerate(ctx: Context, dup_cfg: dict[str, Any]) -> list[Path]:
     for rel in names:
         if matches(rel, scope["exclude"]) or not matches(rel, scope["include"]):
             continue
-        if lizard.get_reader_for(rel) is None:
-            continue
+        if lizard.get_reader_for(rel) is None or not _checked(ctx, ctx.root / rel):
+            continue  # a file a `paths` rule turns duplication off for doesn't use up the cap
         paths.append(ctx.root / rel)
         if len(paths) >= int(dup_cfg["max_project_files"]):
             break
     return paths
+
+
+def _file_cfg(ctx: Context, path: Path) -> dict[str, Any] | None:
+    """`path`'s duplication settings after its language override and `paths` rule, or None when
+    they turn duplication off for it. `compare_scope` and `max_project_files` are per run, so
+    only their top-level values count."""
+    eff = ctx.eff(path)
+    dup = eff["checks"]["duplication"]
+    return dup if eff.get("level") != "off" and dup.get("enabled", True) else None
+
+
+def _checked(ctx: Context, path: Path) -> bool:
+    return _file_cfg(ctx, path) is not None
 
 
 class DuplicationCheck:
@@ -83,17 +96,20 @@ class DuplicationCheck:
             return []
         started = time.monotonic()
         touched = {p.resolve() for p in files if ctx.in_scope(p)}
-        touched = {p for p in touched if ctx.eff(p).get("level") != "off"}
+        cfgs = {ctx.rel(p): c for p in touched if (c := _file_cfg(ctx, p)) is not None}
+        touched = {p for p in touched if ctx.rel(p) in cfgs}
         if not touched:
             return []
         if dup_cfg["compare_scope"] == "touched":
             corpus = sorted(touched)
         else:
             corpus = sorted({p.resolve() for p in _enumerate(ctx, dup_cfg)} | touched)
-        window = int(dup_cfg["min_lines"])
+        # Index at the smallest `min_lines` of any touched file; each file's own settings then
+        # decide which of its matches are long enough to report.
+        window = min(int(c["min_lines"]) for c in cfgs.values())
         sources: list[_Source] = []
         for path in corpus:
-            if not ctx.in_scope(path):
+            if not ctx.in_scope(path) or not _checked(ctx, path):
                 continue
             try:
                 raw, sig = _significant(path.read_text(encoding="utf-8", errors="ignore"))
@@ -105,15 +121,14 @@ class DuplicationCheck:
         for sid, src in enumerate(sources):
             for i, key in enumerate(src.keys):
                 index.setdefault(key, []).append((sid, i))
-        rel_touched = {ctx.rel(p) for p in touched}
         findings: list[Finding] = []
         for sid, src in enumerate(sources):
-            if src.rel not in rel_touched:
+            if src.rel not in cfgs:
                 continue
             if time.monotonic() - started > _TIME_BUDGET_S:
                 ctx.warnings.append("duplication scan stopped early (time budget)")
                 break
-            findings += self._file_findings(sid, sources, index, window, dup_cfg, rel_touched)
+            findings += self._file_findings(sid, sources, index, window, cfgs)
         return findings
 
     def _file_findings(
@@ -122,10 +137,12 @@ class DuplicationCheck:
         sources: list[_Source],
         index: dict[int, list[tuple[int, int]]],
         window: int,
-        dup_cfg: dict[str, Any],
-        rel_touched: set[str],
+        cfgs: dict[str, dict[str, Any]],
     ) -> list[Finding]:
+        """Matches in touched file `sid`, judged by its own settings (`cfgs[rel]`)."""
         src = sources[sid]
+        dup_cfg = cfgs[src.rel]
+        min_lines = int(dup_cfg["min_lines"])
         runs: dict[tuple[int, int], list[int]] = {}  # (other sid, offset) -> window starts
         for i, key in enumerate(src.keys):
             hits = index.get(key, [])
@@ -136,10 +153,10 @@ class DuplicationCheck:
                     continue
                 other = sources[osid]
                 if osid == sid:
-                    if dup_cfg["ignore_same_file"] or j < i or j - i < window:
+                    if dup_cfg["ignore_same_file"] or j < i or j - i < min_lines:
                         continue
-                elif other.rel in rel_touched and other.rel < src.rel:
-                    continue  # reported from the other file's side
+                elif cfgs.get(other.rel) == dup_cfg and other.rel < src.rel:
+                    continue  # same settings, so reported from the other file's side
                 if [t for _, t in other.sig[j : j + window]] != [
                     t for _, t in src.sig[i : i + window]
                 ]:
@@ -150,6 +167,8 @@ class DuplicationCheck:
             other = sources[osid]
             for first, last in _merge(starts):
                 size = last - first + window
+                if size < min_lines:
+                    continue
                 tokens = sum(len(_TOKEN.findall(t)) for _, t in src.sig[first : first + size])
                 if tokens < int(dup_cfg["min_tokens"]):
                     continue
