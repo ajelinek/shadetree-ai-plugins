@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.15.0 — 2026-12-20
 
 - Asking Claude in your own words to "write a handoff" now saves a pilot-light handoff, listed in `/handoffs`. pilot-light gives Claude a `write_handoff` tool (with an optional focus) and tells it not to write a handoff file of its own; before, Claude wrote a Markdown file into the repo that `/handoffs` never saw.
 - In Handoff and Both modes, a handoff is written once the conversation has sat idle for 10 minutes (`idleHandoffMinutes`; `0` turns it off), while the cache is still warm. A Mac that went to sleep before the cache expired used to leave no handoff at all.
+- Fix: the Handoffs panel no longer gives the keyboard back to the prompt after a press. Opening a row, **← Back**, **Find**, **Clear**, Prev / Next, a version, Help and Delete each redraw the panel without the button that held the focus, so the next key went to the prompt. Each now puts the focus on what the new view shows: a row opens on **Resume**, Back lands on the row it came from, Find on its field, and Enter in Find on the first match.
+- An open automatic handoff shows its kept versions as a strip, newest first (`v3 · 12m`, `v2 · 42m`), the open one marked; press one to read it, or step with `e` / `l`. An earlier version says that Resume picks up that version.
+- An open handoff lists its keys under its buttons; Help names Tab for moving between rows and buttons.
 - A conversation's automatic handoffs are versions of one: each idle or expiry handoff counts up in its frontmatter (`version: 2`), the list shows them as one row (`idle · v3 · +2 earlier`), and **◂ Earlier** / **Later ▸** (`e` / `l`) step through them in the open document. The newest five are kept.
 - A handoff you ask for is its own thing: it is never a version, never removed, and the idle or expiry handoff is still written after it.
 - "This folder" is the repository, not the folder the session happens to be in. Claude changing directory used to hide every handoff written from the repository root, from the chip and from `/handoffs`; a handoff written in a worktree now lists under its repository too. Handoffs carry a `root` stamp for this; older ones are placed by their folder.

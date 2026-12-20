@@ -149,6 +149,17 @@ function setView($: EngineInterface, change: Partial<HandoffsView>) {
   return update($, view, v => ({ ...v, ...change }))
 }
 
+/**
+ * Changes the view, then puts the pane's focus ring on `focus`, the key of an element the new view draws.
+ * `autoFocus` only counts when the pane first takes the keyboard: a press that redraws the pane without
+ * the element that held the ring (a row opening its document, Back, Find becoming the find field) left
+ * the ring on nothing, and the next key went to the prompt. Fail open: a refused move changes nothing.
+ */
+async function go($: EngineInterface, change: Partial<HandoffsView>, focus?: string): Promise<void> {
+  await setView($, change)
+  if (focus) await $.ui.focus({ requestId: PANE, key: focus }).catch(() => undefined)
+}
+
 function closeHandoffs($: EngineInterface) {
   return $.ui.close({ id: PANE }).catch(() => undefined)
 }
@@ -250,7 +261,7 @@ async function deleteHandoff($: EngineInterface, h: Handoff, then?: Handoff): Pr
     return
   }
   await update($, handoffs, list => list.filter(x => x.path !== h.path))
-  await setView($, { openPath: then?.path })
+  await go($, { openPath: then?.path }, then ? 'resume' : 'find')
   $.ui.toast(`pilot-light: deleted ${h.name}.`)
 }
 
@@ -268,7 +279,7 @@ export async function renderPane($: EngineInterface, els: PaneElements, at: { wi
   const text = open ? await $.fs.read(open.path).catch(() => null) : null
   const act: PaneActions = {
     close: () => void closeHandoffs($),
-    setView: change => void setView($, change),
+    setView: (change, focus) => void go($, change, focus),
     write: () => void writeNow($, write),
     resume: h => void resumeFresh($, h.path),
     copy: h => void copyPath($, h, at.surface),

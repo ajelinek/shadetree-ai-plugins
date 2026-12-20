@@ -110,7 +110,9 @@ Open a row to read the whole handoff. From there:
 - **Copy path** (`c`) copies the file's path.
 - **Delete** (`d`) removes the file at once. It does not go to the Trash.
 - **◂ Prev** / **Next ▸** (`p` / `n`) step through the list, and **← Back** (`b`) returns to it.
-- **◂ Earlier** / **Later ▸** (`e` / `l`) step through an automatic handoff's kept versions.
+- **Versions**: an automatic handoff shows a strip of its kept versions, newest first (`v3 · 12m`, `v2 · 42m`). Press one to read it, or step with `e` (earlier) and `l` (later). **Resume** picks up the version on screen.
+
+The focus stays in the panel as you move: a row opens on **Resume**, **← Back** lands on the row you came from, and Enter in **Find** lands on the first match. Tab moves between rows and buttons; Enter presses the one under the focus.
 
 Statuses: ✅ complete, 🚧 incomplete, ⛔ blocked, ❔ unknown. Tags: `cache` (written before the cache expired), `idle` (written after the conversation sat idle), `v2` (an automatic handoff's version), `+2 earlier` (that many earlier versions are kept under this row), `asked` (on request), `limit` (near a usage limit), `older` (its session wrote a newer one).
 

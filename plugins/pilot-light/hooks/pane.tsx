@@ -24,7 +24,8 @@ export type PaneElements = ReturnType<EngineInterface['ui']['resolve']>
 /** What a press in the pane asks for. */
 export type PaneActions = {
   close: () => void
-  setView: (change: Partial<HandoffsView>) => void
+  /** Changes the view; `focus` is the key of the element in the new view that takes the focus ring. */
+  setView: (change: Partial<HandoffsView>, focus?: string) => void
   write: () => void
   resume: (h: Handoff) => void
   copy: (h: Handoff) => void
@@ -74,6 +75,11 @@ const SCOPES: readonly { scope: HandoffScope; hotkey: string; short: string; lon
   { scope: 'tree', hotkey: 's', short: '+Sub', long: '+ Subfolders' },
   { scope: 'all', hotkey: 'a', short: 'All', long: 'All folders' },
 ]
+
+/** A row Button's key: what the focus ring lands on when the list comes back. */
+function rowKey(h: Pick<Handoff, 'path'>): string {
+  return `row-${h.path}`
+}
 
 /** The help, the open document, or the list. */
 export function paneTree(els: PaneElements, input: PaneInput, act: PaneActions) {
@@ -128,7 +134,7 @@ function handoffCard({ els, act }: Kit, item: Handoff, i: number, d: PaneData) {
   const { label, text } = summaryParts(item)
   return (
     <Box key={`h-${item.path}`} flexDirection="column">
-      <Button key={`row-${item.path}`} plain autoFocus={i === 0 || undefined} hotkey={i < DIGITS ? String(i + 1) : undefined} onPress={() => act.setView({ openPath: item.path })}>
+      <Button key={rowKey(item)} plain autoFocus={i === 0 || undefined} hotkey={i < DIGITS ? String(i + 1) : undefined} onPress={() => act.setView({ openPath: item.path }, 'resume')}>
         {`${statusMark(item.status)} `}
         <Text bold={!isOlder} dimColor={isOlder}>{item.title}</Text>
       </Button>
@@ -158,10 +164,16 @@ function emptyLines(d: PaneData): string[] {
 const FOOTERS: Record<Layout, string> = {
   tight: 'h help · q close',
   card: '1-9 open · f find · h help · q close',
-  wide: '1-9 open · t/s/a scope · f find · x clear · w write · h help · q/Esc close · ↑↓ scroll',
+  wide: '1-9 open · Tab move · t/s/a scope · f find · x clear · w write · h help · q/Esc close',
 }
 
-/** The find field while it is open, else find / clear / write / help. */
+/** Where the ring goes once a search is done: the first row it leaves, else the Find button. */
+function afterFind(d: PaneData, query: string): string {
+  const first = inScope(d.all, d.v.scope, d.cwd).find(h => matchesQuery(h, query, d.cwd, d.home))
+  return first ? rowKey(first) : 'find'
+}
+
+/** The find field while it is open, else find / clear / write / help. The field and the Find button share the key `find`. */
 function listTools({ els, act }: Kit, d: PaneData) {
   const { Box, Button, Input } = els
   const { v, layout } = d
@@ -175,16 +187,16 @@ function listTools({ els, act }: Kit, d: PaneData) {
         submitLabel="done"
         autoFocus
         onInput={q => act.setView({ query: q })}
-        onSubmit={q => act.setView({ query: q.trim(), isSearchOpen: false })}
+        onSubmit={q => act.setView({ query: q.trim(), isSearchOpen: false }, afterFind(d, q.trim()))}
       />
     )
   }
   return (
     <Box key="tools" flexDirection="row" flexWrap="wrap" columnGap={1}>
-      <Button key="find" hotkey="f" onPress={() => act.setView({ isSearchOpen: true })}>{v.query ? 'Edit find' : 'Find'}</Button>
-      {v.query && <Button key="clear" hotkey="x" onPress={() => act.setView({ query: '' })}>Clear</Button>}
+      <Button key="find" hotkey="f" onPress={() => act.setView({ isSearchOpen: true }, 'find')}>{v.query ? 'Edit find' : 'Find'}</Button>
+      {v.query && <Button key="clear" hotkey="x" onPress={() => act.setView({ query: '' }, 'find')}>Clear</Button>}
       <Button key="write" hotkey="w" autoFocus={d.list.length === 0 || undefined} onPress={act.write}>{layout === 'wide' ? '✎ Write handoff' : '✎ Write'}</Button>
-      <Button key="help" hotkey="h" onPress={() => act.setView({ isHelpOpen: true })}>Help</Button>
+      <Button key="help" hotkey="h" onPress={() => act.setView({ isHelpOpen: true }, 'help-back')}>Help</Button>
     </Box>
   )
 }
@@ -236,33 +248,51 @@ function field(els: PaneElements, key: string, label: string, value: string | un
   )
 }
 
-/** An automatic handoff's kept versions: which one this is, and a step to the one before or after it. Nothing with one version. */
-function versionNav({ els, act }: Kit, item: Handoff, versions: Handoff[]) {
+/** A version's strip Button key. */
+function versionKey(h: Pick<Handoff, 'path'>): string {
+  return `ver-${h.path}`
+}
+
+/**
+ * An automatic handoff's kept versions as a strip, newest first: one Button each (`v3 · 12m`), the open one
+ * marked; `e` presses the one before it, `l` the one after. Nothing with one version.
+ */
+function versionNav({ els, act }: Kit, item: Handoff, versions: Handoff[], now: number) {
   if (versions.length < 2) return null
   const { Box, Text, Button } = els
   const at = versions.findIndex(v => v.path === item.path)
-  const later = at > 0 ? versions[at - 1] : undefined
-  const earlier = versions[at + 1]
+  const n = versions.length
+  const which = at === 0 ? `Latest of ${n} versions · e / l step through them` : `Earlier version, ${at + 1} of ${n} (newest first) · Resume uses this one`
   return (
-    <Box key="versions" flexDirection="row" flexWrap="wrap" columnGap={1}>
-      <Text key="which" color={at === 0 ? 'subtle' : 'warning'}>{at === 0 ? `latest of ${versions.length} versions` : `earlier version (${at + 1} of ${versions.length}, newest first)`}</Text>
-      {earlier && <Button key="earlier" hotkey="e" onPress={() => act.setView({ openPath: earlier.path })}>◂ Earlier</Button>}
-      {later && <Button key="later" hotkey="l" onPress={() => act.setView({ openPath: later.path })}>Later ▸</Button>}
+    <Box key="versions" flexDirection="column">
+      <Text key="which" color={at === 0 ? 'subtle' : 'warning'}>{which}</Text>
+      <Box key="strip" flexDirection="row" flexWrap="wrap" columnGap={1}>
+        {versions.map((v, i) => (
+          <Button
+            key={versionKey(v)}
+            hotkey={i === at + 1 ? 'e' : i === at - 1 ? 'l' : undefined}
+            variant={i === at ? 'primary' : undefined}
+            onPress={() => act.setView({ openPath: v.path }, versionKey(v))}
+          >
+            {`v${v.version ?? n - i} · ${duration(now - v.writtenAt)}`}
+          </Button>
+        ))}
+      </Box>
     </Box>
   )
 }
 
-/** Back, position, prev / next on the left; close on the right. */
-function docNav({ els, act }: Kit, d: PaneData, nav: { at: number; prev?: Handoff; next?: Handoff }) {
+/** Back, position, prev / next on the left; close on the right. Back lands on the row it came from; a step keeps the ring on its button while there is another step that way. */
+function docNav({ els, act }: Kit, d: PaneData, nav: { at: number; row: Handoff; prev?: Handoff; next?: Handoff }) {
   const { Box, Text, Button } = els
-  const { at, prev, next } = nav
+  const { at, row, prev, next } = nav
   return (
     <Box key="nav" flexDirection="row" justifyContent="space-between" gap={1}>
       <Box key="left" flexDirection="row" columnGap={1}>
-        <Button key="back" hotkey="b" onPress={() => act.setView({ openPath: undefined })}>← Back</Button>
+        <Button key="back" hotkey="b" onPress={() => act.setView({ openPath: undefined }, rowKey(row))}>← Back</Button>
         {at >= 0 && <Text key="pos" color="subtle">{`${at + 1} of ${d.list.length}`}</Text>}
-        {prev && <Button key="prev" hotkey="p" onPress={() => act.setView({ openPath: prev.path })}>◂ Prev</Button>}
-        {next && <Button key="next" hotkey="n" onPress={() => act.setView({ openPath: next.path })}>Next ▸</Button>}
+        {prev && <Button key="prev" hotkey="p" onPress={() => act.setView({ openPath: prev.path }, at > 1 ? 'prev' : 'next')}>◂ Prev</Button>}
+        {next && <Button key="next" hotkey="n" onPress={() => act.setView({ openPath: next.path }, at + 2 < d.list.length ? 'next' : 'prev')}>Next ▸</Button>}
       </Box>
       <Button key="close" hotkey="q" role="dismiss" onPress={act.close}>{d.layout === 'wide' ? 'Close' : '✕'}</Button>
     </Box>
@@ -276,7 +306,8 @@ function paneDoc(k: Kit, d: PaneData & { item: Handoff; text: string }) {
   const { item, list, layout } = d
   const versions = versionsOf(d.all, item)
   // An earlier version isn't a row of its own: it sits where its latest one does.
-  const at = list.findIndex(h => h.path === (versions[0] ?? item).path)
+  const row = versions[0] ?? item
+  const at = list.findIndex(h => h.path === row.path)
   const isLatest = versions[0]?.path === item.path
   const prev = at > 0 ? list[at - 1] : undefined
   const next = at >= 0 ? list[at + 1] : undefined
@@ -286,18 +317,19 @@ function paneDoc(k: Kit, d: PaneData & { item: Handoff; text: string }) {
   const where = [item.cwd ? folderText(item, '\0', d.home) : 'folder unknown', item.branch, item.project].filter(Boolean).join(' · ')
   return (
     <Box flexDirection="column">
-      {docNav(k, d, { at, prev, next })}
+      {docNav(k, d, { at, row, prev, next })}
       <Text key="meta" color={statusColor(item.status)}>{meta}</Text>
       <Text key="title" bold>{item.title}</Text>
       <Text key="where" color="suggestion">{where}</Text>
-      {versionNav(k, item, versions)}
+      {versionNav(k, item, versions, d.now)}
       {isLatest && isOlderSnapshot(item, d.all) && <Text key="older" color="warning">older snapshot: its session wrote a newer one</Text>}
       <Box key="actions" flexDirection="row" flexWrap="wrap" columnGap={1}>
         <Button key="resume" hotkey="r" variant="primary" autoFocus onPress={() => act.resume(item)}>Resume</Button>
         <Button key="copy" hotkey="c" onPress={() => act.copy(item)}>Copy path</Button>
         <Button key="delete" hotkey="d" onPress={() => act.remove(item, versions.find(v => v.path !== item.path) ?? next ?? prev)}>Delete</Button>
-        <Button key="help" hotkey="h" onPress={() => act.setView({ isHelpOpen: true })}>Help</Button>
+        <Button key="help" hotkey="h" onPress={() => act.setView({ isHelpOpen: true }, 'help-back')}>Help</Button>
       </Box>
+      {layout !== 'tight' && <Text key="doc-keys" dimColor>{DOC_FOOTER}</Text>}
       {field(els, 'goal', 'Goal', item.goal)}
       {item.status !== 'complete' && field(els, 'next-step', 'Next', item.nextStep)}
       {field(els, 'reason', 'Reason', item.reason)}
@@ -307,6 +339,8 @@ function paneDoc(k: Kit, d: PaneData & { item: Handoff; text: string }) {
   )
 }
 
+const DOC_FOOTER = 'r resume · n/p next/prev · e/l version · b back · Tab move'
+
 const HELP_KEYS: readonly (readonly [string, string])[] = [
   ['1-9', 'open that row'],
   ['t', 'this folder only'],
@@ -315,6 +349,7 @@ const HELP_KEYS: readonly (readonly [string, string])[] = [
   ['f', 'find (Enter: done)'],
   ['x', 'clear the find'],
   ['w', 'write a handoff now'],
+  ['Tab', 'move between rows and buttons; Enter presses'],
   ['↑↓', 'scroll'],
   ['q Esc', 'close the panel'],
 ]
@@ -323,7 +358,7 @@ const HELP_DOC: readonly (readonly [string, string])[] = [
   ['c', 'copy its path'],
   ['d', 'delete it'],
   ['n p', 'next / previous'],
-  ['e l', 'earlier / later version'],
+  ['e l', 'earlier / later version (or pick one: v3 · 12m)'],
   ['b', 'back to the list'],
 ]
 const HELP_STATUS: readonly (readonly [SessionStatus, string])[] = [
@@ -371,7 +406,7 @@ function paneHelp(k: Kit, layout: Layout) {
   const { els, act } = k
   const { Box, Button } = els
   const status = HELP_STATUS.map(([s, what]) => [`${statusMark(s)} ${s}`, what] as const)
-  const hide = () => act.setView({ isHelpOpen: false })
+  const hide = () => act.setView({ isHelpOpen: false }, 'help')
   return (
     <Box flexDirection="column">
       {paneHeader(k, 'Handoffs · Help', layout)}

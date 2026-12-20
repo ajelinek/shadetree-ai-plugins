@@ -321,14 +321,54 @@ test('an automatic handoff’s versions are one row; Earlier and Later step thro
   expect(await ui.find({ type: 'Button', key: `row-${DIR}/handoff-v1-auto.md` })).toBeFalsy()
   expect(await ui.find({ type: 'Text', text: /idle · v2 · \+1 earlier/ })).toBeTruthy()
   await ui.press({ key: `row-${DIR}/handoff-v2-auto.md` })
-  expect(await ui.find({ type: 'Text', text: /latest of 2 versions/ })).toBeTruthy()
-  await ui.press({ key: 'earlier' })
+  expect(await ui.find({ type: 'Text', text: /Latest of 2 versions/ })).toBeTruthy()
+  // Every kept version is a button in the strip, newest first, with its age.
+  const strip = (await ui.findAll({ type: 'Button' })).filter((b: any) => String(b.key).startsWith('ver-'))
+  expect(strip.map((b: any) => b.text)).toEqual(['v2 · 30m', 'v1 · 54m'])
+  await ui.press({ key: `ver-${DIR}/handoff-v1-auto.md` })
   expect((await ui.find({ type: 'Markdown' }))?.text).toContain('# Auto v1')
-  expect(await ui.find({ type: 'Text', text: /earlier version \(2 of 2/ })).toBeTruthy()
-  await ui.press({ key: 'later' })
+  expect(await ui.find({ type: 'Text', text: /Earlier version, 2 of 2/ })).toBeTruthy()
+  await ui.press({ key: `ver-${DIR}/handoff-v2-auto.md` })
   expect((await ui.find({ type: 'Markdown' }))?.text).toContain('# Auto v2')
   await ui.press({ key: 'delete' })
   expect(disk.has(`${DIR}/handoff-v2-auto.md`)).toBe(false)
   expect((await ui.find({ type: 'Markdown' }))?.text).toContain('# Auto v1')
+  await ui.unmount()
+})
+
+test('each press that redraws the pane puts the focus ring on what the new view draws, never on nothing', async ($, on) => {
+  setup(on)
+  const moved: (string | undefined)[] = []
+  on('ui.focus', { plugin: '*' }, (_: unknown, e: any) => {
+    if (e.requestId === 'handoffs') moved.push(e.element)
+    return { value: {} }
+  })
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  await openPanel($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  // The move runs after the redraw, unawaited by the press.
+  const last = async () => (await settle(), moved.at(-1))
+  // Find: the field takes the typing; Enter lands on the first row it leaves.
+  await ui.press({ key: 'find' })
+  expect(await last()).toBe('find')
+  expect(await ui.find({ type: 'Input', key: 'find' })).toBeTruthy()
+  await ui.input({ key: 'find', text: 'checkout' })
+  expect(await last()).toBe(`row-${DIR}/handoff-c-web.md`)
+  await ui.press({ key: 'clear' })
+  expect(await last()).toBe('find')
+  // A row opens its document on Resume; Next keeps the ring on Next while there is one, else Prev; Back lands on the row.
+  await ui.press({ key: `row-${DIR}/handoff-a-auth-new.md` })
+  expect(await last()).toBe('resume')
+  await ui.press({ key: 'next' })
+  expect(await last()).toBe('next')
+  await ui.press({ key: 'next' })
+  expect(await last()).toBe('prev')
+  await ui.press({ key: 'back' })
+  expect(await last()).toBe(`row-${DIR}/handoff-b-auth-old.md`)
+  // Help and back.
+  await ui.press({ key: 'help' })
+  expect(await last()).toBe('help-back')
+  await ui.press({ key: 'help-back' })
+  expect(await last()).toBe('help')
   await ui.unmount()
 })
