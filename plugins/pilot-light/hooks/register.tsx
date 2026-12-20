@@ -175,17 +175,34 @@ let isWritingNow = false
 
 /** A handoff asked for now; `announce` false when the caller's own output (a command's text) already says where it went. */
 async function askedHandoff($: EngineInterface, focus?: string, announce = true): Promise<string> {
-  if (isWritingNow) return 'a handoff is already being written.'
+  const done = await askedWrite($, focus, announce)
+  if (!done.path) return done.error === BUSY ? `${BUSY}.` : `handoff not written (${done.error}).`
+  return `handoff saved to ${done.path}.${done.status ? ` Status: ${done.status}.` : ''}`
+}
+
+const BUSY = 'a handoff is already being written'
+
+/** Writes a handoff asked for now, one at a time. */
+async function askedWrite($: EngineInterface, focus?: string, announce = true): Promise<{ path?: string; status?: string; error?: string }> {
+  if (isWritingNow) return { error: BUSY }
   isWritingNow = true
   await update($, writing, () => true)
   try {
-    const done = await writeHandoff($, { why: 'asked', focus, announce })
-    if (!done.path) return `handoff not written (${done.error}).`
-    return `handoff saved to ${done.path}.${done.status ? ` Status: ${done.status}.` : ''}`
+    return await writeHandoff($, { why: 'asked', focus, announce })
   } finally {
     isWritingNow = false
     await update($, writing, () => false)
   }
+}
+
+/** Answers a `write_handoff` call: the saved path, or an error the model reads. */
+async function handoffTool($: EngineInterface, e: { agentId?: string; focus?: unknown }) {
+  if (e.agentId) return { deny: 'write_handoff works only in the main conversation, not in a subagent.' }
+  const focus = typeof e.focus === 'string' && e.focus.trim() ? e.focus.trim() : undefined
+  const done = await askedWrite($, focus, false)
+  if (!done.path) return { deny: done.error === BUSY ? `${BUSY}; try again once it is saved.` : `handoff not written (${done.error}).` }
+  const text = `Handoff saved: ${done.path}${done.status ? ` (status ${done.status})` : ''}. /handoffs lists it; /handoffs resume latest picks it up in a fresh session.`
+  return { result: { path: done.path, status: done.status ?? null }, content: [{ type: 'text' as const, text }] }
 }
 
 /**
@@ -389,6 +406,27 @@ async function registerCommands($: EngineInterface): Promise<void> {
     name: 'handoffs',
     description: 'pilot-light: open the Handoffs panel [here|sub|all] [words]; list (as text); resume <n|latest> (fresh session)',
   })
+  // Fail open: without the tool, /handoff still writes one.
+  // Asked for in prose ("write a handoff"), Claude calls this, so the handoff lands where /handoffs looks.
+  await $.tool.register({
+    name: 'write_handoff',
+    title: 'Write handoff',
+    description:
+      'Save a pilot-light handoff of this conversation: a document a fresh session can pick up from. ' +
+      'Use it whenever the person asks you to write, create, make or save a handoff (or a hand-off, or notes for a fresh/new session to continue from). ' +
+      'Do not write a handoff file yourself with Write or Bash: only handoffs saved by this tool appear in /handoffs and can be resumed with /handoffs resume. ' +
+      'pilot-light writes the document from the conversation itself; pass `focus` when the person names what it should cover. ' +
+      'Answers with the saved path. Main conversation only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        focus: { type: 'string', description: 'What the handoff should focus on, in a few words, when the person named it.' },
+      },
+      additionalProperties: false,
+    },
+    isDeferred: false,
+    searchHint: 'handoff hand-off fresh session resume notes',
+  }).catch((err: unknown) => logNote($, `pilot-light: write_handoff tool not registered (${messageOf(err)})`))
 }
 
 /** The 30 s band tick (and the ctx estimate until a reply reports), and a reread of other sessions' handoffs. */
@@ -581,6 +619,11 @@ export const register: Register = on => {
     if (!ctl) return { text: 'Still starting; try again in a moment.' }
     return { text: await ctl.handoff(e.args.trim() || undefined, false) }
   })
+
+  // Asked for in prose ("write a handoff"): Claude calls the tool, so the handoff lands where /handoffs looks.
+  on('tool.run', { tool: 'mcp__pilot-light__write_handoff' }, async ($, e) =>
+    handoffTool($, e as unknown as { agentId?: string; focus?: unknown }),
+  ).catch(() => ({ deny: 'pilot-light: handoff not written (its tool failed). /handoff writes one.' }))
 
   // A phone or web client over Remote Control sees no panel: the list comes back as text, with a tap to resume.
   on('command.run', { command: 'handoffs' }, async ($, e) => handoffsCommand($, e.args, e.origin.kind === 'bridge'))

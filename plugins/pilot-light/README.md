@@ -81,7 +81,7 @@ If a handoff of this conversation was saved since its last reply, the dialog als
 
 A handoff is a Markdown file a fresh session can pick up from: the goal, what is in flight, the decisions made and the next step. When the work is done, it is a completion summary instead.
 
-Write one with **✎ H** on the band, **✎ Write** in the panel, or `/handoff [focus]`, or let Handoff mode write one for you.
+Write one with **✎ H** on the band, **✎ Write** in the panel, or `/handoff [focus]`, or just ask Claude to write one (it calls pilot-light's `write_handoff` tool), or let Handoff mode write one for you.
 
 **While idle.** In Handoff and Both modes, a handoff is written once the conversation has sat idle for **10 minutes** (`idleHandoffMinutes`). The cache is still warm then, so it costs little, and a Mac that goes to sleep overnight still leaves one behind. If the Mac sleeps before the wait is up, nothing is written, so keep the wait shorter than its sleep timer (System Settings → Battery, or `pmset -g`). `/pilot set idleHandoffMinutes 0` turns it off, leaving only the handoff before expiry. Each conversation keeps one automatic handoff: the next idle or expiry handoff replaces it and counts up its version (`v2`, `v3`). Handoffs you ask for and those near a usage limit are never replaced. Nothing is written on `/clear` or when a session ends. Each handoff leaves a dim line in the transcript with its path, so you can see it was written even from your phone.
 

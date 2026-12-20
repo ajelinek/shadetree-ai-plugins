@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Asking Claude in your own words to "write a handoff" now saves a pilot-light handoff, listed in `/handoffs`. pilot-light gives Claude a `write_handoff` tool (with an optional focus) and tells it not to write a handoff file of its own; before, Claude wrote a Markdown file into the repo that `/handoffs` never saw.
 - In Handoff and Both modes, a handoff is written once the conversation has sat idle for 10 minutes (`idleHandoffMinutes`; `0` turns it off), while the cache is still warm. A Mac that went to sleep before the cache expired used to leave no handoff at all.
 - Each conversation keeps one automatic handoff: a new idle or expiry handoff replaces the last one, with its version counted up in its frontmatter (`version: 2`). The list shows it as `idle · v2` and the transcript note says `v2, replacing v1`. Handoffs you ask for and those near a usage limit are kept.
 - A handoff written, replaced or deleted by another session shows in the panel and on the chip within 30 seconds, instead of up to 5 minutes. Every handoff this session writes refreshes the list at once.

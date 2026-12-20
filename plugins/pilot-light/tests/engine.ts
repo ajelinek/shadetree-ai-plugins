@@ -50,6 +50,11 @@ export type EngineOpts = { fs?: false; env?: Record<string, string>; config?: Re
 
 export function engine(on: On, opts: EngineOpts = {}) {
   on('command.register', () => ({ value: { command: 'pilot' } }))
+  const tools: string[] = []
+  on('tool.register', (_: unknown, e: any) => {
+    tools.push(e.name)
+    return { value: { tool: `mcp__pilot-light__${e.name}` } }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.usage', () => ({ value: (opts.usage ?? USAGE) as typeof USAGE }))
   const submitted: string[] = []
@@ -78,7 +83,7 @@ export function engine(on: On, opts: EngineOpts = {}) {
     toasts.push(e.text)
     return { value: undefined }
   })
-  return { toasts, logs, submitted }
+  return { toasts, logs, submitted, tools }
 }
 
 /**

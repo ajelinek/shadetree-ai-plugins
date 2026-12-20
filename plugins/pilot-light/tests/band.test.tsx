@@ -536,3 +536,33 @@ test('/clear drops the cache clock, so the new conversation starts with no gauge
   expect(await ui.find({ type: 'Text', text: /cache/ })).toBeFalsy()
   await ui.unmount()
 })
+
+test('asked in prose, Claude calls write_handoff and the handoff lands where /handoffs looks', async ($, on) => {
+  mock.clock(on)
+  const { tools } = engine(on, { fs: false })
+  const disk = files(on)
+  on('model.fork', (_: unknown, e: any) => {
+    expect(e.prompt).toContain('Focus the document on: the GCP org setup')
+    return HANDOFF_REPLY
+  })
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  expect(tools).toContain('write_handoff')
+  const out: any = await $.tool.call({ tool: 'mcp__pilot-light__write_handoff', focus: 'the GCP org setup' })
+  const [path, text] = [...disk.entries()].find(([k]) => k.includes('/handoffs/'))!
+  expect(path.startsWith(`${DATA}/handoffs/`)).toBe(true)
+  expect(text).toContain('trigger: asked\n')
+  expect(out.result.path).toBe(path)
+  const listed = await run($, 'handoffs', 'list')
+  expect(listed.text).toContain(path)
+})
+
+test('write_handoff refuses in a subagent, whose fork would read the wrong conversation', async ($, on) => {
+  mock.clock(on)
+  engine(on, { fs: false })
+  const disk = files(on)
+  on('model.fork', () => HANDOFF_REPLY)
+  await $.session.start({ cwd: '/code/app', surface: 'desktop', isInteractive: true })
+  const out: any = await $.tool.call({ tool: 'mcp__pilot-light__write_handoff', agentId: 'a1' })
+  expect(String(out.deny ?? out.text)).toContain('main conversation')
+  expect([...disk.keys()].some(k => k.includes('/handoffs/'))).toBe(false)
+})
